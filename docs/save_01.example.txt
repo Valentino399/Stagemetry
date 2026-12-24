@@ -1,0 +1,33 @@
+# ==========================================================
+# CMR 04 PRO v3 — ARCHIVO DE PARTIDA GUARDADA (save_01.txt)
+# Podés editar este archivo o importarlo dentro del juego con F9.
+# ==========================================================
+{
+  "version": "3.0-modular",
+  "piloto": "Piloto WRC",
+  "nacionalidad": "Argentina",
+  "dificultad": "Profesional",
+  "autosDesbloqueados": [
+    "focus_rs_wrc_04",
+    "impreza_wrc_04",
+    "lancer_evo8_wrc",
+    "peugeot_206_wrc",
+    "skoda_fabia_wrc_05",
+    "citroen_xsara_wrc_05",
+    "vw_golf_r32_05",
+    "audi_quattro_s1",
+    "peugeot_205_t16",
+    "lancia_delta_evo",
+    "pajero_evo_mpr10"
+  ],
+  "mejoresTiempos": {},
+  "estadoDanos": {
+    "engine": 100,
+    "turbo": 100,
+    "steering": 100,
+    "suspension": 100,
+    "brakes": 100,
+    "body": 100
+  },
+  "etapasCompletadas": 0
+}

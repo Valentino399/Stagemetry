@@ -1,0 +1,19 @@
+{
+  "name": "stagemetry",
+  "version": "6.2.7",
+  "private": true,
+  "description": "Stagemetry — 3D Rally & Circuit Racing Game (Three.js)",
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "dev": "npx --yes serve src -l 3000",
+    "build": "node scripts/build.mjs",
+    "build:obf": "node scripts/build.mjs --obfuscate",
+    "preview": "npx --yes serve dist -l 4173"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}

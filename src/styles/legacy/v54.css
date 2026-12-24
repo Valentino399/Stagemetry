@@ -1,0 +1,135 @@
+/* ==========================================================
+   Stagemetry v5.4 — estadísticas de manejo, eventos especiales
+   y controles táctiles
+   ========================================================== */
+
+/* ---------- Estadísticas de la pasada ---------- */
+html .cr-drive-stats { margin: 0 0 16px; font-family: var(--font-ui); color: #16181c; }
+html .cr-ds-title {
+  font-family: var(--font-display); font-size: 15px; font-weight: 700; text-transform: uppercase;
+  margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 2px solid #16181c;
+}
+html .cr-ds-sectors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
+html .cr-ds-sector { display: flex; flex-direction: column; gap: 1px; padding: 4px 0; }
+html .cr-ds-sector span { font-size: 12px; color: #676b74; }
+html .cr-ds-sector strong { font-family: var(--font-mono); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+html .cr-ds-sector em { font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+html .cr-ds-fast { color: #1c8a4a; }
+html .cr-ds-slow { color: #c81e1e; }
+html .cr-ds-none { color: #8b8f97; font-weight: 400 !important; }
+html .cr-ds-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+html .cr-ds-career .cr-ds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html .cr-ds-grid > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 6px 0; border-bottom: 1px solid rgba(22,24,28,0.14); font-size: 13px;
+}
+html .cr-ds-grid span { color: #676b74; }
+html .cr-ds-grid strong { font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* La pantalla de llegada ahora trae más datos: que se pueda recorrer */
+html #cmr-finish-overlay .finish-card { justify-content: flex-start; overflow-y: auto; }
+
+/* ---------- Resultado de evento ---------- */
+html .cr-event-result {
+  display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; margin-bottom: 12px;
+  border-left: 5px solid #c81e1e; background: rgba(22,24,28,0.06); font-family: var(--font-ui);
+}
+html .cr-event-result.won { border-left-color: #1c8a4a; }
+html .cr-event-result strong { font-family: var(--font-display); font-size: 17px; text-transform: uppercase; }
+html .cr-event-result span { font-size: 13px; color: #4d525b; }
+
+/* ---------- Lista de eventos ---------- */
+html .cr-ev-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; margin-bottom: 18px; }
+html .cr-ev-card { padding: 16px 0 18px; border-top: 2px solid #16181c; font-family: var(--font-ui); }
+html .cr-ev-card.locked { opacity: 0.55; }
+html .cr-ev-head { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #676b74; }
+html .cr-ev-card h3 {
+  font-family: var(--font-display); font-size: 26px; font-weight: 800; font-style: italic;
+  text-transform: uppercase; line-height: 1.05; margin: 6px 0 6px; color: #16181c;
+}
+html .cr-ev-card p { font-size: 14px; line-height: 1.45; color: #3c4048; margin: 0 0 8px; }
+html .cr-ev-weather { font-size: 12px; font-weight: 700; color: #16181c; text-transform: uppercase; margin-bottom: 12px; }
+html .cr-ev-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; }
+html .cr-ev-lock, html .cr-ev-best { font-size: 13px; color: #676b74; }
+html .cr-ev-best.won { color: #1c8a4a; font-weight: 700; }
+
+/* ---------- Controles táctiles ---------- */
+#cr-touch-controls { display: none; }
+body.cr-touch-on #cr-touch-controls {
+  display: block; position: fixed; inset: 0; z-index: 400; pointer-events: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.cr-tc-btn {
+  position: absolute; pointer-events: auto; touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+  width: clamp(58px, 12.2vmin, 88px); height: clamp(58px, 12.2vmin, 88px);
+  border-radius: 50%; border: 2px solid rgba(255,255,255,0.72);
+  background: rgba(14,16,20,0.42); color: #fff;
+  font-family: var(--font-display, sans-serif); font-size: clamp(12px, 2.4vmin, 17px); font-weight: 700;
+  letter-spacing: 0.02em; padding: 0; -webkit-tap-highlight-color: transparent;
+}
+.cr-tc-btn.is-down { background: rgba(255,255,255,0.86); color: #15171a; }
+.cr-tc-left  { left: calc(16px + env(safe-area-inset-left, 0px));  bottom: calc(16px + env(safe-area-inset-bottom, 0px)); font-size: clamp(20px, 4.6vmin, 32px); }
+.cr-tc-right { left: calc(16px + env(safe-area-inset-left, 0px) + clamp(58px, 12.2vmin, 88px) + 12px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); font-size: clamp(20px, 4.6vmin, 32px); }
+.cr-tc-gas   { right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); border-color: #55d98a; }
+.cr-tc-brake { right: calc(16px + env(safe-area-inset-right, 0px) + clamp(58px, 12.2vmin, 88px) + 12px); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); border-color: #ff6a5e; }
+.cr-tc-hand  {
+  right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px) + clamp(58px, 12.2vmin, 88px) + 10px);
+  width: clamp(46px, 9.2vmin, 66px); height: clamp(46px, 9.2vmin, 66px); font-size: clamp(10px, 2.1vmin, 14px); border-color: #ffd15c;
+}
+/* v5.23 — Botones superiores flanqueando la nota del copiloto (0 superposición con la flecha de curva!) */
+.cr-tc-small {
+  top: calc(44px + env(safe-area-inset-top, 0px)); width: auto; min-width: 44px; height: 32px; padding: 0 11px;
+  border-radius: 18px; font-size: 12px;
+}
+.cr-tc-reset  { right: calc(50% + 78px); left: auto; }
+.cr-tc-camera { left: calc(50% + 78px); right: auto; }
+.cr-tc-pause  { left: calc(50% + 140px); transform: none; }
+.cr-tc-rotate {
+  display: none; position: absolute; left: 50%; top: 82px; transform: translateX(-50%);
+  background: rgba(14,16,20,0.78); color: #fff; font-family: var(--font-ui, sans-serif); font-size: 13px;
+  padding: 7px 14px; border-radius: 4px; white-space: nowrap;
+}
+@media (orientation: portrait) { body.cr-touch-on .cr-tc-rotate { display: block; } }
+
+/* v5.23 — Velocímetro FUERA del centro (ubicado limpio a la izquierda de FRENO, auto 100% despejado!)
+   y Minimapa más compacto arriba a la derecha (0 superposición con MANO!) */
+body.cr-touch-on .cmr-analog-wrap {
+  left: auto;
+  right: calc(16px + env(safe-area-inset-right, 0px) + clamp(58px, 12.2vmin, 88px) * 2 + 24px);
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  transform: scale(calc(var(--hud-s) * 0.62));
+  transform-origin: right bottom;
+}
+body.cr-touch-on .cmr-minimap-box {
+  left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: auto; top: 58px;
+  transform: scale(calc(var(--hud-s) * 0.72)); transform-origin: right top;
+}
+@media (orientation: landscape) and (max-width: 720px) {
+  body.cr-touch-on .cmr-analog-wrap {
+    transform: scale(calc(var(--hud-s) * 0.54));
+  }
+}
+
+@media (max-width: 720px) {
+  html .cr-ev-grid { grid-template-columns: minmax(0, 1fr); }
+  html .cr-ds-career .cr-ds-grid, html .cr-ds-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* v5.5 — Manejando con el dedo, la pantalla entera no hace zoom ni se desplaza */
+html:has(body.cr-touch-on), body.cr-touch-on, body.cr-touch-on #game-container, body.cr-touch-on #game-container canvas {
+  touch-action: none; overscroll-behavior: none;
+}
+
+/* v5.5 — Celular en vertical: una sola fila arriba, botones chicos debajo y el tablero por encima de los pedales */
+@media (orientation: portrait) and (max-width: 600px) {
+  body.cr-touch-on #cmr-stage-prog, body.cr-touch-on #cmr-damage-widget { display: none !important; }
+  body.cr-touch-on .cr-bcast-name { max-width: 44vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.cr-touch-on .cr-tc-small { top: calc(112px + env(safe-area-inset-top, 0px)); }
+  body.cr-touch-on .cr-tc-rotate { top: calc(164px + env(safe-area-inset-top, 0px)); }
+  body.cr-touch-on .cmr-minimap-box { top: 210px; }
+  body.cr-touch-on .cmr-analog-wrap { left: 50%; right: auto; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%) scale(calc(var(--hud-s) * 0.68)); transform-origin: center bottom; }
+  body.cr-touch-on .cr-tc-pause { left: 50%; transform: translateX(-50%); }
+  body.cr-touch-on .cr-tc-camera { left: calc(50% + 44px); }
+  body.cr-touch-on .cr-tc-reset { right: calc(50% + 44px); }
+}

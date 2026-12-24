@@ -1,0 +1,826 @@
+/* ==========================================================
+   STAGEMETRY v5.9 — MENÚS AAA CON ESTÉTICA 100% GARAJE
+   - Todas las secciones flotan sobre el Estudio 3D LED en vivo
+     (auto rotando en 360° + 12 tubos LED blancos + reflejos).
+   - Misma cabecera flotante transparente del Garaje (sin muro
+     negro ni línea divisoria pesada).
+   - Inicio, Mundial, Tramos, Eventos, Récords y Ajustes diseñados
+     con el mismo lenguaje visual que el Garaje (.crg-top, .crg-pill,
+     cajas numéricas blancas, barras LED y tira de comandos).
+   ========================================================== */
+
+/* ---------- 1. TRANSPARENCIA GLOBAL SOBRE EL ESTUDIO 3D EN VIVO ---------- */
+html .cr-studio-layer,
+html .crp-shell,
+html .crp-shell .cr-main-viewport,
+html .crp-shell .cr-spatial-plane,
+html .crp-shell .cr-deck {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Viñeta cinematográfica idéntica a .crg-root del Garaje (arriba y abajo oscuros, centro vivo!) */
+html .crp-shell {
+  background: linear-gradient(180deg, rgba(6,7,10,0.82) 0%, rgba(6,7,10,0.16) 15%, rgba(6,7,10,0.12) 68%, rgba(6,7,10,0.88) 100%) !important;
+}
+/* En pantallas con tablas/tarjetas densas, un velo sutil mantiene el 3D vivo sin restar lectura */
+html .crp-shell[data-section="championship"],
+html .crp-shell[data-section="events"],
+html .crp-shell[data-section="records"] {
+  background: linear-gradient(180deg, rgba(6,7,10,0.88) 0%, rgba(6,7,10,0.62) 22%, rgba(6,7,10,0.68) 76%, rgba(6,7,10,0.92) 100%) !important;
+}
+html .crp-shell[data-section="quick"],
+html .crp-shell[data-section="timetrial"] {
+  background: linear-gradient(180deg, rgba(6,7,10,0.84) 0%, rgba(6,7,10,0.44) 24%, rgba(6,7,10,0.48) 74%, rgba(6,7,10,0.92) 100%) !important;
+}
+html .crp-shell[data-section="settings"] {
+  background: linear-gradient(90deg, rgba(6,7,10,0.84) 0%, rgba(6,7,10,0.52) 52%, rgba(6,7,10,0.10) 100%) !important;
+}
+
+/* ---------- 2. CABECERA FLOTANTE IDÉNTICA A .crg-top DEL GARAJE ---------- */
+html .crp-bar {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 24px 0 !important;
+  gap: 20px !important;
+  align-items: center !important;
+}
+html .crp-brand {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 14px rgba(0,0,0,0.85);
+}
+html .crp-bar .cr-nav-strip {
+  gap: 4px;
+  align-items: center;
+}
+html .crp-bar .cr-nav-tab {
+  padding: 6px 11px 8px !important;
+  font-family: var(--font-display) !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  color: rgba(255, 255, 255, 0.56) !important;
+  border-bottom: 3px solid transparent !important;
+  text-shadow: 0 1px 8px rgba(0,0,0,0.85);
+}
+html .crp-bar .cr-nav-tab::after { display: none !important; }
+html .crp-bar .cr-nav-tab:hover { color: #ffffff !important; }
+html .crp-bar .cr-nav-tab.active {
+  color: #ffffff !important;
+  border-bottom-color: #ffffff !important;
+}
+
+/* Pastilla derecha Piloto + Auto (estilo .crg-pill clicable directo al Garaje!) */
+html button.crp-driver {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px 5px 12px;
+  background: rgba(6, 7, 10, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  text-align: right;
+  transition: border-color 0.14s, background 0.14s;
+}
+html button.crp-driver:hover {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+html button.crp-driver strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+html button.crp-driver span {
+  background: #ffffff;
+  color: #06070a;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 2px 8px;
+  text-transform: uppercase;
+}
+
+html .crp-shell .cr-deck {
+  padding: 16px 24px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* ---------- 3. BOTONES Y COMPONENTES COMPARTIDOS ESTILO GARAJE ---------- */
+.cr9-act {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  background: rgba(6, 7, 10, 0.58);
+  color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  white-space: nowrap;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.cr9-act svg { width: 15px; height: 15px; stroke: currentColor; flex-shrink: 0; }
+.cr9-act:hover { background: #ffffff; color: #06070a; border-color: #ffffff; }
+.cr9-act.primary { background: #ffffff; color: #06070a; border-color: #ffffff; }
+.cr9-act.primary:hover { background: #e6e8ec; border-color: #e6e8ec; }
+.cr9-act.run { background: #e02828; color: #ffffff; border-color: #e02828; padding: 9px 22px; }
+.cr9-act.run:hover { background: #ff3b34; border-color: #ff3b34; color: #ffffff; }
+
+.cr9-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cr9-head-row {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+.cr9-kicker {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.62);
+  text-transform: uppercase;
+}
+.cr9-title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.96;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+}
+.cr9-head-desc {
+  max-width: 48ch;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.68);
+  text-align: right;
+  line-height: 1.35;
+}
+
+.cr9-foot-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.cr9-foot-metrics {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.64);
+  text-transform: uppercase;
+}
+.cr9-foot-metrics b {
+  margin-left: 5px;
+  background: #ffffff;
+  color: #06070a;
+  padding: 1px 7px;
+  font-size: 14px;
+}
+.cr9-foot-metrics b.gold { background: #f2c744; color: #06070a; }
+.cr9-foot-metrics b.red  { background: #e02828; color: #ffffff; }
+.cr9-foot-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- 4. INICIO AAA (SHOWROOM VIVO 360° + MODOS FLOTANTES) ---------- */
+.cr9-home {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 410px) 1fr;
+  gap: 24px;
+  align-items: stretch;
+  cursor: grab;
+  user-select: none;
+}
+.cr9-home.is-dragging { cursor: grabbing; }
+.cr9-home-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+  cursor: default;
+}
+.cr9-car-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0,0,0,0.9);
+}
+.cr9-car-eyebrow b {
+  background: #ffffff;
+  color: #06070a;
+  padding: 1px 8px;
+  font-size: 14px;
+  text-shadow: none;
+}
+.cr9-car-hero {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 3.6vw, 48px);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.94;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.92);
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+}
+.cr9-resume-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(224, 40, 40, 0.16);
+  border: 1px solid rgba(224, 40, 40, 0.65);
+  border-left: 4px solid #e02828;
+}
+.cr9-resume-info { display: flex; flex-direction: column; line-height: 1.15; }
+.cr9-resume-info small { font-family: var(--font-display); font-size: 11px; color: #ff8b85; font-weight: 700; }
+.cr9-resume-info strong { font-family: var(--font-display); font-size: 20px; color: #ffffff; }
+.cr9-resume-info span { font-size: 11px; color: rgba(255,255,255,0.68); }
+
+.cr9-modes { display: flex; flex-direction: column; gap: 7px; }
+.cr9-mode-btn {
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  padding: 12px 14px;
+  background: rgba(6, 7, 10, 0.80);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 3px solid rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  transition: background 0.14s, border-color 0.14s, transform 0.12s;
+}
+.cr9-mode-btn:hover,
+.cr9-mode-btn:focus-visible {
+  background: #ffffff;
+  color: #06070a;
+  border-color: #ffffff;
+  border-left-color: #e02828;
+  transform: translateX(6px);
+  outline: none;
+}
+.cr9-m-idx {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.44);
+}
+.cr9-mode-btn:hover .cr9-m-idx { color: #e02828; }
+.cr9-m-txt strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 23px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.cr9-m-txt small {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.60);
+}
+.cr9-mode-btn:hover .cr9-m-txt small { color: #3d424c; }
+.cr9-m-arr { font-style: normal; font-size: 20px; opacity: 0.45; }
+.cr9-mode-btn:hover .cr9-m-arr { opacity: 1; color: #06070a; }
+
+.cr9-home-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  min-height: 0;
+  padding-bottom: 4px;
+}
+.cr9-orbit-hint {
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.42);
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(6, 7, 10, 0.45);
+}
+.cr9-next-card {
+  cursor: default;
+  display: grid;
+  grid-template-columns: 168px minmax(220px, 1fr);
+  gap: 14px;
+  width: min(500px, 100%);
+  padding: 12px 14px;
+  background: rgba(6, 7, 10, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-left: 4px solid var(--cr-c1, #ffffff);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.75);
+}
+.cr9-next-svg {
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+.cr9-next-body { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; min-width: 0; }
+.cr9-next-kicker {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #f2c744;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cr9-next-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr9-next-pills { display: flex; flex-wrap: wrap; gap: 5px; font-family: var(--font-display); font-size: 12px; font-weight: 700; }
+.cr9-next-pills span {
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.80);
+}
+.cr9-next-pills b {
+  padding: 1px 8px;
+  background: #ffffff;
+  color: #06070a;
+}
+.cr9-next-cta { display: flex; gap: 6px; margin-top: 2px; }
+.cr9-next-cta .cr9-act { flex: 1; padding: 7px 10px; font-size: 14px; }
+
+/* ---------- 5. MUNDIAL AAA (5 PÓSTERS DE RALLY CON MAPA + BARRA LED) ---------- */
+.cr9-head-stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+}
+.cr9-prog-track { width: 140px; height: 7px; background: rgba(255, 255, 255, 0.2); }
+.cr9-prog-track i { display: block; height: 100%; background: #ffffff; }
+.cr9-head-stat b { background: #ffffff; color: #06070a; padding: 1px 8px; font-size: 14px; }
+
+.cr9-diff-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.cr9-diff-card {
+  cursor: pointer;
+  text-align: left;
+  padding: 10px 14px;
+  background: rgba(6, 7, 10, 0.70);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.cr9-diff-card:hover { border-color: #ffffff; background: rgba(255, 255, 255, 0.10); }
+.cr9-diff-card.selected { background: #ffffff; color: #06070a; border-color: #ffffff; }
+.cr9-diff-top {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.56);
+}
+.cr9-diff-card.selected .cr9-diff-top { color: #e02828; }
+.cr9-diff-card strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+.cr9-diff-card small { font-size: 12px; color: rgba(255, 255, 255, 0.62); }
+.cr9-diff-card.selected small { color: #404650; }
+
+.cr9-rally-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
+  gap: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2px 6px 12px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+}
+.cr9-rally-grid::-webkit-scrollbar { width: 5px; }
+.cr9-rally-grid::-webkit-scrollbar-track { background: transparent; }
+.cr9-rally-grid::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.24); }
+.cr9-rally-card {
+  display: flex;
+  flex-direction: column;
+  height: 316px;
+  min-height: 290px;
+  overflow: hidden;
+  background: rgba(6, 7, 10, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  transition: border-color 0.14s, transform 0.14s;
+}
+.cr9-rally-card:hover { border-color: rgba(255, 255, 255, 0.52); }
+.cr9-rally-card.active-event {
+  border: 3px solid #ffffff;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72), 0 0 22px rgba(255, 255, 255, 0.12);
+}
+.cr9-rally-flag {
+  height: 4px;
+  flex: none;
+  background: linear-gradient(90deg, var(--cr-c1) 0 33.3%, var(--cr-c2) 33.3% 66.6%, var(--cr-c3) 66.6% 100%);
+}
+.cr9-rally-head {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px 0;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.56);
+}
+.cr9-rally-head b {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  padding: 1px 6px;
+}
+.cr9-rally-card.active-event .cr9-rally-head b { background: #ffffff; color: #06070a; }
+.cr9-rally-name {
+  flex: none;
+  padding: 2px 10px 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  color: #ffffff;
+  line-height: 1;
+}
+.cr9-rally-map {
+  flex: none;
+  height: 76px;
+  margin: 0 10px 6px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.cr9-rally-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+.cr9-rally-list::-webkit-scrollbar { width: 4px; }
+.cr9-rally-list::-webkit-scrollbar-track { background: transparent; }
+.cr9-rally-list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); }
+.cr9-rally-st {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.cr9-rally-st:last-child { border-bottom: 0; }
+.cr9-rally-st.is-next { background: rgba(224, 40, 40, 0.16); border-left: 3px solid #e02828; }
+.cr9-rally-st-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.cr9-rally-st-top span { font-family: var(--font-mono); font-size: 10px; color: rgba(255, 255, 255, 0.44); flex: none; }
+.cr9-rally-st-top strong {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cr9-rally-st-bot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.56);
+}
+.cr9-rally-foot {
+  flex: none;
+  padding: 5px 10px;
+  background: rgba(0, 0, 0, 0.55);
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.56);
+  text-align: center;
+}
+
+/* ---------- 6. CARRUSEL DE TRAMOS (MISMO ESTUDIO 3D LED QUE EL GARAJE!) ---------- */
+html .crp-shell[data-section="quick"] .cr-deck,
+html .crp-shell[data-section="timetrial"] .cr-deck {
+  padding: 0 !important;
+  background: transparent !important;
+}
+html .cr-sc,
+html .cr-sc[data-country] {
+  background: transparent !important;
+}
+html .cr-sc-card,
+html .cr-sc-card[data-country] {
+  background: rgba(6, 7, 10, 0.88) !important;
+  border: 2px solid rgba(255, 255, 255, 0.20) !important;
+}
+html .cr-sc-card.active {
+  background: #ffffff !important;
+  border: 3px solid #ffffff !important;
+}
+html .cr-sc-bar {
+  background: rgba(6, 7, 10, 0.88) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+/* ---------- 7. EVENTOS ESPECIALES AAA ---------- */
+.cr9-ev-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-content: start;
+}
+.cr9-ev-card {
+  display: grid;
+  grid-template-columns: 126px 1fr;
+  background: rgba(6, 7, 10, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  transition: border-color 0.14s, transform 0.12s;
+}
+.cr9-ev-card:hover { border-color: #ffffff; }
+.cr9-ev-card.locked { opacity: 0.58; border-color: rgba(255, 255, 255, 0.12); }
+.cr9-ev-map {
+  background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.65) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+.cr9-ev-map svg { width: 100%; height: 100%; max-height: 180px; }
+.cr9-ev-info { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cr9-ev-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.56);
+}
+.cr9-ev-top b { background: #ffffff; color: #06070a; padding: 1px 8px; font-size: 13px; flex: none; }
+.cr9-ev-info h3 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  line-height: 1;
+  color: #ffffff;
+}
+.cr9-ev-info p { font-size: 13px; color: rgba(255, 255, 255, 0.72); line-height: 1.38; margin: 0; }
+.cr9-ev-weather { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; }
+.cr9-w-chip {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  text-transform: uppercase;
+}
+.cr9-w-chip.car { border-color: #f2c744; color: #f2c744; }
+.cr9-w-arr { font-style: normal; color: rgba(255, 255, 255, 0.4); font-size: 12px; }
+.cr9-ev-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.cr9-ev-status { font-family: var(--font-display); font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.65); }
+.cr9-ev-status b { color: #ffffff; }
+.cr9-ev-status.won { color: #22c55e; }
+.cr9-ev-lockbar { display: flex; align-items: center; gap: 8px; }
+.cr9-ev-lockbar p { display: inline-flex; gap: 3px; margin: 0; }
+.cr9-ev-lockbar p i { width: 9px; height: 9px; background: rgba(255, 255, 255, 0.20); }
+.cr9-ev-lockbar p i.on { background: #ffffff; }
+.cr9-ev-lockbar span { font-family: var(--font-display); font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.68); }
+.cr9-lock-pill {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* ---------- 8. RÉCORDS AAA (DOSSIER DE PILOTO SOBRE EL ESTUDIO 3D) ---------- */
+.cr9-driver-strip { display: flex; align-items: center; gap: 6px; }
+.cr9-driver-strip .cr-input { width: 170px; padding: 6px 10px; font-family: var(--font-display); font-size: 15px; font-weight: 700; text-transform: uppercase; }
+.cr9-rec-kpis {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.cr9-kpi {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(6, 7, 10, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 3px solid #ffffff;
+}
+.cr9-kpi span { font-family: var(--font-display); font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.62); }
+.cr9-kpi b { background: #ffffff; color: #06070a; font-family: var(--font-display); font-size: 18px; font-weight: 800; padding: 1px 10px; }
+.cr9-kpi b.gold { background: #f2c744; color: #06070a; }
+.cr9-kpi b.red  { background: #e02828; color: #ffffff; }
+.cr9-rec-tabs { flex: none; display: flex; gap: 6px; flex-wrap: wrap; }
+.cr9-rec-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.3) transparent;
+}
+html .cr9-rec-scroll .cr-table { background: rgba(6, 7, 10, 0.88); }
+.cr9-hist-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 12px;
+  margin-top: 5px;
+  background: rgba(6, 7, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.cr9-hist-row b { background: #ffffff; color: #06070a; padding: 1px 7px; }
+.cr9-hist-row small { margin-left: auto; color: rgba(255,255,255,0.48); }
+.cr9-hist-empty { font-size: 13px; color: rgba(255, 255, 255, 0.52); padding: 6px 0; }
+
+/* ---------- 9. AJUSTES AAA (PANEL TRANSLÚCIDO IZQUIERDO = PUESTA A PUNTO DEL GARAJE!) ---------- */
+.cr9-settings-screen { align-items: flex-start; }
+.cr9-settings-pane {
+  width: min(740px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  background: rgba(6, 7, 10, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.cr9-settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.3) transparent;
+}
+
+/* ---------- 10. RESPONSIVE MÓVIL & PANTALLAS ANGOSTAS ---------- */
+@media (max-width: 960px) {
+  .cr9-home { grid-template-columns: 1fr; overflow-y: auto; }
+  .cr9-home-right { align-items: stretch; }
+  .cr9-orbit-hint { display: none; }
+  .cr9-next-card { width: 100%; grid-template-columns: 118px 1fr; }
+  .cr9-rally-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); overflow-y: auto; }
+  .cr9-diff-row { grid-template-columns: 1fr; }
+  .cr9-ev-grid { grid-template-columns: 1fr; }
+  .cr9-rec-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* v5.11 — Garantizar que los 4 niveles (BAJO / MEDIO / ALTO / ULTRA) nunca se recorten en Ajustes */
+html .cr9-settings-pane .cr-setting-row { flex-wrap: wrap; gap: 8px 12px; }
+html .cr9-settings-pane .cr-seg-group { flex-wrap: wrap; max-width: 100%; }
+html .cr9-settings-pane .cr-seg-btn { padding: 7px 11px; font-size: 12px; }
+
+@media (max-width: 760px) {
+  html .crp-bar { padding: 8px 12px 0 !important; gap: 6px !important; }
+  html button.crp-driver span { display: none; }
+  html .crp-shell .cr-deck { padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important; }
+  .cr9-ev-card { grid-template-columns: 1fr; }
+  .cr9-ev-map { height: 110px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,0.14); }
+  .cr9-settings-pane { padding: 12px; }
+}
+
+/* v5.48 — Ajustes abiertos desde Pausa (sin barra superior de navegación) */
+html .crp-bar.crp-bar-paused { justify-content: space-between; }
+.crp-pause-crumb {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--font-display); font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0,0,0,0.85);
+}
+.crp-pause-crumb span { color: #e02828; font-weight: 800; }
+.crp-pause-crumb i { font-style: normal; color: rgba(255,255,255,0.35); }
+.crp-pause-crumb strong { color: #ffffff; font-weight: 800; }
+.crp-pause-hint {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.62); border: 1px solid rgba(255,255,255,0.22); padding: 4px 9px;
+  background: rgba(6,7,10,0.52);
+}
+.cr9-foot-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cr9-act.danger { border-color: rgba(224,40,40,0.55); color: #ff8a80; }
+.cr9-act.danger:hover { background: #b91c1c; border-color: #b91c1c; color: #ffffff; }
+.cr9-act.confirm-warn {
+  background: #e02828 !important; border-color: #ff6b6b !important; color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(224,40,40,0.35);
+}
+@media (max-width: 760px) {
+  .crp-pause-hint { display: none; }
+  .crp-pause-crumb { font-size: 14px; gap: 6px; }
+}

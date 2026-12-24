@@ -1,0 +1,116 @@
+/* ==========================================================
+   STAGEMETRY v5.0 — Identidad visual
+   Lenguaje: carné de ruta + planilla de tiempos + placa de puerta.
+   - Titulares: Barlow Condensed itálica pesada (cartelería de tramo).
+   - Lectura: Barlow. Tiempos y códigos: IBM Plex Mono, cifras tabulares.
+   - Cada país lleva su banda de tres franjas (colores de bandera) en el
+     menú y en el HUD: es la única nota de color fuera del rojo rally.
+   - El HUD escala con la ventana (--hud-s) para no tapar el camino.
+   Los selectores llevan "html" delante para ganar a los estilos que
+   los módulos inyectan en tiempo de ejecución, sin usar !important.
+   ========================================================== */
+:root {
+  --hud-s: 1;
+  --cr-c1: #c81e1e; --cr-c2: #f4f2ec; --cr-c3: #16181c;
+}
+[data-country="finland"]   { --cr-c1: #ffffff; --cr-c2: #003580; --cr-c3: #ffffff; }
+[data-country="sweden"]    { --cr-c1: #006aa7; --cr-c2: #fecc00; --cr-c3: #006aa7; }
+[data-country="spain"]     { --cr-c1: #aa151b; --cr-c2: #f1bf00; --cr-c3: #aa151b; }
+[data-country="monaco"]    { --cr-c1: #ce1126; --cr-c2: #ffffff; --cr-c3: #ce1126; }
+[data-country="argentina"] { --cr-c1: #74acdf; --cr-c2: #ffffff; --cr-c3: #74acdf; }
+[data-country="uk"]        { --cr-c1: #012169; --cr-c2: #c8102e; --cr-c3: #ffffff; }
+[data-country="japan"]     { --cr-c1: #ffffff; --cr-c2: #bc002d; --cr-c3: #ffffff; }
+[data-country="usa"]       { --cr-c1: #3c3b6e; --cr-c2: #b22234; --cr-c3: #ffffff; }
+[data-country="australia"] { --cr-c1: #012169; --cr-c2: #c8102e; --cr-c3: #ffffff; }
+[data-country="greece"]    { --cr-c1: #0d5eaf; --cr-c2: #ffffff; --cr-c3: #0d5eaf; }
+[data-country="germany"]   { --cr-c1: #111318; --cr-c2: #dd0000; --cr-c3: #ffce00; }
+
+/* ---------- Cifras: siempre tabulares, el cronómetro no "baila" ---------- */
+html .time-value, html .split-row, html .cr-page-meta, html .cr-ctx-sub,
+html .cmr-mm-dist-pill, html [id^="hud-"] { font-variant-numeric: tabular-nums; }
+
+/* ---------- Titulares de página: cartel de tramo ---------- */
+html .cr-page-title {
+  font-family: var(--font-display);
+  font-weight: 800; font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.5px; line-height: 0.9;
+  font-size: clamp(40px, 4.8vw, 64px);
+}
+html .cr-page-title strong { font-weight: 800; letter-spacing: 0.5px; }
+
+/* Títulos de bloque y tarjetas con la misma voz condensada */
+html .cr-mode-card h3, html .cr-ctx-primary, html .cr-deck h2, html .cr-deck h3,
+html .cr-nav-strip button, html .cr-nav-strip a, html .cr-btn, html .cr-press-start-btn {
+  font-family: var(--font-display);
+}
+html .cr-mode-card h3 { font-size: 24px; font-weight: 700; letter-spacing: 0.6px; }
+html .cr-ctx-primary { font-size: 22px; font-weight: 700; letter-spacing: 0.8px; }
+html .cr-btn { font-size: 15px; font-weight: 700; letter-spacing: 1.6px; }
+html .cr-btn.primary { font-size: 16px; }
+html .cr-press-start-btn { font-size: 18px; font-weight: 700; letter-spacing: 2.4px; }
+html .cr-mode-card p { font-family: var(--font-ui); font-size: 14px; }
+
+/* ---------- Banda de país en la franja de contexto del menú ---------- */
+html .cr-context-strip {
+  border-left: 0;
+  padding-left: 54px;
+  background:
+    linear-gradient(90deg, var(--cr-c1) 0 6px, var(--cr-c2) 6px 12px, var(--cr-c3) 12px 18px, transparent 18px),
+    var(--cr-ink);
+}
+/* Insignia de versión: placa de puerta en lugar de etiqueta roja */
+html .cr-ctx-badge {
+  background: #f6f4ee; color: var(--cr-ink);
+  border: 2px solid var(--cr-ink); outline: 2px solid #f6f4ee;
+  font-family: var(--font-display); font-size: 15px; font-weight: 800; letter-spacing: 1.5px;
+  padding: 3px 12px;
+}
+
+/* ---------- HUD: rótulo de tramo estilo transmisión ---------- */
+html .cr-bcast-stage { transform: scale(var(--hud-s)); transform-origin: left top; }
+html .cr-bcast-tag {
+  font-family: var(--font-display); font-size: 14px; font-weight: 700; letter-spacing: 1.8px;
+  padding: 2px 12px 1px;
+}
+html .cr-bcast-name {
+  display: inline-flex; align-items: center; gap: 10px;
+  border-left: 0;
+  padding: 5px 14px 5px 26px;
+  font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: 1px;
+  background:
+    linear-gradient(90deg, var(--cr-c1) 0 5px, var(--cr-c2) 5px 10px, var(--cr-c3) 10px 15px, transparent 15px),
+    rgba(10, 12, 16, 0.82);
+  text-shadow: none;
+}
+/* Placa SS: blanca con borde negro, como la placa de puerta del auto */
+html .cr-ss-plate {
+  display: inline-block;
+  background: #f6f4ee; color: #16181c;
+  border: 2px solid #16181c;
+  font-family: var(--font-display); font-weight: 800; font-size: 17px; letter-spacing: 1px;
+  line-height: 1; padding: 2px 7px 1px;
+}
+
+/* ---------- HUD: cronómetro ---------- */
+html .cr-bcast-timer { transform: scale(var(--hud-s)); transform-origin: right top; }
+html .cr-bcast-time-strip { background: rgba(10, 12, 16, 0.86); padding: 4px 16px 3px 18px; }
+html .cr-bcast-timer .time-value { font-size: 36px; font-weight: 700; letter-spacing: 0.5px; text-shadow: none; }
+html .cr-bcast-timer .split-row { font-family: var(--font-mono); font-size: 11px; background: rgba(10, 12, 16, 0.72); }
+
+/* ---------- HUD: instrumentos que escalan con la ventana ---------- */
+html .cmr-analog-wrap  { transform: scale(var(--hud-s)); transform-origin: right bottom; }
+html .cmr-minimap-box  { transform: scale(var(--hud-s)); transform-origin: left bottom; }
+html .cmr-damage-widget { transform: scale(var(--hud-s)); transform-origin: left top; }
+html .codriver-ribbon  { transform: translateX(-50%) scale(var(--hud-s)); transform-origin: center top; }
+html .hud-toast { font-family: var(--font-display); font-weight: 700; letter-spacing: 1.4px; }
+
+/* Paneles del HUD: plano y opaco, sin vidrio esmerilado */
+html .hud-panel { backdrop-filter: none; border-radius: 0; }
+
+/* ---------- Cuenta regresiva ---------- */
+html #cmr-countdown .cd-stage-name { font-family: var(--font-display); font-weight: 700; font-style: italic; letter-spacing: 2px; }
+html #cmr-countdown .cd-num { font-family: var(--font-display); font-weight: 800; font-style: italic; }
+
+/* El HUD de pista no se muestra mientras el garaje está abierto */
+body.cr-garage-open #hud-root { visibility: hidden; }

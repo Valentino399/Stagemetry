@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Stagemetry — Rally y Circuitos 3D</title>
+  <meta name="description" content="Juego de rally y circuitos 3D gratis directo en tu navegador, en PC o celular, sin descargas. 30 autos, 51 tramos en 11 países, 5 circuitos y pantalla dividida 2P." />
+  <meta property="og:title" content="Stagemetry — Rally y Circuitos 3D" />
+  <meta property="og:description" content="Jugá rally y circuitos 3D directo en tu navegador, en PC o celular, sin descargar nada. 30 autos, 51 tramos, 5 circuitos y 2P local." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_AR" />
+  <meta property="og:site_name" content="Stagemetry" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Stagemetry" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <style>
+    /* Ocultar badge flotante inyectado por Netlify (plan gratuito) */
+    [id*="netlify-badge"], [class*="netlify-badge"], [data-netlify-badge],
+    a[href*="netlify.com"][target="_blank"]:not([class*="cr"]):not([class*="g2"]),
+    a[href*="netlify.app"][style*="fixed"],
+    iframe[src*="netlify"] { display: none !important; visibility: hidden !important; pointer-events: none !important; opacity: 0 !important; }
+  </style>
+  <!-- styles:start -->
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/identity.css" />
+  <link rel="stylesheet" href="styles/layout.css" />
+  <link rel="stylesheet" href="styles/legacy/v54.css" />
+  <link rel="stylesheet" href="styles/legacy/v56.css" />
+  <link rel="stylesheet" href="styles/theme-dark.css" />
+  <link rel="stylesheet" href="styles/menus.css" />
+  <link rel="stylesheet" href="styles/mobile.css" />
+  <link rel="stylesheet" href="styles/garage.css" />
+  <link rel="stylesheet" href="styles/career.css" />
+  <link rel="stylesheet" href="styles/credits-save.css" />
+  <link rel="stylesheet" href="styles/split-screen.css" />
+  <!-- styles:end -->
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Pantalla de arranque — Stagemetry Studio -->
+  <div id="boot-screen">
+    <div class="boot-grid-bg"></div>
+    <div class="boot-corner tl"></div>
+    <div class="boot-corner tr"></div>
+    <div class="boot-corner bl"></div>
+    <div class="boot-corner br"></div>
+    <div class="boot-card">
+      <div class="boot-brand">
+        <div class="boot-logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 42 42" width="38" height="38" fill="none">
+            <rect x="2" y="2" width="38" height="38" stroke="#ffffff" stroke-width="2.5"/>
+            <circle cx="21" cy="22" r="11.5" stroke="#ffffff" stroke-width="2.2"/>
+            <line x1="16" y1="6.5" x2="26" y2="6.5" stroke="#e02828" stroke-width="2.6"/>
+            <line x1="21" y1="22" x2="28.5" y2="14.5" stroke="#e02828" stroke-width="2.6" stroke-linecap="square"/>
+            <circle cx="21" cy="22" r="2.2" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="boot-title">STAGE<span>METRY</span></div>
+          <div class="boot-subtitle">Simulador de rally cronometrado</div>
+        </div>
+      </div>
+      <div class="boot-bar-wrap">
+        <div id="boot-bar" class="boot-bar"></div>
+      </div>
+      <div class="boot-status-row">
+        <div class="boot-status-wrap">
+          <span class="cr-load-spin" aria-hidden="true"></span>
+          <div id="boot-status" class="boot-status">Cargando</div>
+        </div>
+        <div id="boot-pct" class="boot-pct">0%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HUD Principal (en pista) -->
+  <div id="hud-root" class="hidden">
+    <div class="hud-top">
+      <!-- Arriba Izquierda: Cinta Broadcast ON STAGE (sin caja pesada) -->
+      <div class="cr-bcast-stage">
+        <div class="cr-bcast-tag"><span>EN TRAMO</span><strong id="hud-progress">0%</strong></div>
+        <div class="cr-bcast-name" id="hud-stage-label">STAGEMETRY // VUELTA <span id="hud-lap">1</span></div>
+      </div>
+
+      <!-- Arriba Derecha: Cronómetro Broadcast flotante (.timer-panel compatible con Ghost Delta) -->
+      <div class="timer-panel cr-bcast-timer">
+        <div class="cr-bcast-time-strip">
+          <div id="hud-time" class="time-value">00:00.00</div>
+        </div>
+        <div class="split-row">
+          <span>REF <strong id="hud-best">--:--.--</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-toast" class="hud-toast hidden"></div>
+
+    <!-- Telemetría Física Pro 240Hz -->
+    <div id="telemetry-panel" class="hud-panel telemetry-panel">
+      <div class="label">DATOS DEL AUTO [T]</div>
+      <div class="tel-grid">
+        <div><span>SLIP ANGLE</span><strong id="tel-slip">0.0°</strong></div>
+        <div><span>G-LAT / LON</span><strong id="tel-g">0.0 / 0.0</strong></div>
+        <div><span>PITCH / ROLL</span><strong id="tel-pr">0.0° / 0.0°</strong></div>
+        <div><span>RUEDAS SUELO</span><strong id="tel-contact">4 / 4</strong></div>
+      </div>
+
+      <div class="wheels-label">SUSPENSIÓN (mm) • CARGA (kN) • SLIP</div>
+      <div class="pro-wheels-grid">
+        <div class="pw-card" id="pw-fl">
+          <div class="pw-head"><span>FL</span><strong id="pw-fl-load">3.0kN</strong></div>
+          <div class="pw-susp-track"><div id="pw-fl-susp" class="pw-susp-fill"></div></div>
+          <div class="pw-sub"><span id="pw-fl-mm">120mm</span><span id="pw-fl-slip">0%</span></div>
+        </div>
+        <div class="pw-card" id="pw-fr">
+          <div class="pw-head"><span>FR</span><strong id="pw-fr-load">3.0kN</strong></div>
+          <div class="pw-susp-track"><div id="pw-fr-susp" class="pw-susp-fill"></div></div>
+          <div class="pw-sub"><span id="pw-fr-mm">120mm</span><span id="pw-fr-slip">0%</span></div>
+        </div>
+        <div class="pw-card" id="pw-rl">
+          <div class="pw-head"><span>RL</span><strong id="pw-rl-load">3.0kN</strong></div>
+          <div class="pw-susp-track"><div id="pw-rl-susp" class="pw-susp-fill"></div></div>
+          <div class="pw-sub"><span id="pw-rl-mm">120mm</span><span id="pw-rl-slip">0%</span></div>
+        </div>
+        <div class="pw-card" id="pw-rr">
+          <div class="pw-head"><span>RR</span><strong id="pw-rr-load">3.0kN</strong></div>
+          <div class="pw-susp-track"><div id="pw-rr-susp" class="pw-susp-fill"></div></div>
+          <div class="pw-sub"><span id="pw-rr-mm">120mm</span><span id="pw-rr-slip">0%</span></div>
+        </div>
+      </div>
+
+      <div class="g-meter-row">
+        <div class="g-meter">
+          <div class="g-cross-h"></div>
+          <div class="g-cross-v"></div>
+          <div id="g-dot" class="g-dot"></div>
+        </div>
+        <div class="g-meta">
+          <div><span>MANEJO</span><strong id="tel-mode">PRO [Z]</strong></div>
+          <div><span>ABS</span><strong id="tel-abs">OFF [X]</strong></div>
+          <div><span>TURBO</span><strong id="tel-boost">0.00 BAR</strong></div>
+          <div><span>AIRE</span><strong id="tel-air">NO</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Los controles completos ahora viven en 07 CONFIG -> 04 // CONTROLES -->
+
+    <!-- Clúster inferior derecho -->
+    <div class="hud-bottom-right">
+      <div class="cluster-panel">
+        <div class="rpm-bar-track">
+          <div id="hud-rpm-fill" class="rpm-bar-fill"></div>
+          <div class="rpm-redline-mark"></div>
+        </div>
+        <div class="cluster-main">
+          <div class="gear-box">
+            <span class="label-xs">MARCHA</span>
+            <div id="hud-gear" class="gear-val">1</div>
+          </div>
+          <div class="speed-box">
+            <div id="hud-speed" class="speed-val">0</div>
+            <span class="label-xs">KM/H</span>
+          </div>
+          <div class="pedals-box">
+            <div class="pedal-track"><div id="hud-thr" class="pedal-fill thr"></div></div>
+            <div class="pedal-track"><div id="hud-brk" class="pedal-fill brk"></div></div>
+            <div class="pedal-track"><div id="hud-hbk" class="pedal-fill hbk"></div></div>
+          </div>
+        </div>
+        <div class="cluster-sub">
+          <span>RPM <strong id="hud-rpm">1150</strong></span>
+          <span>TURBO <strong id="hud-turbo">0.0 BAR</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="ui-overlay-root"></div>
+
+  <!-- Three.js r128 -->
+  <script src="vendor/three.min.js"
+    onerror="var b=document.getElementById('boot-status');if(b)b.textContent='Error: falta el archivo local vendor/three.min.js.';"></script>
+
+  <!-- Bootstrap PWA + Pantalla Completa (v5.76) -->
+  <script>
+    (function () {
+      window.CMR = window.CMR || {};
+      var deferredPrompt = null;
+      var installed = false;
+      function emitState() {
+        try {
+          if (window.CMR.Events && window.CMR.Events.emit) window.CMR.Events.emit("pwa:stateChanged");
+          window.dispatchEvent(new CustomEvent("cmr:pwa-state"));
+        } catch (e) {}
+      }
+      function isStandalone() {
+        if (installed) return true;
+        try {
+          return (window.matchMedia && (window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches)) || (window.navigator.standalone === true);
+        } catch (e) { return false; }
+      }
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        emitState();
+      });
+      window.addEventListener("appinstalled", function () {
+        installed = true;
+        deferredPrompt = null;
+        emitState();
+      });
+      document.addEventListener("fullscreenchange", emitState);
+      document.addEventListener("webkitfullscreenchange", emitState);
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function () {});
+        });
+      }
+      function isFs() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+      }
+      function isFsSupported() {
+        var el = document.documentElement;
+        return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen));
+      }
+      function toggleFs() {
+        var el = document.documentElement;
+        if (isFs()) {
+          var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+          if (exitFn) { try { exitFn.call(document); } catch (e) {} }
+          try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+        } else if (isFsSupported()) {
+          var reqFn = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+          try {
+            var p = reqFn.call(el);
+            if (p && p.then) {
+              p.then(function () {
+                try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {}); } catch (e) {}
+                emitState();
+              }).catch(function () {});
+            }
+          } catch (e) {}
+        }
+      }
+      function promptInstall() {
+        if (!deferredPrompt) return Promise.resolve(false);
+        var dp = deferredPrompt;
+        deferredPrompt = null;
+        return dp.prompt().then(function () { return dp.userChoice; }).then(function (ch) {
+          if (ch && ch.outcome === "accepted") installed = true;
+          emitState();
+          return !!(ch && ch.outcome === "accepted");
+        }).catch(function () { emitState(); return false; });
+      }
+      // Limpiar badge flotante "Powered by Netlify" si el host lo inyecta dinámicamente
+      function hideNetlifyBadge() {
+        try {
+          var els = document.querySelectorAll('a[href*="netlify.com"], [id*="netlify"], [class*="netlify"]');
+          for (var i = 0; i < els.length; i++) {
+            var el = els[i];
+            if (el.closest && (el.closest("#ui-overlay-root") || el.closest("#hud-root") || el.closest("#boot-screen"))) continue;
+            var txt = (el.textContent || "").toLowerCase();
+            if (txt.indexOf("powered by netlify") >= 0 || (el.getAttribute("style") || "").indexOf("fixed") >= 0) {
+              el.style.setProperty("display", "none", "important");
+            }
+          }
+        } catch (e) {}
+      }
+      window.addEventListener("load", function () {
+        hideNetlifyBadge();
+        setTimeout(hideNetlifyBadge, 800);
+        setTimeout(hideNetlifyBadge, 2500);
+      });
+
+      window.CMR.PWA = {
+        canInstall: function () { return !!deferredPrompt && !isStandalone(); },
+        isInstalled: isStandalone,
+        promptInstall: promptInstall,
+        isFullscreen: isFs,
+        isFullscreenSupported: isFsSupported,
+        toggleFullscreen: toggleFs
+      };
+    })();
+  </script>
+
+  <!-- app:script -->
+  <script src="js/core/loader.js"></script>
+</body>
+</html>
