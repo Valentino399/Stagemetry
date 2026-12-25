@@ -1,11 +1,11 @@
 /* ==========================================================
-   STAGEMETRY v6.2.8 — Service Worker (PWA Optimizado)
+   STAGEMETRY v6.2.9 — Service Worker (PWA Optimizado)
    - Habilita la instalación nativa ("Instalar app") en Android/Chrome y escritorio.
    - Cache-First para fuentes, íconos, imágenes, audio MP3 y vendor/three.min.js.
    - Network-First para JS y CSS (siempre la última versión al actualizar, con respaldo offline).
    - Network-First para HTML/navegación (con respaldo offline desde caché).
    ========================================================== */
-var CACHE_NAME = "stagemetry-pwa-v628";
+var CACHE_NAME = "stagemetry-pwa-v629";
 var CORE_ASSETS = [
   "./",
   "./index.html",
@@ -14,7 +14,7 @@ var CORE_ASSETS = [
   "./vendor/three.min.js",
   "./assets/icons/icon-192-v2.png",
   "./assets/icons/icon-512-v2.png",
-  "./assets/logo-wordmark-v2.svg"
+  "./assets/logo-wordmark-v3.svg"
 ];
 
 self.addEventListener("install", function (event) {
@@ -50,13 +50,19 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith("/sw.js")) return;
 
-  var isStatic = /\.(woff2?|png|jpe?g|svg|webp|mp3|ogg|wav)$/i.test(url.pathname) || url.pathname.indexOf("/vendor/") >= 0;
+  function isHtmlRes(res) {
+    if (!res || !res.headers) return false;
+    var ct = res.headers.get("content-type") || "";
+    return ct.toLowerCase().indexOf("text/html") >= 0;
+  }
+
+  var isStatic = /\.(woff2?|png|jpe?g|svg|webp|ico|mp3|ogg|wav)$/i.test(url.pathname) || url.pathname.indexOf("/vendor/") >= 0;
   if (isStatic) {
     event.respondWith(
       caches.match(req).then(function (cached) {
-        if (cached) return cached;
+        if (cached && !isHtmlRes(cached)) return cached;
         return fetch(req).then(function (res) {
-          if (res && res.status === 200) {
+          if (res && res.status === 200 && !isHtmlRes(res)) {
             var copy = res.clone();
             caches.open(CACHE_NAME).then(function (c) { c.put(req, copy); }).catch(function () {});
           }
@@ -70,14 +76,16 @@ self.addEventListener("fetch", function (event) {
   var isAssetCode = /\.(js|css)$/i.test(url.pathname);
   if (isAssetCode) {
     event.respondWith(
-      fetch(req).then(function (res) {
-        if (res && res.status === 200) {
+      fetch(req, { cache: "no-cache" }).then(function (res) {
+        if (res && res.status === 200 && !isHtmlRes(res)) {
           var copy = res.clone();
           caches.open(CACHE_NAME).then(function (c) { c.put(req, copy); }).catch(function () {});
         }
         return res;
       }).catch(function () {
-        return caches.match(req);
+        return caches.match(req).then(function (cached) {
+          return (cached && !isHtmlRes(cached)) ? cached : Response.error();
+        });
       })
     );
     return;

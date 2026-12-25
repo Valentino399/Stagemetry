@@ -183,7 +183,7 @@ async function main() {
   const bootFooter = `
 ;(function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.8";
+  window.CMR.version = window.CMR.version || "6.2.9";
   window.CMR.partsLoaded = Object.assign(
     { p1: false, p2: false, p3: false, p4: false, p5: false, gfx1: false, gfx2: false, gfx3: false, gfx4: false },
     ${JSON.stringify(partsObj)}
@@ -256,23 +256,26 @@ async function main() {
   });
   write(path.join(DIST, "game.min.js"), jsOut.code);
 
-  // 4. Generate dist/index.html
-  let distHtml = indexHtml
-    .replace(/<!--\s*styles:start\s*-->[\s\S]*?<!--\s*styles:end\s*-->/, '  <link rel="stylesheet" href="app.min.css" />')
-    .replace(/vendor\/three\.min\.js/g, "three.min.js")
-    .replace(/<!--\s*app:script\s*-->\s*<script src="js\/core\/loader\.js"><\/script>/, '<script src="game.min.js" defer></script>');
-  if (!distHtml.includes('href="app.min.css"') || !distHtml.includes('src="game.min.js"')) {
-    throw new Error("Failed to rewrite CSS/JS tags in dist/index.html (check markers in src/index.html)");
-  }
-  write(path.join(DIST, "index.html"), distHtml);
-
-  // 5. Generate dist/sw.js (cache bundled root files + unique build hash for automatic cache busting)
+  // 4. Compute content hash & generate dist/index.html with cache-busted bundle URLs
   const buildHash = crypto
     .createHash("sha256")
     .update(cssOut.code)
     .update(jsOut.code)
     .digest("hex")
     .slice(0, 8);
+  const cssRef = `app.min.css?v=${buildHash}`;
+  const jsRef = `game.min.js?v=${buildHash}`;
+
+  let distHtml = indexHtml
+    .replace(/<!--\s*styles:start\s*-->[\s\S]*?<!--\s*styles:end\s*-->/, `  <link rel="stylesheet" href="${cssRef}" />`)
+    .replace(/vendor\/three\.min\.js/g, "three.min.js")
+    .replace(/<!--\s*app:script\s*-->\s*<script src="js\/core\/loader\.js"><\/script>/, `<script src="${jsRef}" defer></script>`);
+  if (!distHtml.includes(`href="${cssRef}"`) || !distHtml.includes(`src="${jsRef}"`)) {
+    throw new Error("Failed to rewrite CSS/JS tags in dist/index.html (check markers in src/index.html)");
+  }
+  write(path.join(DIST, "index.html"), distHtml);
+
+  // 5. Generate dist/sw.js (cache exact hashed bundle URLs + unique CACHE_NAME)
   const srcSw = read(path.join(SRC, "sw.js"));
   let distSw = srcSw
     .replace(
@@ -281,7 +284,7 @@ async function main() {
     )
     .replace(
       /var CORE_ASSETS = \[[\s\S]*?\];/,
-      'var CORE_ASSETS = [\n  "./",\n  "./index.html",\n  "./manifest.webmanifest",\n  "./app.min.css",\n  "./game.min.js",\n  "./three.min.js",\n  "./assets/icons/icon-192-v2.png",\n  "./assets/icons/icon-512-v2.png",\n  "./assets/logo-wordmark-v2.svg"\n];'
+      `var CORE_ASSETS = [\n  "./",\n  "./index.html",\n  "./manifest.webmanifest",\n  "./${cssRef}",\n  "./${jsRef}",\n  "./three.min.js",\n  "./assets/icons/icon-192-v2.png",\n  "./assets/icons/icon-512-v2.png",\n  "./assets/logo-wordmark-v3.svg"\n];`
     )
     .replace(
       'url.pathname.indexOf("/vendor/") >= 0',

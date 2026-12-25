@@ -579,9 +579,9 @@
     ].join("\n");
   }
 
-  // Logotipo vectorial oficial de STAGEMETRY (v6.2.8)
+  // Logotipo vectorial oficial de STAGEMETRY (v6.2.9)
   function buildChronoWordmarkSvg() {
-    return '<img class="cr-wordmark-svg" src="assets/logo-wordmark-v2.svg" alt="STAGEMETRY" width="925" height="314" draggable="false" />';
+    return '<img class="cr-wordmark-svg" src="assets/logo-wordmark-v3.svg" alt="STAGEMETRY" width="916" height="276" draggable="false" onerror="this.style.display=\x27none\x27;if(this.nextElementSibling)this.nextElementSibling.style.display=\x27block\x27;" /><span class="cr-wordmark-fb" style="display:none">STAGE<b>METRY</b></span>';
   }
 
   function injectStyles() {
@@ -1811,14 +1811,14 @@
     var headerHtml = inRaceSettings
       ? [
           '  <header class="crp-bar crp-bar-paused">',
-          '    <div class="crp-brand">Stage<b>metry</b></div>',
+          '    <div class="crp-brand"><img class="crp-brand-logo" src="assets/logo-wordmark-v3.svg" alt="STAGEMETRY" width="916" height="276" draggable="false" onerror="this.style.display=\x27none\x27;if(this.nextElementSibling)this.nextElementSibling.style.display=\x27inline\x27;" /><span class="crp-brand-fb" style="display:none">Stage<b>metry</b></span></div>',
           '    <div class="crp-pause-crumb"><span>EN PAUSA</span><i>·</i><strong>AJUSTES</strong></div>',
           '    <div class="crp-pause-hint">ESC · VOLVER A PAUSA</div>',
           '  </header>'
         ].join("\n")
       : [
           '  <header class="crp-bar cr6-unified-bar" data-country="' + (st && st.country ? st.country : '') + '">',
-          '    <button type="button" class="crp-brand cr6-brand-btn" data-nav="home" title="Volver a Inicio">Stage<b>metry</b></button>',
+          '    <button type="button" class="crp-brand cr6-brand-btn" data-nav="home" title="Volver a Inicio"><img class="crp-brand-logo" src="assets/logo-wordmark-v3.svg" alt="STAGEMETRY" width="916" height="276" draggable="false" onerror="this.style.display=\x27none\x27;if(this.nextElementSibling)this.nextElementSibling.style.display=\x27inline\x27;" /><span class="crp-brand-fb" style="display:none">Stage<b>metry</b></span></button>',
           '    <nav class="cr-nav-strip cr6-nav-5" aria-label="Navegación principal">' + navHtml + '</nav>',
           '    ' + compactStatusHtml,
           '  </header>'

@@ -125,12 +125,13 @@ html #cmr-setup-overlay.crg2.hidden { display: none; }
 
 .g2-brand-mark {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.g2-brand-logo { display: block; height: 26px; width: auto; flex: none; }
 .g2-brand-mark strong {
   font-family: var(--font-display);
   font-size: 20px;

@@ -1320,7 +1320,7 @@
     return [
       '<header class="g2-top g2-hide-clean">',
       '  <div class="g2-top-left">',
-      '    <div class="g2-brand-mark"><strong>STAGE<b>METRY</b></strong><span>GARAJE // ARCHIVO</span></div>',
+      '    <div class="g2-brand-mark"><img class="g2-brand-logo" src="assets/logo-wordmark-v3.svg" alt="STAGEMETRY" width="916" height="276" draggable="false" onerror="this.style.display=\x27none\x27;if(this.nextElementSibling)this.nextElementSibling.style.display=\x27inline\x27;" /><strong style="display:none">STAGE<b>METRY</b></strong><span>GARAJE // ARCHIVO</span></div>',
       '  </div>',
       '  <nav class="g2-top-center" aria-label="Secciones del garaje">' + html + '</nav>',
       '  <div class="g2-top-right" style="display:flex;gap:6px;align-items:center;">',

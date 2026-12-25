@@ -4,7 +4,7 @@
    ========================================================== */
 (function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "2.1-GFX";
+  window.CMR.version = window.CMR.version || "6.2.9";
   window.CMR.partsLoaded = window.CMR.partsLoaded || {
     p1: false, p2: false, p3: false, p4: false, p5: false,
     gfx1: false, gfx2: false, gfx3: false, gfx4: false

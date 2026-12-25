@@ -1988,3 +1988,16 @@ chicas encendidas.
   - En móvil: `latencyHint: "playback"` (evita cortes/underruns), `ConvolverNode` estéreo de 1,35 s desactivado en todos los niveles de calidad (se mantiene el eco corto de 64 ms), `engineShaper.oversample = "none"`, filtro pasa-altos a `85 Hz` + subgrave atenuado (`0.55×`) + limitador más suave (`-6 dB`, `ratio 8`) para que los subgraves inaudibles no aplasten el motor en parlantes de teléfono, y capas ambientales actualizadas 1 de cada 2 cuadros acumulando `dt`.
   - `syncWorldAudioGate()` ahora cachea `lastWorldSilent` para no llamar a `speechSynthesis.cancel()` ni `setTargetAtTime()` 60 veces por segundo cuando el estado no cambió.
 - **Caché PWA (`src/sw.js`):** `stagemetry-pwa-v628`.
+
+## v6.2.9 — Logotipo oficial en toda la UI y cache-busting estricto en producción
+- **Logotipo vectorial oficial (`src/assets/logo-wordmark-v3.svg`, `viewBox="4 18 916 276"`):**
+  - **Pantalla de arranque (`src/index.html`):** reemplazado el `<img>` externo (`icon-192-v2.png`) y el texto `STAGE METRY` por el logotipo SVG oficial **inline** (render instantáneo en 0 ms, sin posibilidad de ícono roto ni texto `alt` cortado).
+  - **Pantalla de título y barra superior (`src/js/ui/menus.js`, `src/styles/base.css`, `src/styles/career.css`):** actualizado `buildChronoWordmarkSvg()` a `logo-wordmark-v3.svg` (con respaldo de texto ante error) y reemplazado el texto `Stage metry` de la barra superior (normal y en pausa) por el logotipo oficial (`34 px` en PC / `24 px` en móvil).
+  - **Créditos (`src/js/ui/credits_ui.js`, `src/styles/credits-save.css`):** reemplazada la versión fija `v6.0` por lectura dinámica de `window.CMR.version` (`v6.2.9`), sustituido el texto `STAGEMETRY` por el logotipo oficial y evitado el doble scroll al mostrarse embebido en Ajustes (dejando visibles las 4 pistas: `458 ITALIA`, `BACK TO HOUSE`, `SPACE ATTACK` y `UNDERGROUND`).
+  - **Garaje (`src/js/vehicles/setup.js`, `src/styles/garage.css`):** sustituido el texto `STAGEMETRY` de la cabecera del garaje por `logo-wordmark-v3.svg` junto a `GARAJE // ARCHIVO`.
+  - Actualizado `window.CMR.version` por defecto en `src/js/core/loader.js` a `6.2.9` para el modo desarrollo.
+- **Corrección de caché mezclada en Cloudflare Pages (`scripts/build.mjs`, `src/sw.js`, `src/index.html`):**
+  - `build.mjs` ahora calcula `buildHash` antes de generar `dist/index.html` y anexa `?v=<hash>` a `app.min.css` y `game.min.js` (y a `CORE_ASSETS` en `dist/sw.js`), impidiendo que el navegador mezcle un `index.html` nuevo con un `game.min.js` viejo de la caché.
+  - `src/sw.js` ahora usa `fetch(req, { cache: "no-cache" })` para `.js`/`.css` y descarta cualquier respuesta `text/html` al cachear archivos estáticos o de código (evita que el fallback SPA de Cloudflare Pages envenene la caché de imágenes, fuentes o scripts).
+  - `src/index.html` recarga automáticamente una sola vez cuando un Service Worker nuevo toma el control (`controllerchange`) sobre un cliente que ya tenía una versión previa.
+- **Caché PWA (`src/sw.js`):** `stagemetry-pwa-v629`.
