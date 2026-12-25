@@ -98,9 +98,11 @@ async function main() {
   fs.cpSync(path.join(SRC, "assets"), path.join(DIST, "assets"), { recursive: true });
   fs.copyFileSync(path.join(SRC, "vendor/three.min.js"), path.join(DIST, "three.min.js"));
   fs.copyFileSync(path.join(SRC, "manifest.webmanifest"), path.join(DIST, "manifest.webmanifest"));
-  const cfHeadersSrc = path.join(SRC, "_headers");
-  if (fs.existsSync(cfHeadersSrc)) {
-    fs.copyFileSync(cfHeadersSrc, path.join(DIST, "_headers"));
+  for (const extraRoot of ["_headers", "robots.txt", "sitemap.xml", "favicon.ico"]) {
+    const extraSrc = path.join(SRC, extraRoot);
+    if (fs.existsSync(extraSrc)) {
+      fs.copyFileSync(extraSrc, path.join(DIST, extraRoot));
+    }
   }
 
   // 1B. Hash MP3 files in dist/assets/audio/music/ (SHA-256) so names are non-guessable & cache-busted automatically
@@ -181,7 +183,7 @@ async function main() {
   const bootFooter = `
 ;(function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.7";
+  window.CMR.version = window.CMR.version || "6.2.8";
   window.CMR.partsLoaded = Object.assign(
     { p1: false, p2: false, p3: false, p4: false, p5: false, gfx1: false, gfx2: false, gfx3: false, gfx4: false },
     ${JSON.stringify(partsObj)}
@@ -279,7 +281,7 @@ async function main() {
     )
     .replace(
       /var CORE_ASSETS = \[[\s\S]*?\];/,
-      'var CORE_ASSETS = [\n  "./",\n  "./index.html",\n  "./manifest.webmanifest",\n  "./app.min.css",\n  "./game.min.js",\n  "./three.min.js",\n  "./assets/icons/icon-192.png",\n  "./assets/icons/icon-512.png"\n];'
+      'var CORE_ASSETS = [\n  "./",\n  "./index.html",\n  "./manifest.webmanifest",\n  "./app.min.css",\n  "./game.min.js",\n  "./three.min.js",\n  "./assets/icons/icon-192-v2.png",\n  "./assets/icons/icon-512-v2.png",\n  "./assets/logo-wordmark-v2.svg"\n];'
     )
     .replace(
       'url.pathname.indexOf("/vendor/") >= 0',

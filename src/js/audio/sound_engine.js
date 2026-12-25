@@ -36,6 +36,11 @@
   var underbodyPingTimer = 0.0;
   var initialized = false;
   var muted = false;
+  var isMobAudio = false;
+  var lastWorldSilent = null;
+  var lastResumeTryMs = 0;
+  var mobAmbTick = 0;
+  var mobAmbDtAcc = 0;
   var masterVolume = 0.76;
   var ambientVolume = 0.85;
 
@@ -573,25 +578,57 @@
     return buf;
   }
 
+  function unlockSilentBuffer(ctx) {
+    try {
+      var b = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+      var s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.start(0);
+    } catch (e) {}
+  }
+
+  function tryResumeContext() {
+    if (!audioCtx || document.hidden) return;
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+      try {
+        var p = audioCtx.resume();
+        if (p && typeof p.catch === "function") p.catch(function () {});
+      } catch (e) {}
+    }
+  }
+
   function initAudio() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+      }
+    } catch (eSess) {}
     if (initialized) {
-      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      tryResumeContext();
       return;
     }
     var AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return;
-    try { audioCtx = new AudioCtor(); } catch (e) { return; }
+    isMobAudio = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    try {
+      audioCtx = new AudioCtor({ latencyHint: isMobAudio ? "playback" : "interactive" });
+    } catch (eOpt) {
+      try { audioCtx = new AudioCtor(); } catch (e) { return; }
+    }
+    tryResumeContext();
+    unlockSilentBuffer(audioCtx);
 
     masterGain = audioCtx.createGain();
     masterGain.gain.value = muted ? 0 : masterVolume;
-    // Limitador de salida: motor, público, golpes y copiloto juntos ya no saturan el parlante
+    // Limitador de salida: en celular más suave (-6 dB) para evitar bombeo al competir con bajos
     var outLimiter = audioCtx.createDynamicsCompressor ? audioCtx.createDynamicsCompressor() : null;
     if (outLimiter) {
-      outLimiter.threshold.value = -9;
-      outLimiter.knee.value = 8;
-      outLimiter.ratio.value = 12;
-      outLimiter.attack.value = 0.003;
-      outLimiter.release.value = 0.18;
+      outLimiter.threshold.value = isMobAudio ? -6 : -9;
+      outLimiter.knee.value = isMobAudio ? 10 : 8;
+      outLimiter.ratio.value = isMobAudio ? 8 : 12;
+      outLimiter.attack.value = 0.004;
+      outLimiter.release.value = 0.20;
       masterGain.connect(outLimiter);
       outLimiter.connect(audioCtx.destination);
     } else {
@@ -599,7 +636,17 @@
     }
     worldGain = audioCtx.createGain();
     worldGain.gain.value = 0.0;
-    worldGain.connect(masterGain);
+    if (isMobAudio) {
+      // En parlantes de celular (< 85 Hz es inaudible y solo dispara el limitador aplastando el motor)
+      var mobHp = audioCtx.createBiquadFilter();
+      mobHp.type = "highpass";
+      mobHp.frequency.value = 85;
+      mobHp.Q.value = 0.707;
+      worldGain.connect(mobHp);
+      mobHp.connect(masterGain);
+    } else {
+      worldGain.connect(masterGain);
+    }
 
     // Bus con atenuación automática (ducking estilo WRC 25) cuando habla el copiloto por intercomunicador!
     intercomDuckGain = audioCtx.createGain();
@@ -642,7 +689,7 @@
 
     // v5.5 — En celular o nivel Bajo no se arma la reverberación larga del túnel (queda el eco corto):
     // es el nodo más pesado del hilo de sonido.
-    var audioLite = !!(window.CMR.Perf && window.CMR.Perf.isLite());
+    var audioLite = isMobAudio || !!(window.CMR.Perf && window.CMR.Perf.isLite());
     var convolver = null;
     if (!audioLite) {
       convolver = audioCtx.createConvolver();
@@ -687,7 +734,7 @@
 
     engineShaper = audioCtx.createWaveShaper();
     engineShaper.curve = makeCombustionCurve(currentProfile.drive, currentProfile.asym);
-    engineShaper.oversample = "2x";
+    engineShaper.oversample = isMobAudio ? "none" : "2x";
 
     formant1 = audioCtx.createBiquadFilter();
     formant1.type = "peaking";
@@ -724,7 +771,7 @@
     engineSub.type = "triangle";
     engineSub.frequency.value = 22;
     subGain = audioCtx.createGain();
-    subGain.gain.value = currentProfile.subMix;
+    subGain.gain.value = currentProfile.subMix * (isMobAudio ? 0.55 : 1.0);
 
     // Capa de rugido de gases de escape (ruido marrón modulado por las explosiones!)
     exhaustNoiseSrc = audioCtx.createBufferSource();
@@ -975,12 +1022,19 @@
     return false;
   }
 
-  function syncWorldAudioGate() {
+  function syncWorldAudioGate(force) {
     if (!initialized || !worldGain || !audioCtx) return;
     var silent = isWorldAudioSilent();
+    if (!force && silent === lastWorldSilent) return;
+    lastWorldSilent = silent;
+    if (!silent) tryResumeContext();
     worldGain.gain.setTargetAtTime(silent ? 0.0 : 1.0, audioCtx.currentTime, 0.03);
     if (silent && window.speechSynthesis) {
-      try { window.speechSynthesis.cancel(); } catch (e) {}
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
     }
   }
 
@@ -995,7 +1049,7 @@
     engineOsc2.setPeriodicWave(wave);
     engineOsc2.detune.value = currentProfile.detune2;
     osc2Gain.gain.setTargetAtTime(currentProfile.osc2Mix, audioCtx.currentTime, 0.04);
-    subGain.gain.setTargetAtTime(currentProfile.subMix, audioCtx.currentTime, 0.04);
+    subGain.gain.setTargetAtTime(currentProfile.subMix * (isMobAudio ? 0.55 : 1.0), audioCtx.currentTime, 0.04);
     engineShaper.curve = makeCombustionCurve(currentProfile.drive, currentProfile.asym);
 
     formant1.frequency.setTargetAtTime(currentProfile.f1Hz, audioCtx.currentTime, 0.04);
@@ -1578,8 +1632,16 @@
 
   function onFrame(payload) {
     if (!initialized || !audioCtx || !payload) return;
-    syncWorldAudioGate();
+    syncWorldAudioGate(false);
     if (isWorldAudioSilent()) return;
+    if (audioCtx.state !== "running") {
+      var nowMsR = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      if (nowMsR - lastResumeTryMs > 800) {
+        lastResumeTryMs = nowMsR;
+        tryResumeContext();
+      }
+      return;
+    }
     var now = audioCtx.currentTime;
     var dt = payload.dt;
     var phys = payload.physics;
@@ -1754,6 +1816,15 @@
       screechGain.gain.setTargetAtTime(0, now, 0.05);
     }
 
+    // En celular actualizar capas ambientales 1 de cada 2 cuadros (acumulando dt) para aliviar el hilo de audio
+    if (isMobAudio) {
+      mobAmbDtAcc += dt;
+      mobAmbTick++;
+      if ((mobAmbTick & 1) !== 0) return;
+      dt = mobAmbDtAcc;
+      mobAmbDtAcc = 0;
+    }
+
     // 5. Lluvia ambiental (se amortigua dentro del túnel!)
     var inTun = !!(payload.trackInfo && payload.trackInfo.inTunnel);
     var wSnd = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
@@ -1882,15 +1953,28 @@
     if (ctx && ctx.showToast) ctx.showToast(muted ? "AUDIO: SILENCIADO [U]" : "AUDIO: ACTIVADO [U]");
   }
 
-  window.addEventListener("keydown", function () { initAudio(); }, { once: true });
-  window.addEventListener("pointerdown", function () { initAudio(); }, { once: true });
+  function onUserAudioGesture() {
+    if (!initialized) {
+      initAudio();
+    } else if (audioCtx && (audioCtx.state === "suspended" || audioCtx.state === "interrupted")) {
+      tryResumeContext();
+      unlockSilentBuffer(audioCtx);
+    }
+  }
+  ["pointerdown", "touchstart", "touchend", "click", "keydown"].forEach(function (ev) {
+    window.addEventListener(ev, onUserAudioGesture, { passive: true, capture: true });
+  });
   window.addEventListener("keydown", function (e) { if (!e.repeat && e.code === "KeyU") toggleMute(); });
 
-  document.addEventListener("visibilitychange", function () {
+  function onAudioForeground() {
     if (!masterGain || !audioCtx) return;
+    if (!document.hidden) tryResumeContext();
     masterGain.gain.setTargetAtTime((document.hidden || muted) ? 0 : masterVolume, audioCtx.currentTime, 0.05);
-    syncWorldAudioGate();
-  });
+    syncWorldAudioGate(true);
+  }
+  document.addEventListener("visibilitychange", onAudioForeground);
+  window.addEventListener("pageshow", onAudioForeground);
+  window.addEventListener("focus", onAudioForeground);
 
   window.CMR.SoundEngine = {
     init: initAudio,

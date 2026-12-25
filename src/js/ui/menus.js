@@ -579,32 +579,9 @@
     ].join("\n");
   }
 
-  // Logotipo vectorial original de STAGEMETRY (diseño propio, cero copias)
+  // Logotipo vectorial oficial de STAGEMETRY (v6.2.8)
   function buildChronoWordmarkSvg() {
-    return [
-      '<svg class="cr-wordmark-svg" viewBox="0 0 640 132" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="STAGEMETRY">',
-      '  <!-- Emblema cronómetro industrial -->',
-      '  <g transform="translate(8, 16)">',
-      '    <rect x="2" y="10" width="84" height="84" stroke="#ffffff" stroke-width="3.5" fill="rgba(6,7,10,0.82)"/>',
-      '    <rect x="24" y="2" width="40" height="7" fill="#e02828"/>',
-      '    <circle cx="44" cy="52" r="29" stroke="#ffffff" stroke-width="3.2"/>',
-      '    <line x1="44" y1="26" x2="44" y2="33" stroke="#ffffff" stroke-width="2.5"/>',
-      '    <line x1="44" y1="71" x2="44" y2="78" stroke="#ffffff" stroke-width="2.5"/>',
-      '    <line x1="18" y1="52" x2="25" y2="52" stroke="#ffffff" stroke-width="2.5"/>',
-      '    <line x1="63" y1="52" x2="70" y2="52" stroke="#ffffff" stroke-width="2.5"/>',
-      '    <line x1="44" y1="52" x2="64" y2="32" stroke="#e02828" stroke-width="4" stroke-linecap="square"/>',
-      '    <circle cx="44" cy="52" r="4.2" fill="#ffffff"/>',
-      '    <path d="M2 84 L20 94 L2 94 Z" fill="#e02828"/>',
-      '  </g>',
-      '  <!-- Tipografía STAGEMETRY -->',
-      '  <text x="114" y="72" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="80" font-weight="800" font-style="italic" letter-spacing="2.5"><tspan fill="#ffffff">STAGE</tspan><tspan fill="#e02828">METRY</tspan></text>',
-      '  <!-- Corte diagonal LED blanco y rojo -->',
-      '  <polygon points="114,84 494,84 484,91 114,91" fill="#e02828"/>',
-      '  <polygon points="502,84 624,84 618,91 492,91" fill="#ffffff"/>',
-      '  <!-- Subtítulo técnico -->',
-      '  <text x="116" y="121" fill="#e2e8f0" font-family="Barlow Condensed, Arial Narrow, sans-serif" font-size="25" font-weight="700" font-style="italic" letter-spacing="6">RALLY · CIRCUITS · DRIFT</text>',
-      '</svg>'
-    ].join("");
+    return '<img class="cr-wordmark-svg" src="assets/logo-wordmark-v2.svg" alt="STAGEMETRY" width="925" height="314" draggable="false" />';
   }
 
   function injectStyles() {

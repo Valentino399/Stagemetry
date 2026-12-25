@@ -1,7 +1,7 @@
 {
   "name": "Stagemetry",
   "short_name": "Stagemetry",
-  "description": "Simulador de rally y circuitos 3D cronometrado",
+  "description": "Juego de rally, drift y circuitos 3D low-poly gratis directo en el navegador",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
@@ -21,19 +21,19 @@
   ],
   "icons": [
     {
-      "src": "assets/icons/icon-192.png",
+      "src": "assets/icons/icon-192-v2.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icons/icon-512.png",
+      "src": "assets/icons/icon-512-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icons/icon-maskable-512.png",
+      "src": "assets/icons/icon-maskable-512-v2.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

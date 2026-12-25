@@ -1974,3 +1974,17 @@ chicas encendidas.
 - **Bloqueo disuasivo solo en producción (`scripts/build.mjs`):**
   - Inyectado `prodGuard` únicamente en `dist/game.min.js` para bloquear clic derecho (excepto en `INPUT`/`TEXTAREA`) y los atajos `F12`, `Ctrl/Cmd + U`, `Ctrl/Cmd + S`, `Ctrl/Cmd + Shift + I/J/C` y `Cmd + Option + I/J/C/U`, sin bucles `debugger;` y dejando `src/` intacto para depurar en local.
 - **Caché PWA (`src/sw.js`):** `stagemetry-pwa-v627`.
+
+## v6.2.8 — Nuevos logos/favicon, SEO completo y corrección de audio en celular
+- **Logos, favicon e íconos PWA (`Logos.zip`):**
+  - Integrado `src/assets/og-banner-v2.jpg` (`1200×630`) para vistas previas en Facebook, WhatsApp, X y Discord, y `src/assets/logo-wordmark-v2.svg` (`925×314`) como logotipo oficial en la pantalla de título (`src/js/ui/menus.js`).
+  - Generados los íconos versionados (`-v2` para invalidar la caché `immutable` de 1 año en Cloudflare Pages y el Service Worker) desde el isotipo vectorial de `Fondo Transparente.svg` con la estética de `Fav Icon.png`: `favicon-32-v2.png`, `apple-touch-icon-v2.png`, `icon-192-v2.png`, `icon-512-v2.png`, `icon-maskable-512-v2.png` y `src/favicon.ico` (16/32/48 px). Actualizados `src/index.html` (incluyendo el logo del boot screen), `src/manifest.webmanifest`, `src/sw.js` y `scripts/build.mjs`.
+- **SEO técnico (`src/index.html`, `src/robots.txt`, `src/sitemap.xml`, `src/_headers`, `scripts/build.mjs`):**
+  - Configurados `<link rel="canonical" href="https://stagemetry.com/" />`, meta `description`, `keywords`, `author`, `robots`, `application-name`, Open Graph completo (`og:url`, `og:image`, `og:image:secure_url`, `1200×630`, `og:locale:alternate`), Twitter Card `summary_large_image`, datos estructurados `JSON-LD` (`schema.org/VideoGame`) y bloque `<noscript>` descriptivo.
+  - Creados `src/robots.txt` y `src/sitemap.xml` (copiados automáticamente a `dist/` junto con `favicon.ico` y `_headers`), y añadidas sus cabeceras de caché en `src/_headers`.
+- **Sonido en celular dentro del tramo (`src/js/audio/sound_engine.js`):**
+  - Reemplazado el listener único `{ once: true }` de `pointerdown` por listeners persistentes (`pointerdown`, `touchstart`, `touchend`, `click`, `keydown`) que reanudan `AudioContext` siempre que esté en `suspended`/`interrupted`, con buffer silencioso de desbloqueo y `navigator.audioSession.type = "playback"` (para iOS Safari 17+).
+  - Reanudación automática en `visibilitychange`, `pageshow`, `focus`, al salir de pausa/menú y con reintento espaciado en `onFrame`.
+  - En móvil: `latencyHint: "playback"` (evita cortes/underruns), `ConvolverNode` estéreo de 1,35 s desactivado en todos los niveles de calidad (se mantiene el eco corto de 64 ms), `engineShaper.oversample = "none"`, filtro pasa-altos a `85 Hz` + subgrave atenuado (`0.55×`) + limitador más suave (`-6 dB`, `ratio 8`) para que los subgraves inaudibles no aplasten el motor en parlantes de teléfono, y capas ambientales actualizadas 1 de cada 2 cuadros acumulando `dt`.
+  - `syncWorldAudioGate()` ahora cachea `lastWorldSilent` para no llamar a `speechSynthesis.cancel()` ni `setTargetAtTime()` 60 veces por segundo cuando el estado no cambió.
+- **Caché PWA (`src/sw.js`):** `stagemetry-pwa-v628`.
