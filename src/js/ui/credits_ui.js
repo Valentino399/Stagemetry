@@ -44,13 +44,44 @@
     ].join("\n");
   }
 
+  var SPECIAL_THANKS = [
+    {
+      id: "santino_rossi",
+      name: "SANTINO ROSSI",
+      role: "PILOTO · AGRADECIMIENTO Y APOYO AL PROYECTO",
+      note: "Agradecimiento especial por su apoyo a Stagemetry y la colaboración con su vehículo oficial (Lumière C3 Rally2)."
+    }
+  ];
+
+  function renderSpecialThanksSection() {
+    var rows = "";
+    for (var i = 0; i < SPECIAL_THANKS.length; i++) {
+      var st = SPECIAL_THANKS[i];
+      rows += [
+        '<div class="crd-thanks-card">',
+        '  <div class="crd-thanks-meta">',
+        '    <span>' + esc(st.role) + '</span>',
+        '    <strong>' + esc(st.name) + '</strong>',
+        '    <p>' + esc(st.note) + '</p>',
+        '  </div>',
+        '</div>'
+      ].join("\n");
+    }
+    return [
+      '<section class="crd-thanks">',
+      '  <div class="crd-section-rule"><span>SPECIAL THANKS &amp; SUPPORT</span></div>',
+      '  <div class="crd-thanks-list">' + rows + '</div>',
+      '</section>'
+    ].join("\n");
+  }
+
   function renderCreditsScreen(isInline) {
     return [
       '<div class="crd-screen' + (isInline ? ' inline' : '') + '">',
       '  <div class="crd-grid-deco" aria-hidden="true"></div>',
       '  <div class="crd-inner">',
       '    <header class="crd-hero">',
-      '      <div class="crd-badge">OFFICIAL CREDITS · v' + esc((window.CMR && window.CMR.version) || "6.2.9") + '</div>',
+      '      <div class="crd-badge">OFFICIAL CREDITS · v' + esc((window.CMR && window.CMR.version) || "6.2.13") + '</div>',
       '      <h1 class="crd-title"><img class="crd-title-logo" src="assets/logo-wordmark-v3.svg" alt="STAGEMETRY" width="916" height="276" draggable="false" onerror="this.style.display=\x27none\x27;if(this.nextElementSibling)this.nextElementSibling.style.display=\x27inline\x27;" /><span class="crd-title-fb" style="display:none">STAGE<span>METRY</span></span></h1>',
       '      <div class="crd-bar" aria-hidden="true"><i></i><b></b></div>',
       '    </header>',
@@ -60,6 +91,7 @@
       '      <div class="crd-role crd-anim-3"><span>PROGRAMMING &amp; DEVELOPMENT</span><strong>VALENTINO LORENTI</strong></div>',
       '      <div class="crd-role crd-anim-4"><span>VISUAL DIRECTION</span><strong>STAGEMETRY</strong></div>',
       '    </div>',
+      '    ' + renderSpecialThanksSection(),
       '    ' + renderMusicSection(),
       '    <footer class="crd-foot">',
       '      <span>STAGEMETRY // CAREER EDITION</span>',
@@ -72,6 +104,7 @@
 
   window.CMR.CreditsUI = {
     render: renderCreditsScreen,
+    renderSpecialThanksSection: renderSpecialThanksSection,
     renderMusicSection: renderMusicSection
   };
 })();

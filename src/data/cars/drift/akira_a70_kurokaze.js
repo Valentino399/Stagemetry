@@ -6,6 +6,7 @@ if (window.CMR && window.CMR.Registry) {
   window.CMR.Registry.registerCar({
     id: "akira_a70_kurokaze",
     name: "AKIRA A70 KUROKAZE TURBO",
+    collab: "StGarage",
     brand: "AKIRA",
     brandCountry: "JP",
     region: "japan",
@@ -17,7 +18,7 @@ if (window.CMR && window.CMR.Registry) {
     category: "drift",
     categoryLabel: "DRIFT",
     specialtyBadge: "JDM '89 • 520 HP • EDICIÓN ESPECIAL",
-    tags: ["drift", "jdm", "rwd", "turbo", "6 en linea", "80s", "faros escamoteables", "widebody", "street", "especial"],
+    tags: ["drift", "jdm", "rwd", "turbo", "6 en linea", "80s", "faros escamoteables", "widebody", "street", "especial", "stgarage"],
     ultraDetail: true,
     speedSummary: "Asf ~262 km/h • 366 HP/t",
     description: "Coupé JDM de fines de los 80 recreada al detalle: carrocería gris grafito mate, capó negro brillante con bulto central y extractores de calor en ángulo, faros escamoteables sleepy-eye con barra LED blanca, intercooler frontal de aluminio con aletas, franja continua de señaleros ámbar, moldura lateral, tapa de combustible derecha, spats traseros remachados, alerón cola de ballena moldeado sin pata central, escape de titanio con punta azulada, sin patente y llantas bronce deep-dish de 5 rayos y 3 piezas.",

@@ -496,11 +496,15 @@
       if (window.CMR.Storage) window.CMR.Storage.saveChampionship(state);
     } else {
       state.active = false;
+      state.finishEmitted = true;
       if (window.CMR.Storage) {
         window.CMR.Storage.clearChampionship();
         window.CMR.Storage.recordChampionshipResult({
           difficulty: diff.name, carId: state.carId, totalTime: state.totals.player, position: overallPos
         });
+      }
+      if (window.CMR.Events && window.CMR.Events.emit) {
+        window.CMR.Events.emit("championship:finished", { seriesId: state.seriesId || "rally_world", position: overallPos });
       }
     }
 
@@ -741,7 +745,8 @@
   }
 
   function showFinalPodium(finalRows, playerPos) {
-    if (window.CMR.Events && window.CMR.Events.emit) {
+    if (!(state && state.finishEmitted) && window.CMR.Events && window.CMR.Events.emit) {
+      if (state) state.finishEmitted = true;
       window.CMR.Events.emit("championship:finished", { seriesId: state ? state.seriesId : "rally_world", position: playerPos });
     }
     var el = ensureOverlay();

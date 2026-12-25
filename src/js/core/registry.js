@@ -239,6 +239,17 @@
         liveryStyle: carDef.liveryStyle || "ford_blue"
       }, carDef);
 
+      // v6.2.13 — Etiqueta extensible de colaborador/piloto: "Nombre Auto | Colaborador"
+      var collabLabel = String(normalized.collab || normalized.featuredBy || "").trim();
+      var rawBaseName = String(normalized.baseName || normalized.name || "").trim();
+      normalized.baseName = rawBaseName;
+      if (collabLabel) {
+        normalized.collab = collabLabel;
+        if (rawBaseName.toLowerCase().indexOf("| " + collabLabel.toLowerCase()) < 0) {
+          normalized.name = rawBaseName + " | " + collabLabel;
+        }
+      }
+
       if (state.carsById[normalized.id]) {
         for (var i = 0; i < state.cars.length; i++) {
           if (state.cars[i].id === normalized.id) {

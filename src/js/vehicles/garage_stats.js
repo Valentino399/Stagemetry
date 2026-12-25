@@ -497,9 +497,9 @@
     },
     "LUMIÈRE": {
       code: "LUM",
-      specialty: "ASFALTO F2 · NIEVE PRO",
-      tagline: "Precisión francesa en tramos técnicos y helados.",
-      bio: "Fabricante francés con programas diferenciados: chasis ligero atmosférico de tracción delantera para asfalto rápido y especificación turbo integral para etapas de nieve."
+      specialty: "RALLY2 · ASFALTO F2 · NIEVE PRO",
+      tagline: "Precisión francesa en tramos técnicos, ripio y asfalto.",
+      bio: "Fabricante francés con programas de competición en rally y asfalto, incluyendo el chasis compacto C3 Rally2 turbo AWD."
     },
     VALOIS: {
       code: "VAL",

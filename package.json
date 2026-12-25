@@ -1,6 +1,6 @@
 {
   "name": "stagemetry",
-  "version": "6.2.9",
+  "version": "6.2.13",
   "private": true,
   "description": "Stagemetry — 3D Rally & Circuit Racing Game (Three.js)",
   "type": "module",

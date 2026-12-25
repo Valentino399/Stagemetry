@@ -27,7 +27,50 @@
   var vegDirtyReload = false;
   var currentGameMode = "quick";
 
-  var selStageId = "ar_ss1";
+  var KEY_LAST_STAGE = "cmr04_v2_last_stage";
+  var selStageId = (function () {
+    try {
+      var saved = localStorage.getItem(KEY_LAST_STAGE);
+      if (saved && typeof saved === "string") return saved;
+    } catch (e) {}
+    return "ar_ss1";
+  })();
+
+  function setSelectedStage(id) {
+    if (!id) return;
+    var clean = (id === "proving_ground") ? "proving_ground" : String(id).replace(/_rev$/, "");
+    if (clean !== "proving_ground" && window.CMR.StageData && window.CMR.StageData.hasStage && !window.CMR.StageData.hasStage(clean)) return;
+    selStageId = clean;
+    try { localStorage.setItem(KEY_LAST_STAGE, clean); } catch (e) {}
+  }
+
+  function findNextUnlockedStageId(fromId) {
+    var SD = window.CMR.StageData;
+    if (!SD) return fromId || "ar_ss1";
+    var all = SD.getOrderedStages ? SD.getOrderedStages() : (SD.STAGES || []);
+    if (!all.length) return fromId || "ar_ss1";
+    var cleanFrom = fromId ? String(fromId).replace(/_rev$/, "") : "";
+    var fromDef = (cleanFrom && cleanFrom !== "proving_ground" && SD.hasStage && SD.hasStage(cleanFrom)) ? SD.getStageById(cleanFrom) : null;
+    var wantCirc = !!(fromDef && (fromDef.isCircuit || fromDef.closed));
+    var pool = [];
+    for (var i = 0; i < all.length; i++) {
+      var isC = !!(all[i].isCircuit || all[i].closed);
+      if (isC === wantCirc) pool.push(all[i]);
+    }
+    if (!pool.length) pool = all;
+    var curIdx = -1;
+    for (var j = 0; j < pool.length; j++) {
+      if (pool[j].id === cleanFrom) { curIdx = j; break; }
+    }
+    var cr = window.CMR.Career;
+    for (var step = 1; step <= pool.length; step++) {
+      var cand = pool[(curIdx + step) % pool.length];
+      if (!cand) continue;
+      if (cr && cr.isStageUnlocked && !cr.isStageUnlocked(cand.id)) continue;
+      return cand.id;
+    }
+    return cleanFrom || pool[0].id;
+  }
   var selWeatherId = "day";
   var userLockedWeather = false; // v5.7: si el jugador elige NIEVE/LLUVIA/etc., no se pisa al cambiar de tramo!
   var selStageReversed = false;  // v5.7: sentido IDA / VUELTA aplicable al vuelo a cualquiera de los 20 tramos únicos!
@@ -397,7 +440,7 @@
   function pickCarouselStage(id) {
     if (!id || id === selStageId) return;
     playUiTick(false);
-    selStageId = id;
+    setSelectedStage(id);
     if (!userLockedWeather && id !== "proving_ground" && window.CMR.StageData) {
       selWeatherId = window.CMR.StageData.getStageById(id).defaultWeather || "day";
     }
@@ -1929,7 +1972,7 @@
     });
     bindAll("[data-pick-stage]", function () {
       playUiTick(false);
-      selStageId = this.getAttribute("data-pick-stage");
+      setSelectedStage(this.getAttribute("data-pick-stage"));
       if (!userLockedWeather && selStageId !== "proving_ground" && window.CMR.StageData) {
         selWeatherId = window.CMR.StageData.getStageById(selStageId).defaultWeather || "day";
       }
@@ -2394,6 +2437,11 @@
         if (window.CMR.SplitScreen && window.CMR.SplitScreen.isActive && window.CMR.SplitScreen.isActive()) {
           window.CMR.SplitScreen.stop();
         }
+        if (window.CMR.Career && window.CMR.Career.restoreLoanedCarIfNeeded) {
+          window.CMR.Career.restoreLoanedCarIfNeeded();
+          window.CMR.Career.clearContext();
+          window.CMR.Career.syncSelectedCarWithEngine();
+        }
         activeSection = "home";
         renderMainMenu();
       };
@@ -2413,6 +2461,25 @@
     onClick("btn-set-drive", function () {
       playUiTick(true);
       if (vegDirtyReload) vegDirtyReload = false;
+      var crD = window.CMR.Career;
+      if (crD && crD.isCareerMode && crD.isCareerMode()) {
+        var profD = crD.getProfile ? crD.getProfile() : null;
+        if (profD && profD.tourProgress && profD.tourProgress.tourId && crD.startTour) {
+          var resT = crD.startTour(profD.tourProgress.tourId);
+          if (resT && resT.ok) return;
+          if (window.CMR.CareerUI && window.CMR.CareerUI.notify) {
+            window.CMR.CareerUI.notify("REVISÁ LOS REQUISITOS", (resT && resT.error) || "", "err");
+          }
+          openMain("world_tour", false);
+          return;
+        }
+      }
+      var savedChD = (window.CMR.Storage && window.CMR.Storage.loadChampionship) ? window.CMR.Storage.loadChampionship() : null;
+      if (savedChD && savedChD.active && window.CMR.Championship && window.CMR.Championship.resumeSaved) {
+        closeMain();
+        window.CMR.Championship.resumeSaved();
+        return;
+      }
       launchQuickOrTrial("quick");
     });
   }
@@ -2444,7 +2511,7 @@
       if (!cameFromRace) window.CMR.SplitScreen.stop();
       else if (window.CMR.SplitScreen.setMenuHidden) window.CMR.SplitScreen.setMenuHidden(true);
     }
-    if (window.CMR.Career && window.CMR.Career.restoreLoanedCarIfNeeded) {
+    if (!cameFromRace && window.CMR.Career && window.CMR.Career.restoreLoanedCarIfNeeded) {
       window.CMR.Career.restoreLoanedCarIfNeeded();
       window.CMR.Career.clearContext();
       window.CMR.Career.syncSelectedCarWithEngine();
@@ -2739,25 +2806,42 @@
     }
   });
 
-  // Guardar récord en Tramo Rápido / Contrarreloj y mostrar insignia en pantalla de meta
+  // Guardar récord en Tramo Rápido / Contrarreloj y avanzar al próximo tramo desbloqueado
   window.CMR.Events.on("stage:finish", function (data) {
     if (window.CMR.Championship && window.CMR.Championship.isActive()) return;
-    if (!window.CMR.Storage || !data || !data.stageId) return;
+    if (!data || !data.stageId) return;
 
-    if (window.CMR.Career && window.CMR.Career.isCareerMode && !window.CMR.Career.isCareerMode()) return;
-    var carId = window.CMR.CarSpecs ? window.CMR.CarSpecs.getSelectedId() : "hoshino_kaze_wrc98";
-    var res = window.CMR.Storage.saveStageResult(data.stageId, data.time, data.splits, carId, currentGameMode);
+    var crF = window.CMR.Career;
+    var isCarF = !(crF && crF.isCareerMode && !crF.isCareerMode());
+    if (isCarF && window.CMR.Storage) {
+      var carId = window.CMR.CarSpecs ? window.CMR.CarSpecs.getSelectedId() : "hoshino_kaze_wrc98";
+      var res = window.CMR.Storage.saveStageResult(data.stageId, data.time, data.splits, carId, currentGameMode);
 
-    if (res.isNewRecord) {
-      setTimeout(function () {
-        var card = document.querySelector("#cmr-finish-overlay .finish-card");
-        if (card && !card.querySelector(".new-record-banner")) {
-          var div = document.createElement("div");
-          div.className = "new-record-banner";
-          div.textContent = "NUEVO RÉCORD PERSONAL";
-          card.insertBefore(div, card.firstChild);
+      if (res.isNewRecord) {
+        setTimeout(function () {
+          var card = document.querySelector("#cmr-finish-overlay .finish-card");
+          if (card && !card.querySelector(".new-record-banner")) {
+            var div = document.createElement("div");
+            div.className = "new-record-banner";
+            div.textContent = "NUEVO RÉCORD PERSONAL";
+            card.insertBefore(div, card.firstChild);
+          }
+        }, 30);
+      }
+    }
+
+    // Avanzar `selStageId` al siguiente tramo desbloqueado en carreras rápidas / contrarreloj
+    var repF = (crF && crF.getLastRewardReport) ? crF.getLastRewardReport() : null;
+    var ctxTypeF = (repF && repF.context) ? repF.context.type : null;
+    if (ctxTypeF !== "tour" && ctxTypeF !== "license" && ctxTypeF !== "event") {
+      var nextId = findNextUnlockedStageId(data.stageId);
+      if (nextId && nextId !== selStageId) {
+        setSelectedStage(nextId);
+        if (!userLockedWeather && nextId !== "proving_ground" && window.CMR.StageData) {
+          var nSt = window.CMR.StageData.getStageById(nextId);
+          if (nSt && nSt.defaultWeather) selWeatherId = nSt.defaultWeather;
         }
-      }, 30);
+      }
     }
   });
 
@@ -2878,6 +2962,8 @@
     isPauseOpen: function () { return pauseOpen; },
     isCountdownActive: function () { return countdownActive; },
     getActiveSection: function () { return activeSection; },
+    setSelectedStage: setSelectedStage,
+    getNextUnlockedStageId: findNextUnlockedStageId,
     openConfirm: openConfirm,
     closeConfirm: closeConfirm,
     isConfirmOpen: function () { return confirmOpen; }
@@ -2889,6 +2975,9 @@
     injectStyles();
     injectHudMenuButton();
     watchOverlays();
+    if (selStageId !== "proving_ground" && window.CMR.StageData && window.CMR.StageData.hasStage && !window.CMR.StageData.hasStage(selStageId)) {
+      selStageId = "ar_ss1";
+    }
     // Abrir la Pantalla de Título inmediatamente mientras aún cubre el Boot Screen (CERO flash de la pista/HUD!)
     openTitleScreen();
   });

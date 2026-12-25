@@ -12,16 +12,18 @@ stagemetry/
 │   ├── js/               # audio/, core/, game/, gfx/, stages/, ui/, vehicles/
 │   ├── styles/           # base.css, menus.css, garage.css, career.css, ...
 │   ├── vendor/           # three.min.js
+│   ├── _headers          # Cabeceras HTTP y caché para Cloudflare Pages
+│   ├── favicon.ico
 │   ├── index.html
 │   ├── manifest.js       # Índice de carga de src/data/
 │   ├── manifest.webmanifest
+│   ├── robots.txt
+│   ├── sitemap.xml
 │   └── sw.js
 ├── scripts/build.mjs     # Genera dist/ empaquetado y minificado
 ├── docs/                 # Changelog, auditoría, plantillas y save de ejemplo (privado)
 ├── dist/                 # Generado al compilar (esto es lo que se sube a internet)
-├── package.json
-├── vercel.json
-└── netlify.toml
+└── package.json
 ```
 
 ## Comandos
@@ -51,11 +53,12 @@ npm install -D javascript-obfuscator
 npm run build:obf
 ```
 
-## Publicar en Vercel o Netlify
+## Publicar en Cloudflare Pages
 
-Subí este proyecto a un **repositorio privado** en GitHub y conectalo a tu hosting:
+Subí este proyecto a un **repositorio privado** en GitHub y conectalo a **Cloudflare Pages**:
 
 - **Build command:** `npm run build`
-- **Output / Publish directory:** `dist`
+- **Build output directory:** `dist`
+- **Variable de entorno:** `NODE_VERSION` = `20`
 
-*(Ya vienen preconfigurados en `vercel.json` y `netlify.toml`.)*
+Las cabeceras de seguridad y caché se configuran en `src/_headers` (copiado automáticamente a `dist/_headers` al compilar).

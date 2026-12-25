@@ -4,7 +4,7 @@
    ========================================================== */
 (function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.9";
+  window.CMR.version = window.CMR.version || "6.2.13";
   window.CMR.partsLoaded = window.CMR.partsLoaded || {
     p1: false, p2: false, p3: false, p4: false, p5: false,
     gfx1: false, gfx2: false, gfx3: false, gfx4: false
@@ -71,6 +71,7 @@
     // Pack Gráfico HD — Parte 3: Autos WRC Esculpidos HD (se activa al instalar GFX3)
     { part: "gfx3", required: false, src: "js/gfx/cockpits_hd.js",    label: "Cabinas 3D Únicas (11 Autos)" },
     { part: "gfx3", required: false, src: "js/gfx/aero_kits_hd.js",   label: "Kits Aerodinámicos por Clase" },
+    { part: "gfx3", required: false, src: "js/gfx/c3_rossi_livery.js", label: "Livery C3 Rally2" },
     { part: "gfx3", required: false, src: "js/gfx/cars_hd.js",        label: "Autos Rally Esculpidos HD" },
 
     // Parte 4: Audio Procedural, Copiloto y HUD Analógico

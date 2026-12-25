@@ -51,6 +51,7 @@
     akira_gr_rally1:          { price: 112000, req: { tour: "tour_4" }, label: "Completar Continental Series" },
     valois_t16_evo2:          { price: 0,      prizeOnly: true, req: { tour: "tour_5" }, label: "Premio: World Rally Championship" },
     nordwerk_s1_e2:           { price: 0,      prizeOnly: true, req: { tour: "tour_6" }, label: "Premio: Stagemetry Masters" },
+    lumiere_c3_rally2_rossi:  { price: 0,      starter: true, req: null, label: "Edición oficial Santino Rossi" },
     // STREET (6)
     akira_apex_86:            { price: 14500,  req: null, label: "Disponible al inicio" },
     zuffen_73_rs:             { price: 28000,  req: { license: "C" }, label: "Requiere Licencia C" },
@@ -279,7 +280,7 @@
       xp: 0,
       license: "ROOKIE",
       credits: STARTING_CREDITS,
-      ownedCars: [STARTER_CAR_ID],
+      ownedCars: [STARTER_CAR_ID, "lumiere_c3_rally2_rossi"],
       selectedCarId: STARTER_CAR_ID,
       unlockedStages: STARTER_STAGES.slice(),
       completedTours: {},
@@ -311,6 +312,9 @@
           p.stats = Object.assign(createFreshProfile().stats, parsed.stats || {});
           p.ownedCars = Array.isArray(parsed.ownedCars) ? parsed.ownedCars.filter(Boolean) : [STARTER_CAR_ID];
           if (p.ownedCars.length === 0) p.ownedCars = [STARTER_CAR_ID];
+          p.ownedCars = p.ownedCars.map(function (cid) { return cid === "citroen_c3_rally2_rossi" ? "lumiere_c3_rally2_rossi" : cid; });
+          if (p.selectedCarId === "citroen_c3_rally2_rossi") p.selectedCarId = "lumiere_c3_rally2_rossi";
+          if (p.ownedCars.indexOf("lumiere_c3_rally2_rossi") < 0) p.ownedCars.push("lumiere_c3_rally2_rossi");
           p.unlockedStages = Array.isArray(parsed.unlockedStages) ? parsed.unlockedStages.slice() : STARTER_STAGES.slice();
           for (var si = 0; si < STARTER_STAGES.length; si++) {
             if (p.unlockedStages.indexOf(STARTER_STAGES[si]) < 0) p.unlockedStages.push(STARTER_STAGES[si]);
@@ -905,6 +909,7 @@
     }
 
     // ---- CASO B: CARRERA ESTÁNDAR / TOUR / EVENTO / CAMPEONATO ----
+    var finishedCtxB = activeContext;
     if (window.CMR.Storage && window.CMR.Storage.computeMedal) {
       medal = window.CMR.Storage.computeMedal(data.stageId, timeSec);
     }
@@ -996,7 +1001,7 @@
     saveProfile(p);
 
     lastRewardReport = {
-      freeMode: false, medal: medal, totalSC: totalSC, totalXP: totalXP,
+      freeMode: false, context: finishedCtxB, medal: medal, totalSC: totalSC, totalXP: totalXP,
       levelUp: p.level > beforeLevel, newLevel: p.level, lines: lines, unlocks: unlocks,
       isClean: isClean, isNewRecord: isNewRecord, prevBest: prevBestTime, position: pos,
       time: timeSec, nextTourEvent: nextTourEvent

@@ -2001,3 +2001,45 @@ chicas encendidas.
   - `src/sw.js` ahora usa `fetch(req, { cache: "no-cache" })` para `.js`/`.css` y descarta cualquier respuesta `text/html` al cachear archivos estáticos o de código (evita que el fallback SPA de Cloudflare Pages envenene la caché de imágenes, fuentes o scripts).
   - `src/index.html` recarga automáticamente una sola vez cuando un Service Worker nuevo toma el control (`controllerchange`) sobre un cliente que ya tenía una versión previa.
 - **Caché PWA (`src/sw.js`):** `stagemetry-pwa-v629`.
+
+## v6.2.10 — Progreso de tramos al salir al menú, contexto en pausa y premio de Copas
+- **Contexto protegido al abrir Ajustes en pausa (`src/js/ui/menus.js`, `src/js/stages/stage_builder.js`):**
+  - `openMain()` ahora ejecuta `Career.restoreLoanedCarIfNeeded()` y `Career.clearContext()` únicamente cuando `!cameFromRace`, evitando perder la fecha activa de World Tour, Licencias o Eventos Especiales al entrar a Ajustes o Controles móvil en medio de un tramo.
+  - Si el jugador confirma **SALIR AL MENÚ** desde Ajustes (`btn-set-exit`), ahí sí se limpia el contexto y se restaura el auto prestado.
+  - El botón **MENÚ** de la pantalla de llegada (`btn-fin-home`) ahora llama explícitamente a `openMain("home", false)`.
+- **Avance y persistencia del próximo tramo (`src/js/ui/menus.js`, `src/js/stages/stage_builder.js`, `src/js/game/career.js`):**
+  - `selStageId` ahora se persiste en `localStorage` (`cmr04_v2_last_stage`) y se actualiza al siguiente tramo desbloqueado al dispararse `stage:finish` en carreras rápidas y contrarreloj (sin pisarlo al correr World Tour, Licencias o Eventos Especiales).
+  - `loadNextStage()` ahora usa `Menus.getNextUnlockedStageId()` (orden del carrusel, respetando tramos desbloqueados en Modo Carrera y separando rally de circuitos) y sincroniza `selStageId`.
+  - `career.js` guarda también `context` en `lastRewardReport` para distinguir con precisión el cierre de la última fecha de un tour o evento.
+- **Botón `IR A MANEJAR` coherente en Ajustes (`src/js/ui/menus.js`):** ahora prioriza retomar el World Tour o la Copa en curso (igual que el botón principal de Inicio) antes de lanzar Tramo Rápido.
+- **Premio final de Copas (`src/js/game/championship.js`):** `championship:finished` ahora se emite directamente en `onStageFinish()` al terminar el último tramo (con guardia `state.finishEmitted` para no duplicarlo en `showFinalPodium()`), evitando perder el premio de cierre si se sale sin abrir el podio.
+- **`.gitignore` y versión:** agregados `.vercel/`, `.wrangler/` y `.env*`; versión y caché PWA actualizadas a **`6.2.10`** (`stagemetry-pwa-v6210`).
+
+## v6.2.11 — Limpieza de configuraciones de hosting en desuso
+- **Archivos eliminados:** quitados `vercel.json` y `netlify.toml` de la raíz del proyecto (el hosting activo es Cloudflare Pages con `src/_headers`).
+- **Documentación (`README.md`):** actualizada la estructura de archivos y la sección de despliegue para Cloudflare Pages.
+- **Versión y caché PWA:** actualizadas a **`6.2.11`** (`stagemetry-pwa-v6211`).
+
+## v6.2.12 — Citroën C3 Rally2 (Santino Rossi) y agradecimientos en Créditos
+- **Nuevo vehículo Rally2 (`src/data/cars/rally/citroen_c3_rally2_rossi.js`, `src/manifest.js`):**
+  - Añadido **Citroën C3 Rally2** (`S. Rossi / M. Baucero`, AWD 1.6L Turbo, `310 HP`, `1230 kg`, `~198 km/h`), desbloqueado desde el inicio tanto en partidas nuevas como en migraciones de `career.js`.
+  - Marca y emblema `CITROËN` registrados en `src/js/vehicles/garage_stats.js`.
+- **Livery y geometría 3D procedural (`src/js/gfx/c3_rossi_livery.js`, `src/js/gfx/cars_hd.js`):**
+  - Modelado hatchback 5 puertas *widebody*, llantas de 16 radios negro mate, toma de techo y espejos negro mate, alerón hatchback negro mate con `GP-MOTORSPORT` y endplates `4NODOS`, ópticas frontales divididas (DRL LED arriba + doble chevrón negro mate), tercera luz de stop roja, un solo escape redondo oscuro izquierdo y todos los sponsors oficiales en `CanvasTexture` de alta resolución **exclusivamente sobre este vehículo** (sin modificar ningún tramo ni otro auto).
+  - Números oficiales conservados fielmente: **`49`** en ambas ventanillas laterales traseras (con banderas de Argentina, `S. Rossi` / `M. Baucero`) y **`78`** en el portón trasero.
+  - Lateral derecho con patrón geométrico espejado y **todos los textos/logos legibles de izquierda a derecha**.
+- **Créditos (`src/js/ui/credits_ui.js`, `src/styles/credits-save.css`):**
+  - Añadido el arreglo extensible `SPECIAL_THANKS` y `renderSpecialThanksSection()` entre `.crd-roles` y `renderMusicSection()`, agradeciendo a **Santino Rossi** por su apoyo y la colaboración con su vehículo oficial (**sin sponsors del auto en créditos**).
+- **Aislamiento verificado:** ningún archivo de escenarios (`stage_builder.js`, `stage_props_hd.js`, `scenery_hd.js`, `circuit_details_hd.js`, `rally_events_hd.js`, `safety_tape_hd.js`, `activity_hubs_hd.js` ni `src/data/stages/`) fue modificado.
+- **Versión y caché PWA:** actualizadas a **`6.2.12`** (`stagemetry-pwa-v6212`).
+
+## v6.2.13 — Marca ficticia Lumière y sufijo extensible de colaboradores (`| Nombre`)
+- **Etiqueta extensible `collab` (`src/js/core/registry.js`):** `registerCar()` ahora soporta el campo opcional `collab` (o `featuredBy`), conserva `baseName` y formatea automáticamente `name` como `"Nombre Auto | Colaborador"` en toda la interfaz (garaje, concesionario, inicio, menú de pausa, buscador y pantalla dividida).
+- **Colaboraciones etiquetadas:**
+  - `AKIRA A70 KUROKAZE TURBO` → **`AKIRA A70 KUROKAZE TURBO | StGarage`** (`src/data/cars/drift/akira_a70_kurokaze.js`).
+  - `LUMIÈRE C3 RALLY2` → **`LUMIÈRE C3 RALLY2 | Santino Rossi`** (`src/data/cars/rally/lumiere_c3_rally2_rossi.js`).
+- **Marca ficticia IP-safe (`LUMIÈRE`):**
+  - Renombrado `citroen_c3_rally2_rossi.js` a `lumiere_c3_rally2_rossi.js` (`id: "lumiere_c3_rally2_rossi"`, `brand: "LUMIÈRE"`, emblema de volante `lumiere_d`).
+  - Eliminada la entrada `CITROËN` de `src/js/vehicles/garage_stats.js` (actualizada `LUMIÈRE`), actualizado `src/manifest.js`, `src/js/gfx/cars_hd.js`, `src/js/gfx/c3_rossi_livery.js` (emblema frontal negro mate de rombo Lumière) y `src/js/ui/credits_ui.js`.
+  - `src/js/game/career.js` migra automáticamente cualquier `citroen_c3_rally2_rossi` previo a `lumiere_c3_rally2_rossi` y lo mantiene desbloqueado desde el inicio.
+- **Versión y caché PWA:** actualizadas a **`6.2.13`** (`stagemetry-pwa-v6213`).

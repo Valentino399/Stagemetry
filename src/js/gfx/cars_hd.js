@@ -557,6 +557,7 @@
       akira_gr_rally1:      { mainEmissive: 0xf4f8ff, mainBeam: 0xe6f2ff, spotColor: 0xf0f6ff, podEmissive: 0xffffff, podBeam: 0xd8ecff, len: 13.0, rNear: 0.11, rFar: 1.50, podLen: 16.0, podRFar: 1.80, spotInt: 4.6 },
       calder_kestrel_rally1:{ mainEmissive: 0xebf3ff, mainBeam: 0xdcebff, spotColor: 0xeaf2ff, podEmissive: 0xf7fbff, podBeam: 0xcfe7ff, len: 12.8, rNear: 0.10, rFar: 1.48, podLen: 15.8, podRFar: 1.78, spotInt: 4.5 },
       haneul_n20_rally1:    { mainEmissive: 0xf7fbff, mainBeam: 0xe8f5ff, spotColor: 0xf2f8ff, podEmissive: 0xe6f4ff, podBeam: 0xd2eaff, len: 13.2, rNear: 0.11, rFar: 1.52, podLen: 16.0, podRFar: 1.82, spotInt: 4.6 },
+      lumiere_c3_rally2_rossi: { mainEmissive: 0xf7fbff, mainBeam: 0xe8f4ff, spotColor: 0xf2f7ff, podEmissive: 0xffffff, podBeam: 0xdceeff, len: 12.6, rNear: 0.10, rFar: 1.48, podLen: 14.5, podRFar: 1.65, spotInt: 4.4 },
       // Rally clásico / Grupo B (halógeno cálido y auxiliares ámbar/amarillos)
       hoshino_kaze_wrc98:   { mainEmissive: 0xffe4b3, mainBeam: 0xffdca0, spotColor: 0xffe8bd, podEmissive: 0xffd26a, podBeam: 0xffca58, len: 11.5, rNear: 0.12, rFar: 1.40, podLen: 14.5, podRFar: 1.65, spotInt: 4.0 },
       nordwerk_s1_e2:       { mainEmissive: 0xffd996, mainBeam: 0xffd082, spotColor: 0xffe0a8, podEmissive: 0xffc64d, podBeam: 0xffbe3b, len: 11.2, rNear: 0.13, rFar: 1.42, podLen: 14.2, podRFar: 1.68, spotInt: 3.9 },
@@ -704,6 +705,9 @@
     ctx.fillRect(0, 0, W, H);
 
     var st = spec.liveryStyle || "";
+    if (st === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.drawSideLivery) {
+      return window.CMR.C3RossiLivery.drawSideLivery(false);
+    }
     var isFactory = !!(spec.isStreet || st.indexOf("factory_") === 0);
     if (isFactory) {
       var gF = ctx.createLinearGradient(0, 0, 0, H);
@@ -910,6 +914,9 @@
     ctx.fillRect(0, 0, W, H);
 
     var st = spec.liveryStyle || "";
+    if (st === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.createHoodTex) {
+      return window.CMR.C3RossiLivery.createHoodTex();
+    }
     var isFactoryTop = !!(spec.isStreet || st.indexOf("factory_") === 0);
     if (isFactoryTop) {
       if (st === "factory_stripe") {
@@ -1063,6 +1070,9 @@
     ctx.fillRect(0, 0, 512, 512);
 
     var st = spec.liveryStyle || "";
+    if (st === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.createRoofTex) {
+      return window.CMR.C3RossiLivery.createRoofTex();
+    }
     var isFactoryRoof = !!(spec.isStreet || st.indexOf("factory_") === 0);
     if (isFactoryRoof) {
       if (st === "factory_two_tone") {
@@ -1564,8 +1574,15 @@
     var doorSculpt = { steps: 2, refHalfW: halfW, tumble: bodyTumble * 0.90, tumbleStart: 0.40, sideOnlyOuter: true };
     var doorOuterGeoL = buildSculptedExtrude(wallProfile, wallThick, 0.025, bodyBounds,  halfW - wallThick * 0.5, doorSculpt);
     var doorOuterGeoR = buildSculptedExtrude(wallProfile, wallThick, 0.025, bodyBounds, -halfW + wallThick * 0.5, doorSculpt);
+    var sideMatR = sideMat;
+    if (spec.liveryStyle === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.drawSideLivery) {
+      var rSideTex = window.CMR.C3RossiLivery.drawSideLivery(true);
+      sideMatR = new THREE.MeshStandardMaterial({
+        map: rSideTex, roughness: 0.25, metalness: 0.42, envMap: envMap, envMapIntensity: 0.88
+      });
+    }
     var doorOuterL = new THREE.Mesh(doorOuterGeoL, [sideMat, paintMat]);
-    var doorOuterR = new THREE.Mesh(doorOuterGeoR, [sideMat, paintMat]);
+    var doorOuterR = new THREE.Mesh(doorOuterGeoR, [sideMatR, paintMat]);
     doorOuterL.castShadow = !isShadowLite; doorOuterL.receiveShadow = !isShadowLite;
     doorOuterR.castShadow = !isShadowLite; doorOuterR.receiveShadow = !isShadowLite;
     bodyGroup.add(doorOuterL, doorOuterR);
@@ -1708,7 +1725,7 @@
     var roofScoopGeo = buildSculptedExtrude(scoopProf, 0.26, 0.018, null, 0, {
       steps: 4, refHalfW: 0.13, tumble: 0.18, tumbleStart: 0.1, tailStartZ: roofZ + 0.22, tailEndZ: roofZ + 0.02, tailTaper: 0.35
     });
-    var roofScoop = new THREE.Mesh(roofScoopGeo, accentMat);
+    var roofScoop = new THREE.Mesh(roofScoopGeo, spec.liveryStyle === "c3_rossi" ? carbonMat : accentMat);
     var roofScoopMouth = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.052, 0.03), carbonMat);
     roofScoopMouth.position.set(0, roofY + 0.062, roofZ + 0.465);
     if (!isKitCar && !isManta && !isTrackCar && !isOffroad && !isStreet) bodyGroup.add(roofScoop, roofScoopMouth);
@@ -2104,7 +2121,7 @@
       var stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.055), carbonMat);
       stalk.position.set(sideSign * 0.04, 0, 0);
       stalk.rotation.z = sideSign * 0.22;
-      var shellMatMir = (aeroCfg && aeroCfg.mirrors === "a70") ? paintMat : accentMat;
+      var shellMatMir = (spec.liveryStyle === "c3_rossi") ? carbonMat : ((aeroCfg && aeroCfg.mirrors === "a70") ? paintMat : accentMat);
       var shell = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 8), shellMatMir);
       shell.scale.set(1.45, 0.72, 1.35);
       shell.position.set(sideSign * 0.12, 0.025, -0.02);
@@ -2741,6 +2758,20 @@
       };
       try { aeroRes = window.CMR.AeroKitsHD.build(aeroCtx); }
       catch (eAero) { aeroRes = null; if (window.console) console.warn("[AeroKitsHD] " + spec.id, eAero); }
+    }
+    if (spec.liveryStyle === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.decorate) {
+      var c3Res = window.CMR.C3RossiLivery.decorate({
+        spec: spec, bodyGroup: bodyGroup, parts: parts, isShadowLite: isShadowLite,
+        dims: {
+          fz: fz, rz: rz, halfW: halfW, roofY: roofY, roofZ: roofZ,
+          zFrontTop: zFrontTop, zFrontBot: zFrontBot, zRearTop: zRearTop,
+          halfCabBot: halfCabBot, halfCabTop: halfCabTop, sillTopY: sillTopY,
+          floorY: floorY, lenScale: lenScale, widthScale: widthScale
+        }
+      });
+      if (c3Res) {
+        aeroRes = Object.assign({}, aeroRes || {}, c3Res);
+      }
     }
     var customWing = !!(aeroRes && aeroRes.wingBuilt);
     if (aeroRes && aeroRes.activeWing) activeWingMesh = aeroRes.activeWing;

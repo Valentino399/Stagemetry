@@ -8612,7 +8612,7 @@
     var homeFinBtn = document.getElementById("btn-fin-home");
     if (homeFinBtn) homeFinBtn.addEventListener("click", function () {
       closeFinishModal();
-      if (window.CMR.Menus && window.CMR.Menus.openMain) window.CMR.Menus.openMain("home");
+      if (window.CMR.Menus && window.CMR.Menus.openMain) window.CMR.Menus.openMain("home", false);
     });
   }
 
@@ -8630,14 +8630,28 @@
   }
 
   function loadNextStage() {
-    var list = window.CMR.StageData.STAGES;
-    var idx = 0;
-    if (currentStageDef) {
+    var curId = currentStageDef ? currentStageDef.id : null;
+    var nextId = null;
+    if (window.CMR.Menus && window.CMR.Menus.getNextUnlockedStageId) {
+      nextId = window.CMR.Menus.getNextUnlockedStageId(curId);
+    } else {
+      var list = window.CMR.StageData.getOrderedStages ? window.CMR.StageData.getOrderedStages() : window.CMR.StageData.STAGES;
+      var cr = window.CMR.Career;
+      var idx = -1;
+      var cleanCur = curId ? String(curId).replace(/_rev$/, "") : "";
       for (var i = 0; i < list.length; i++) {
-        if (list[i].id === currentStageDef.id) { idx = (i + 1) % list.length; break; }
+        if (list[i].id === cleanCur) { idx = i; break; }
       }
+      for (var step = 1; step <= list.length; step++) {
+        var cand = list[(idx + step) % list.length];
+        if (!cr || !cr.isStageUnlocked || cr.isStageUnlocked(cand.id)) { nextId = cand.id; break; }
+      }
+      if (!nextId && list.length) nextId = list[0].id;
     }
-    loadStage(list[idx].id);
+    if (nextId) {
+      if (window.CMR.Menus && window.CMR.Menus.setSelectedStage) window.CMR.Menus.setSelectedStage(nextId);
+      loadStage(nextId);
+    }
   }
 
   function onFrame(payload) {

@@ -27,6 +27,7 @@ window.CMR_CONTENT_MANIFEST = {
     "data/cars/rally/hoshino_kaze_wrc98.js",
     "data/cars/rally/nordwerk_s1_e2.js",
     "data/cars/rally/valois_t16_evo2.js",
+    "data/cars/rally/lumiere_c3_rally2_rossi.js",
     "data/cars/circuit/zuffen_992_gt3.js",
     "data/cars/circuit/bellini_296_gt3.js",
     "data/cars/circuit/stern_v8_gt3.js",
