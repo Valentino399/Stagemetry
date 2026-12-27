@@ -281,7 +281,7 @@
     studioRefs.floorMat = floorMat;
     studioRefs.floor = floorMesh;
     // Piso del garaje: oscuro y mate, para que sólo brillen los tubos y el auto
-    var darkFloor = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ color: 0x08090c }));
+    var darkFloor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.78, metalness: 0.10 }));
     darkFloor.receiveShadow = true;
     darkFloor.visible = false;
     studioScene.add(darkFloor);
@@ -433,10 +433,10 @@
     studioRefs.disc.visible = !dark;
     if (studioRefs.darkDisc) studioRefs.darkDisc.visible = dark;
     if (studioShadowMesh) studioShadowMesh.material.opacity = dark ? 0.70 : 0.92;
-    studioRefs.hemi.intensity = dark ? 0.46 : 0.98;
-    studioRefs.key.intensity  = dark ? 1.05 : 1.25;
-    studioRefs.fill.intensity = dark ? 0.50 : 0.58;
-    studioRefs.rim.intensity  = dark ? 0.95 : 0.55;
+    studioRefs.hemi.intensity = dark ? 0.52 : 0.96;
+    studioRefs.key.intensity  = dark ? 1.18 : 1.22;
+    studioRefs.fill.intensity = dark ? 0.56 : 0.58;
+    studioRefs.rim.intensity  = dark ? 1.08 : 0.60;
     studioRefs.led.visible = dark;
     // En el estudio hay un solo auto: encender siempre las luces LED para que la carrocería brille nítida también en celular!
     for (var i = 0; i < studioRefs.ledLights.length; i++) studioRefs.ledLights[i].visible = dark;
@@ -466,11 +466,14 @@
     }
     var spec = window.CMR.CarSpecs.getById(carId);
     var vis = window.CMR.CarBuilder.create(spec, { noLights: true });
+    if (window.CMR.VisualFX && window.CMR.VisualFX.upgradeCarMaterials) {
+      window.CMR.VisualFX.upgradeCarMaterials(vis);
+    }
     thumbRig.scene.add(vis.root);
     try {
       var phys = buildStudioFakePhys(spec, null);
       for (var w = 0; w < phys.wheels.length; w++) phys.wheels[w].steerAngle = 0;
-      vis.updateVisuals(phys, { throttle: 0, brake: 0, handbrake: 0 });
+      vis.updateVisuals(phys, { throttle: 0, brake: 0, handbrake: 0 }, "studio");
       var ctT = spec.chassisType || "";
       var raid = (ctT === "raid_mpr10" || ctT === "offroad_4x4");
       var isLowT = (ctT === "coupe_gt" || ctT === "hyper_mid");
@@ -589,7 +592,9 @@
     var restLen = (spec.suspRestLen || 0.52) + (setupState.rideOffset || 0);
     var Rw = spec.wheelRadius || 0.33;
     var ay = spec.suspAttachY !== undefined ? spec.suspAttachY : -0.02;
-    var sag = 0.12;
+    var sag = (window.CMR.CarProfilesHD && window.CMR.CarProfilesHD.evalStaticSag)
+      ? window.CMR.CarProfilesHD.evalStaticSag(spec)
+      : 0.12;
     var bodyY = (restLen - sag) + Rw - ay;
     var hw = (spec.trackWidth || 1.76) * 0.5;
     var hb = (spec.wheelbase || 2.58) * 0.5;
@@ -689,7 +694,7 @@
       var curVis = window.CMR.Engine ? window.CMR.Engine.getContext().carVisual : null;
       var lOn = !!(curVis && curVis.isLightPodOn && curVis.isLightPodOn());
       if (studioCarVis.setLightPod) studioCarVis.setLightPod(lOn);
-      studioCarVis.updateVisuals(studioFakePhys, { throttle: 0, brake: 0, handbrake: 0 });
+      studioCarVis.updateVisuals(studioFakePhys, { throttle: 0, brake: 0, handbrake: 0 }, "studio");
     }
 
     // Actualizar marcadores 3D de zonas dañadas
@@ -863,7 +868,7 @@
 
     // En modo Reparación 3D mantener viva la vibración de piezas dañadas y orientación de marcadores hacia cámara
     if (isOpen && activeTab === "service" && studioCarVis && studioFakePhys) {
-      studioCarVis.updateVisuals(studioFakePhys, { throttle: 0, brake: 0, handbrake: 0 });
+      studioCarVis.updateVisuals(studioFakePhys, { throttle: 0, brake: 0, handbrake: 0 }, "studio");
       var pulse = 1.0 + Math.sin((tNow || 0) * 0.008) * 0.22;
       for (var mk in studioZoneMarkers) {
         var zm = studioZoneMarkers[mk];

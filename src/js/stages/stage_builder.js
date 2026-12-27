@@ -8185,6 +8185,7 @@
     stageLoadGrace = 0.55;
     stageRunning = false;
     stageFinished = false;
+    if (typeof onFrame === "function") onFrame._lastPct = "";
     splitsTriggered = { s1: false, s2: false };
     if (activeTapeMgr && activeTapeMgr.resetAll) activeTapeMgr.resetAll();
     if (activeCmrWorldCtrl && activeCmrWorldCtrl.resetAll) activeCmrWorldCtrl.resetAll();
@@ -8592,6 +8593,15 @@
       if (window.CMR.TVReplay && window.CMR.TVReplay.start) window.CMR.TVReplay.start();
     });
     document.getElementById("btn-fin-retry").addEventListener("click", function () {
+      var repR = (window.CMR.Career && window.CMR.Career.getLastRewardReport) ? window.CMR.Career.getLastRewardReport() : null;
+      if (repR && repR.context && repR.context.type === "license" && repR.context.testId && window.CMR.Career.startLicenseTest) {
+        closeFinishModal();
+        window.CMR.Career.startLicenseTest(repR.context.testId);
+        return;
+      }
+      if (repR && repR.context && repR.context.type === "event" && window.CMR.Career.setContext) {
+        window.CMR.Career.setContext(Object.assign({}, repR.context));
+      }
       loadStage(currentStageDef.id, window.CMR.WeatherSystem ? window.CMR.WeatherSystem.getCurrentId() : null);
     });
     document.getElementById("btn-fin-next").addEventListener("click", function () {
@@ -8603,7 +8613,7 @@
       }
       if (repC && repC.context && repC.context.type === "license") {
         closeFinishModal();
-        if (window.CMR.Menus && window.CMR.Menus.openMain) window.CMR.Menus.openMain("licenses");
+        if (window.CMR.Menus && window.CMR.Menus.openMain) window.CMR.Menus.openMain("licenses", false);
         return;
       }
       loadNextStage();
@@ -8619,6 +8629,7 @@
   function closeFinishModal() {
     if (!finishEl) return;
     finishModalOpen = false;
+    finishBrakeTimer = 0;
     finishEl.classList.add("hidden");
     finishEl.style.display = "none";
     if (ctxRef && ctxRef.setPaused && !stageModalOpen) ctxRef.setPaused(false);
@@ -8884,9 +8895,15 @@
             finishBrakeTimer = 2.0;
             splitTimes.s1 = circuitBestLap;
             splitTimes.s2 = doneLapTime;
-            var s3C = document.getElementById("cmr-sec-3");
-            if (s3C) s3C.className = "stage-prog-sec " + (stageTime <= activeTargets().gold ? "fast" : "slow");
-            showSplitBanner("BANDERA A CUADROS  " + formatTime(stageTime), true);
+            try {
+              var finPElC = onFrame._pEl || document.getElementById("cmr-stage-prog-fill");
+              var finPinElC = onFrame._pinEl || document.getElementById("cmr-stage-prog-pin");
+              if (finPElC) finPElC.style.width = "100%";
+              if (finPinElC) finPinElC.style.left = "100%";
+              var s3C = document.getElementById("cmr-sec-3");
+              if (s3C) s3C.className = "stage-prog-sec " + (stageTime <= activeTargets().gold ? "fast" : "slow");
+              showSplitBanner("BANDERA A CUADROS  " + formatTime(stageTime), true);
+            } catch (eFinUiC) { console.warn("[CMR] circuit finish HUD error:", eFinUiC); }
             try {
               window.CMR.Events.emit("stage:finish", {
                 stageId: currentStageDef.id,
@@ -8898,6 +8915,9 @@
                 damage: window.CMR.DamageSystem ? window.CMR.DamageSystem.getState() : null
               });
             } catch (eFC) { console.error("[CMR] stage:finish circuit error:", eFC); }
+            if (window.CMR.SaveManager && window.CMR.SaveManager.saveNow) {
+              try { window.CMR.SaveManager.saveNow(false); } catch (eSmC) {}
+            }
           } else {
             circuitLap++;
             circuitLapTime = 0;
@@ -8973,11 +8993,18 @@
       finishBrakeTimer = 2.35;
       currentProgress = 1.0;
       currentDistance = compLen;
-      if (progEl) progEl.style.width = "100%";
-      if (pinEl) pinEl.style.left = "100%";
-      var s3El = document.getElementById("cmr-sec-3");
-      if (s3El) s3El.className = "stage-prog-sec " + (stageTime <= tg.gold ? "fast" : "slow");
-      showSplitBanner("LLEGADA  " + formatTime(stageTime), true);
+      try {
+        var finProgEl = onFrame._pEl || document.getElementById("cmr-stage-prog-fill");
+        var finPinEl = onFrame._pinEl || document.getElementById("cmr-stage-prog-pin");
+        if (finProgEl) finProgEl.style.width = "100%";
+        if (finPinEl) finPinEl.style.left = "100%";
+        onFrame._lastPct = "100.0%";
+        var s3El = document.getElementById("cmr-sec-3");
+        if (s3El) s3El.className = "stage-prog-sec " + (stageTime <= tg.gold ? "fast" : "slow");
+        showSplitBanner("LLEGADA  " + formatTime(stageTime), true);
+      } catch (eFinUi) {
+        console.warn("[CMR] finish HUD error:", eFinUi);
+      }
 
       try {
         window.CMR.Events.emit("stage:finish", {
@@ -8989,6 +9016,9 @@
         });
       } catch (eFin) {
         console.error("[CMR] Error en listeners de stage:finish:", eFin);
+      }
+      if (window.CMR.SaveManager && window.CMR.SaveManager.saveNow) {
+        try { window.CMR.SaveManager.saveNow(false); } catch (eSm) {}
       }
     }
   }

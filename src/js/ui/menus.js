@@ -2511,10 +2511,15 @@
       if (!cameFromRace) window.CMR.SplitScreen.stop();
       else if (window.CMR.SplitScreen.setMenuHidden) window.CMR.SplitScreen.setMenuHidden(true);
     }
-    if (!cameFromRace && window.CMR.Career && window.CMR.Career.restoreLoanedCarIfNeeded) {
-      window.CMR.Career.restoreLoanedCarIfNeeded();
-      window.CMR.Career.clearContext();
-      window.CMR.Career.syncSelectedCarWithEngine();
+    if (!cameFromRace) {
+      if (window.CMR.Career && window.CMR.Career.restoreLoanedCarIfNeeded) {
+        window.CMR.Career.restoreLoanedCarIfNeeded();
+        window.CMR.Career.clearContext();
+        window.CMR.Career.syncSelectedCarWithEngine();
+      }
+      if (window.CMR.SaveManager && window.CMR.SaveManager.saveNow) {
+        try { window.CMR.SaveManager.saveNow(false); } catch (eSmM) {}
+      }
     }
     var hud = document.getElementById("hud-root");
     if (hud) hud.classList.add("hidden");

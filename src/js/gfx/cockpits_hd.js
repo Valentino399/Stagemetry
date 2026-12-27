@@ -2132,26 +2132,60 @@
     mirrorGroup.position.set(-0.04, roofY - 0.092, winTopZ - 0.01);
     var stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.065, 6), darkMat);
     stalk.position.set(0, 0.038, 0.01);
-    var mirrorCase = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.064, 0.022), darkMat);
+    var isMobMir = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    var mirrorCase = new THREE.Mesh(new THREE.BoxGeometry(0.244, 0.068, 0.022), darkMat);
 
-    var mirrorRT = new THREE.WebGLRenderTarget(128, 64, {
-      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat
+    var mirrorRT = new THREE.WebGLRenderTarget(isMobMir ? 256 : 512, isMobMir ? 64 : 128, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat, depthBuffer: true, stencilBuffer: false
     });
     var fallbackMirrorTex = getFallbackMirrorTexture();
-    var mirrorGlassMat = new THREE.MeshBasicMaterial({ map: fallbackMirrorTex });
-    var mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.052), mirrorGlassMat);
+    var mirrorGlassMat = new THREE.MeshBasicMaterial({ map: fallbackMirrorTex, side: THREE.DoubleSide });
+    var mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.224, 0.056), mirrorGlassMat);
     mirrorGlass.rotation.y = Math.PI;
-    mirrorGlass.scale.x = -1; // Efecto espejo horizontal real!
+    mirrorGlass.scale.x = -1;
     mirrorGlass.position.z = -0.013;
     mirrorGroup.add(stalk, mirrorCase, mirrorGlass);
     cockpitGroup.add(mirrorGroup);
 
-    // Cámara secundaria ubicada bien despejada detrás del alerón/techo trasero (sin oclusión en Pajero ni WRC!)
     var rearZ = (dims.rz !== undefined ? dims.rz : -2.1) - (isRaid ? 0.65 : 0.35);
-    var rearCam = new THREE.PerspectiveCamera(58, 2.0, 0.35, 240);
+    var rearCam = new THREE.PerspectiveCamera(56, 4.0, 0.35, 165);
     rearCam.position.set(0, roofY + (isRaid ? 0.36 : 0.18), rearZ);
     rearCam.rotation.y = 0;
     bodyGroup.add(rearCam);
+
+    // Espejos laterales izquierdo y derecho en vivo dentro de cabina (192x128 en PC HIGH/ULTRA, alternando 1/frame)
+    var sideMirrorRT_L = isMobMir ? null : new THREE.WebGLRenderTarget(192, 128, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat, depthBuffer: true, stencilBuffer: false
+    });
+    var sideMirrorRT_R = isMobMir ? null : new THREE.WebGLRenderTarget(192, 128, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBFormat, depthBuffer: true, stencilBuffer: false
+    });
+    var sideMirrorMatL = new THREE.MeshBasicMaterial({ map: fallbackMirrorTex, side: THREE.DoubleSide });
+    var sideMirrorMatR = new THREE.MeshBasicMaterial({ map: fallbackMirrorTex, side: THREE.DoubleSide });
+    var sideCamL = new THREE.PerspectiveCamera(52, 1.5, 0.35, 140);
+    var sideCamR = new THREE.PerspectiveCamera(52, 1.5, 0.35, 140);
+    var smBaseX = aBot.x + 0.115;
+    var smBaseY = beltY + 0.068;
+    var smBaseZ = aBot.z - 0.10;
+    sideCamL.position.set( (0.89 * widthScale + 0.18), smBaseY + 0.02, smBaseZ - 0.10);
+    sideCamL.rotation.y = -0.14;
+    sideCamR.position.set(-(0.89 * widthScale + 0.18), smBaseY + 0.02, smBaseZ - 0.10);
+    sideCamR.rotation.y =  0.14;
+    bodyGroup.add(sideCamL, sideCamR);
+    for (var sms = -1; sms <= 1; sms += 2) {
+      var smG = new THREE.Group();
+      smG.position.set(sms * smBaseX, smBaseY, smBaseZ);
+      smG.rotation.y = sms * -0.34;
+      var smCase = new THREE.Mesh(new THREE.BoxGeometry(0.148, 0.094, 0.026), darkMat);
+      var smPane = new THREE.Mesh(new THREE.PlaneGeometry(0.132, 0.080), sms > 0 ? sideMirrorMatL : sideMirrorMatR);
+      smPane.rotation.y = Math.PI;
+      smPane.scale.x = -1;
+      smPane.position.z = -0.015;
+      var smArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.024), darkMat);
+      smArm.position.set(-sms * 0.09, -0.025, 0.01);
+      smG.add(smCase, smPane, smArm);
+      cockpitGroup.add(smG);
+    }
 
     // --------------------------------------------------------
     // 7B. EFECTO DE CLIMA EN EL PARABRISAS (Gotas de lluvia / Copos barridos por limpiaparabrisas!)
@@ -2359,39 +2393,58 @@
       saveEyeConfig: function () { saveOverride(spec.id, Object.assign({}, activeEyeCfg)); },
       resetEyeConfig: function () { saveOverride(spec.id, null); applyEyeConfig(defaultEye); },
 
-      // Renderiza el retrovisor real en calidad ALTA cada 4 frames cuando estás en Cabina 1P
+      // Renderiza el retrovisor central (cada frame en PC HIGH/ULTRA, 1/2 en MEDIUM, 1/3 en móvil) + laterales alternos
       renderRearMirror: function (renderer, scene, isCockpitView) {
         if (!isCockpitView || !renderer || !scene) return;
         if (mirrorGlassMat.userData && mirrorGlassMat.userData._mirrorDisabled) return;
         var qual = (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : "HIGH";
-        if (qual !== "HIGH" && qual !== "ULTRA") {
-          if (mirrorGlassMat.map !== fallbackMirrorTex) {
-            mirrorGlassMat.map = fallbackMirrorTex;
-            mirrorGlassMat.needsUpdate = true;
-          }
+        var isEntryMir = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
+        if (qual === "LOW" || isEntryMir) {
+          if (mirrorGlassMat.map !== fallbackMirrorTex) { mirrorGlassMat.map = fallbackMirrorTex; mirrorGlassMat.needsUpdate = true; }
+          if (sideMirrorMatL.map !== fallbackMirrorTex) { sideMirrorMatL.map = fallbackMirrorTex; sideMirrorMatL.needsUpdate = true; }
+          if (sideMirrorMatR.map !== fallbackMirrorTex) { sideMirrorMatR.map = fallbackMirrorTex; sideMirrorMatR.needsUpdate = true; }
           return;
         }
         var firstMirror = (mirrorTick === 0);
         mirrorTick++;
-        var mirrorStep = isMobCk ? 5 : 3;
-        if (!firstMirror && (mirrorTick % mirrorStep !== 0)) return;
+        var mirrorStep = isMobCk ? 3 : (qual === "MEDIUM" ? 2 : 1);
+        var doCenter = firstMirror || (mirrorTick % mirrorStep === 0);
+        var doSide = !isMobCk && (qual === "HIGH" || qual === "ULTRA") && sideMirrorRT_L && sideMirrorRT_R;
+        if (!doCenter && !doSide) return;
 
         var prevTarget = renderer.getRenderTarget();
         var prevShadow = renderer.shadowMap.enabled;
         var ok = false;
         try {
           renderer.shadowMap.enabled = false;
-          renderer.setRenderTarget(mirrorRT);
-          renderer.clear();
-          renderer.render(scene, rearCam);
-          ok = true;
+          if (doCenter) {
+            renderer.setRenderTarget(mirrorRT);
+            renderer.clear();
+            renderer.render(scene, rearCam);
+            ok = true;
+          }
+          if (doSide) {
+            var renderLeft = firstMirror || ((mirrorTick & 1) === 1);
+            if (renderLeft) {
+              renderer.setRenderTarget(sideMirrorRT_L);
+              renderer.clear();
+              renderer.render(scene, sideCamL);
+              if (sideMirrorMatL.map !== sideMirrorRT_L.texture) { sideMirrorMatL.map = sideMirrorRT_L.texture; sideMirrorMatL.needsUpdate = true; }
+            }
+            if (firstMirror || !renderLeft) {
+              renderer.setRenderTarget(sideMirrorRT_R);
+              renderer.clear();
+              renderer.render(scene, sideCamR);
+              if (sideMirrorMatR.map !== sideMirrorRT_R.texture) { sideMirrorMatR.map = sideMirrorRT_R.texture; sideMirrorMatR.needsUpdate = true; }
+            }
+          } else {
+            if (sideMirrorMatL.map !== fallbackMirrorTex) { sideMirrorMatL.map = fallbackMirrorTex; sideMirrorMatL.needsUpdate = true; }
+            if (sideMirrorMatR.map !== fallbackMirrorTex) { sideMirrorMatR.map = fallbackMirrorTex; sideMirrorMatR.needsUpdate = true; }
+          }
         } catch (eMir) {
           console.warn("[CMR Cockpit] Mirror render fallback:", eMir);
           if (mirrorGlassMat.userData) mirrorGlassMat.userData._mirrorDisabled = true;
-          if (mirrorGlassMat.map !== fallbackMirrorTex) {
-            mirrorGlassMat.map = fallbackMirrorTex;
-            mirrorGlassMat.needsUpdate = true;
-          }
+          if (mirrorGlassMat.map !== fallbackMirrorTex) { mirrorGlassMat.map = fallbackMirrorTex; mirrorGlassMat.needsUpdate = true; }
         } finally {
           renderer.setRenderTarget(prevTarget);
           renderer.shadowMap.enabled = prevShadow;
@@ -2511,6 +2564,8 @@
 
       dispose: function () {
         if (mirrorRT) mirrorRT.dispose();
+        if (sideMirrorRT_L) sideMirrorRT_L.dispose();
+        if (sideMirrorRT_R) sideMirrorRT_R.dispose();
       }
     };
   }

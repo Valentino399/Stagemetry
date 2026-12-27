@@ -325,7 +325,7 @@
   function returnToMainMenu(section) {
     hideOverlay();
     if (window.CMR.Menus && window.CMR.Menus.openMain) {
-      window.CMR.Menus.openMain(section || "championship");
+      window.CMR.Menus.openMain(section || "championship", false);
     }
   }
 

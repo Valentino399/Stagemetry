@@ -27,8 +27,8 @@
       bevelEnabled: bev > 0.001,
       bevelThickness: bev,
       bevelSize: bev,
-      bevelSegments: sculpt ? 3 : 2,
-      curveSegments: 6
+      bevelSegments: (sculpt && sculpt.bevelSegs) ? sculpt.bevelSegs : (sculpt ? 4 : 2),
+      curveSegments: (sculpt && sculpt.curveSegs) ? sculpt.curveSegs : 10
     });
 
     geo.translate(0, 0, -depth * 0.5);
@@ -92,6 +92,16 @@
         if (sculpt.glassCurveZ && vz > 0) {
           var gt = Math.max(0.0, Math.min(1.0, vz / Math.max(0.2, maxZ)));
           vz -= sculpt.glassCurveZ * (absXNorm * absXNorm) * gt;
+        }
+
+        // 6. Hombros convexos y cintura orgánica ("coke-bottle") para evitar paneles laterales planos
+        if (!sculpt.sideOnlyOuter && sculpt.shoulderBulge && yNorm > 0.18 && yNorm < 0.88) {
+          var sWave = Math.sin(((yNorm - 0.18) / 0.70) * Math.PI);
+          xMult += sculpt.shoulderBulge * sWave;
+        }
+        if (!sculpt.sideOnlyOuter && sculpt.cokeWaist && sculpt.waistLen) {
+          var wDist = Math.min(1.0, Math.abs(vz) / sculpt.waistLen);
+          xMult -= sculpt.cokeWaist * (1.0 - wDist * wDist);
         }
 
         if (!sculpt.sideOnlyOuter) vx *= xMult;
@@ -191,25 +201,49 @@
   function getCarbonTexture() {
     if (sharedTex.carbon) return sharedTex.carbon;
     var c = document.createElement("canvas");
-    c.width = 128; c.height = 128;
+    c.width = 256; c.height = 256;
     var ctx = c.getContext("2d");
-    ctx.fillStyle = "#14171d";
-    ctx.fillRect(0, 0, 128, 128);
-    for (var y = 0; y < 128; y += 8) {
-      for (var x = 0; x < 128; x += 8) {
-        var odd = ((x + y) / 8) % 2 === 0;
-        ctx.fillStyle = odd ? "#1e232c" : "#111419";
-        ctx.fillRect(x, y, 6, 4);
-        ctx.fillStyle = odd ? "#272d38" : "#181c24";
-        ctx.fillRect(x + 2, y + 4, 6, 4);
+    ctx.fillStyle = "#0e1015";
+    ctx.fillRect(0, 0, 256, 256);
+    // Trama diagonal 2x2 twill realista
+    for (var y = 0; y < 256; y += 8) {
+      var shift = ((y / 8) % 4) * 4;
+      for (var x = -16; x < 272; x += 16) {
+        var gx = x + shift;
+        ctx.fillStyle = "#1f242e"; ctx.fillRect(gx, y, 8, 7);
+        ctx.fillStyle = "#2b313e"; ctx.fillRect(gx + 1, y + 1, 6, 3);
+        ctx.fillStyle = "#12151b"; ctx.fillRect(gx + 8, y, 8, 7);
+        ctx.fillStyle = "#191d25"; ctx.fillRect(gx + 9, y + 4, 6, 2);
       }
     }
     var tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(6, 6);
+    tex.repeat.set(7, 7);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
     tex.userData = { keepShared: true };
     sharedTex.carbon = tex;
+    return tex;
+  }
+
+  function getCarbonBumpTexture() {
+    if (sharedTex.carbonBump) return sharedTex.carbonBump;
+    var c = document.createElement("canvas");
+    c.width = 128; c.height = 128;
+    var ctx = c.getContext("2d");
+    ctx.fillStyle = "#606060"; ctx.fillRect(0, 0, 128, 128);
+    for (var y = 0; y < 128; y += 8) {
+      var shift = ((y / 8) % 4) * 4;
+      for (var x = -16; x < 144; x += 16) {
+        ctx.fillStyle = "#d8d8d8"; ctx.fillRect(x + shift + 1, y + 1, 6, 5);
+        ctx.fillStyle = "#484848"; ctx.fillRect(x + shift + 9, y + 1, 6, 5);
+      }
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(7, 7);
+    tex.userData = { keepShared: true };
+    sharedTex.carbonBump = tex;
     return tex;
   }
 
@@ -1216,8 +1250,25 @@
     var chassisGroup = new THREE.Group();
     root.add(chassisGroup);
 
+    var stanceV2 = (window.CMR.CarProfilesHD && window.CMR.CarProfilesHD.computeStance)
+      ? window.CMR.CarProfilesHD.computeStance(spec)
+      : null;
+    var bodyDef = (window.CMR.CarBodies && window.CMR.CarBodies.get)
+      ? window.CMR.CarBodies.get(spec.id)
+      : null;
+    var visualStyle = (window.CMR.CarProfilesHD && window.CMR.CarProfilesHD.getStyle)
+      ? window.CMR.CarProfilesHD.getStyle(spec)
+      : null;
+    if (bodyDef) {
+      visualStyle = Object.assign({}, visualStyle || {}, {
+        finish: bodyDef.finish || (visualStyle && visualStyle.finish),
+        caliper: bodyDef.caliper || (visualStyle && visualStyle.caliper),
+        head: (bodyDef.optics && bodyDef.optics.head) || (visualStyle && visualStyle.head),
+        tail: (bodyDef.optics && bodyDef.optics.tail) || (visualStyle && visualStyle.tail)
+      });
+    }
     var bodyGroup = new THREE.Group();
-    bodyGroup.position.y = (spec.bodyOffsetY !== undefined) ? spec.bodyOffsetY : -0.36;
+    bodyGroup.position.y = stanceV2 ? stanceV2.bodyOffsetY : ((spec.bodyOffsetY !== undefined) ? spec.bodyOffsetY : -0.36);
     chassisGroup.add(bodyGroup);
 
     // v5.121 — isAiCar desacoplado del perfil móvil: los rivales IA conservan la geometría liviana
@@ -1291,34 +1342,41 @@
       glassDynTex.minFilter = THREE.LinearFilter;
     }
 
-    var sideMat = new THREE.MeshStandardMaterial({
-      map: sideTex, roughness: 0.25, metalness: 0.42, envMap: envMap, envMapIntensity: 0.88
-    });
-    var topMat = new THREE.MeshStandardMaterial({
-      map: topTex, roughness: 0.23, metalness: 0.44, envMap: envMap, envMapIntensity: 0.92
-    });
     function srgbToLin(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
     var basePaintColor = srgbToLin(spec.colorPrimary);
     var baseSecColor   = srgbToLin(spec.colorSecondary || spec.colorPrimary);
-    var paintMat = new THREE.MeshStandardMaterial({
-      color: basePaintColor.clone(), roughness: 0.23, metalness: 0.44, envMap: envMap, envMapIntensity: 0.92
-    });
-    var secMat = new THREE.MeshStandardMaterial({
-      color: baseSecColor.clone(), roughness: 0.27, metalness: 0.38, envMap: envMap, envMapIntensity: 0.82
-    });
-    // v5.122 — Acabado mate/satinado (ej. A70 Kurokaze): menos reflejo de cielo y brillo difuso
-    var isMattePaint = spec.paintFinish === "matte";
-    if (isMattePaint) {
-      var matteList = [sideMat, topMat, paintMat, secMat];
-      for (var mm = 0; mm < matteList.length; mm++) {
-        matteList[mm].roughness = 0.58; matteList[mm].metalness = 0.26; matteList[mm].envMapIntensity = 0.34;
+    var finishKind = (spec.paintFinish) ? spec.paintFinish : ((visualStyle && visualStyle.finish) ? visualStyle.finish : "gloss");
+    var isMattePaint = finishKind === "matte";
+    var isSatinPaint = finishKind === "satin";
+    var useClearcoat = (!isMobCar && !isLowCar && !isMattePaint && typeof THREE.MeshPhysicalMaterial === "function");
+
+    function makeCarPaintMat(baseCfg) {
+      var r = isMattePaint ? 0.78 : (isSatinPaint ? 0.36 : 0.19);
+      var met = isMattePaint ? 0.08 : (isSatinPaint ? 0.34 : 0.56);
+      var eInt = isMattePaint ? 0.20 : (isSatinPaint ? 0.68 : 1.12);
+      var cfg = Object.assign({ roughness: r, metalness: met, envMap: envMap, envMapIntensity: eInt }, baseCfg);
+      var mat;
+      if (useClearcoat) {
+        cfg.clearcoat = isSatinPaint ? 0.45 : 1.0;
+        cfg.clearcoatRoughness = isSatinPaint ? 0.28 : 0.06;
+        mat = new THREE.MeshPhysicalMaterial(cfg);
+      } else {
+        mat = new THREE.MeshStandardMaterial(cfg);
       }
+      mat.userData = { targetEnvInt: eInt, isMatte: isMattePaint, isSatin: isSatinPaint };
+      return mat;
     }
+
+    var sideMat  = makeCarPaintMat({ map: sideTex });
+    var topMat   = makeCarPaintMat({ map: topTex });
+    var paintMat = makeCarPaintMat({ color: basePaintColor.clone() });
+    var secMat   = makeCarPaintMat({ color: baseSecColor.clone(), roughness: isMattePaint ? 0.64 : 0.28 });
     var accentMat = new THREE.MeshStandardMaterial({
-      color: srgbToLin(spec.colorAccent || 0xf4c41c), roughness: 0.28, metalness: 0.34, envMap: envMap, envMapIntensity: 0.78
+      color: srgbToLin(spec.colorAccent || 0xf4c41c), roughness: 0.26, metalness: 0.36, envMap: envMap, envMapIntensity: 0.78
     });
     var carbonMat = new THREE.MeshStandardMaterial({
-      map: getCarbonTexture(), roughness: 0.44, metalness: 0.38, envMap: envMap, envMapIntensity: 0.65
+      map: getCarbonTexture(), bumpMap: isMobCar ? null : getCarbonBumpTexture(), bumpScale: 0.008,
+      roughness: 0.38, metalness: 0.32, envMap: envMap, envMapIntensity: 0.68
     });
     var alcantaraMat = new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.96, metalness: 0.02 });
     var chromeMat = new THREE.MeshStandardMaterial({
@@ -1330,11 +1388,19 @@
       ? new THREE.MeshStandardMaterial(envMap
           ? { color: 0x46566c, roughness: 0.08, metalness: 0.86, envMap: envMap, envMapIntensity: 0.88 }
           : { color: 0x101a28, roughness: 0.08, metalness: 0.45 })
-      : new THREE.MeshStandardMaterial({
-          color: 0xffffff, map: glassDynTex, roughness: 0.08, metalness: 0.45,
-          transparent: true, opacity: 0.24, depthWrite: false,
-          envMap: envMap, envMapIntensity: 0.88
-        });
+      : ((!isMobCar && !isLowCar && typeof THREE.MeshPhysicalMaterial === "function")
+          ? new THREE.MeshPhysicalMaterial({
+              color: 0xffffff, map: glassDynTex, roughness: 0.04, metalness: 0.14,
+              clearcoat: 1.0, clearcoatRoughness: 0.03,
+              transparent: true, opacity: 0.50, depthWrite: false,
+              envMap: envMap, envMapIntensity: 1.45
+            })
+          : new THREE.MeshStandardMaterial({
+              color: 0xffffff, map: glassDynTex, roughness: 0.06, metalness: 0.42,
+              transparent: true, opacity: 0.42, depthWrite: false,
+              envMap: envMap, envMapIntensity: 1.05
+            }));
+    if (!isAiCar) glassMat.userData = { targetEnvInt: (!isMobCar && !isLowCar) ? 1.45 : 1.05 };
     var cageMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe8, roughness: 0.32, metalness: 0.72 });
     var rimMat  = new THREE.MeshStandardMaterial({
       color: srgbToLin(spec.colorRim || 0xe8ecf2), roughness: 0.24, metalness: 0.74, envMap: envMap, envMapIntensity: 0.96
@@ -1347,7 +1413,8 @@
     var discTex = getBrakeDiscTexture();
     var discMatFront = new THREE.MeshStandardMaterial({ map: discTex, color: 0xc2cad6, emissive: 0xff3a00, emissiveIntensity: 0, roughness: 0.30, metalness: 0.84, envMap: envMap });
     var discMatRear  = new THREE.MeshStandardMaterial({ map: discTex, color: 0xc2cad6, emissive: 0xff2b00, emissiveIntensity: 0, roughness: 0.30, metalness: 0.84, envMap: envMap });
-    var caliperMat = new THREE.MeshStandardMaterial({ color: srgbToLin(spec.chassisType === "sedan_impreza" ? 0xe0a810 : 0xcc1818), roughness: 0.28, metalness: 0.52 });
+    var calHex = (visualStyle && visualStyle.caliper) ? visualStyle.caliper : (spec.chassisType === "sedan_impreza" ? 0xe0a810 : 0xcc1818);
+    var caliperMat = new THREE.MeshStandardMaterial({ color: srgbToLin(calHex), roughness: 0.26, metalness: 0.54 });
 
     var parts = {
       frontBumper: new THREE.Group(),
@@ -1373,24 +1440,32 @@
     // v5.122 — Postura por auto (`stance: { floorDrop, archRaise }`): baja el zócalo y mete las ruedas en los
     // pasarruedas para que los autos de pista, drift y calle queden pegados al piso (el rally conserva su altura).
     var stanceCfg = (spec.stance && typeof spec.stance === "object" && !isRaid) ? spec.stance : {};
-    var floorDrop = Math.max(0, Math.min(0.36, stanceCfg.floorDrop || 0));
+    var floorDrop = stanceV2 ? stanceV2.floorDrop : Math.max(0, Math.min(0.36, stanceCfg.floorDrop || 0));
     var archRaise = Math.max(0, Math.min(0.18, stanceCfg.archRaise || 0));
-    var floorY    = (isHyper ? 0.11 : (isGt ? 0.14 : (isOffroad ? 0.38 : (isRaid ? 0.34 : 0.20)))) - floorDrop;
+    var floorY    = stanceV2 ? stanceV2.floorY : ((isHyper ? 0.11 : (isGt ? 0.14 : (isOffroad ? 0.38 : (isRaid ? 0.34 : 0.20)))) - floorDrop);
     var sillTopY  = isHyper ? 0.56 : (isGt ? 0.64 : (isOffroad ? 1.04 : (isRaid ? 0.99 : 0.76)));
+    var bdDims = (bodyDef && typeof bodyDef.dims === "function") ? bodyDef.dims({ lenScale: lenScale, widthScale: widthScale }) : null;
+    if (bdDims) {
+      if (bdDims.fz !== undefined) fz = bdDims.fz;
+      if (bdDims.rz !== undefined) rz = bdDims.rz;
+      if (bdDims.cabFrontZ !== undefined) cabFrontZ = bdDims.cabFrontZ;
+      if (bdDims.cabRearZ !== undefined) cabRearZ = bdDims.cabRearZ;
+      if (bdDims.sillTopY !== undefined) sillTopY = bdDims.sillTopY;
+    }
 
     // Bounds globales del casco completo para que el livery lateral y superior sean 100% continuos
     var bodyBounds = {
       minX: -halfW, maxX: halfW,
-      minY: isRaid ? 0.30 : 0.16,
-      maxY: isRaid ? 1.38 : 0.82,
+      minY: isRaid ? (floorY - 0.02) : Math.min(floorY - 0.02, 0.16),
+      maxY: isRaid ? 1.38 : Math.max(sillTopY + 0.06, 0.82),
       minZ: rz - 0.06, maxZ: fz + 0.10
     };
 
     // Parámetros geométricos exactos de los pasos de rueda (cero penetración de neumáticos en carrocería!)
     var halfBase = (spec.wheelbase || 2.58) * 0.5;
     var RwArch = spec.wheelRadius || 0.33;
-    var archWellR = RwArch + (isOffroad ? 0.14 : (isRaid ? 0.11 : (isTrackCar ? 0.065 : 0.105)));
-    var archCenterY = (isOffroad ? 0.22 : (isRaid ? 0.18 : (isTrackCar ? 0.02 : 0.04))) + archRaise;
+    var archWellR = stanceV2 ? stanceV2.archWellR : (RwArch + (isOffroad ? 0.14 : (isRaid ? 0.11 : (isTrackCar ? 0.065 : 0.105))));
+    var archCenterY = stanceV2 ? stanceV2.archCenterY : ((isOffroad ? 0.22 : (isRaid ? 0.18 : (isTrackCar ? 0.02 : 0.04))) + archRaise);
     var archTopY = archCenterY + archWellR;
 
     // Helper: genera arco semicircular cóncavo en el borde inferior de trompa/cola alrededor de zCenter
@@ -1466,21 +1541,38 @@
         [fz + 0.02,         floorY]
       ].concat(frontArchCut);
     }
-    var noseTaperVal = isHyper ? 0.20 : (isGt ? 0.17 : (isOffroad ? 0.08 : (isRaid ? 0.14 : 0.15)));
-    var noseCurveVal = isHyper ? 0.22 : (isGt ? 0.19 : (isOffroad ? 0.10 : (isRaid ? 0.16 : 0.16)));
-    var bodyTumble   = isHyper ? 0.105 : (isGt ? 0.090 : (isOffroad ? 0.040 : (isRaid ? 0.055 : 0.078)));
-    var frontGeo = buildSculptedExtrude(frontProfile, fullW, 0.055, bodyBounds, 0, {
-      steps: 6,
+    var noseTaperVal = (bdDims && bdDims.noseTaper !== undefined) ? bdDims.noseTaper : (isHyper ? 0.20 : (isGt ? 0.17 : (isOffroad ? 0.08 : (isRaid ? 0.14 : 0.15))));
+    var noseCurveVal = (bdDims && bdDims.noseCurve !== undefined) ? bdDims.noseCurve : (isHyper ? 0.22 : (isGt ? 0.19 : (isOffroad ? 0.10 : (isRaid ? 0.16 : 0.16))));
+    var bodyTumble   = (bdDims && bdDims.bodyTumble !== undefined) ? bdDims.bodyTumble : (isHyper ? 0.105 : (isGt ? 0.090 : (isOffroad ? 0.040 : (isRaid ? 0.055 : 0.078))));
+    var crownFrontVal = (bdDims && bdDims.crownFront !== undefined) ? bdDims.crownFront : (isHyper ? 0.048 : 0.042);
+    var profV2 = (!bodyDef && window.CMR.CarProfilesHD && window.CMR.CarProfilesHD.getProfiles)
+      ? window.CMR.CarProfilesHD.getProfiles(spec, {
+          fz: fz, rz: rz, lenScale: lenScale, floorY: floorY, sillTopY: sillTopY,
+          cabFrontZ: cabFrontZ, cabRearZ: cabRearZ,
+          isHyper: isHyper, isGt: isGt, isOffroad: isOffroad, isRaid: isRaid, isHatch: isHatch
+        })
+      : null;
+    if (bodyDef && typeof bodyDef.frontProfile === "function") {
+      frontProfile = bodyDef.frontProfile({ fz: fz, rz: rz, lenScale: lenScale, floorY: floorY, sillTopY: sillTopY, cabFrontZ: cabFrontZ, cabRearZ: cabRearZ }).concat(frontArchCut);
+    } else if (profV2 && profV2.frontProfile) {
+      frontProfile = profV2.frontProfile.concat(frontArchCut);
+    }
+    var bodySteps = isMobCar ? 5 : 8;
+    var bodyBevSegs = isMobCar ? 2 : 4;
+    var frontGeo = buildSculptedExtrude(frontProfile, fullW, 0.052, bodyBounds, 0, {
+      steps: bodySteps,
+      bevelSegs: bodyBevSegs,
+      curveSegs: isMobCar ? 6 : 10,
       refHalfW: halfW,
       tumble: bodyTumble,
-      tumbleStart: 0.40,
-      noseStartZ: halfBase + 0.10,
+      tumbleStart: 0.38,
+      noseStartZ: halfBase + 0.08,
       noseEndZ: fz + 0.12,
       noseTaper: noseTaperVal,
       noseCurveZ: noseCurveVal,
-      noseDropY: isHyper ? 0.072 : (isGt ? 0.064 : 0.055),
-      crownY: isHyper ? 0.048 : 0.042,
-      crownMinYNorm: 0.58
+      noseDropY: isHyper ? 0.072 : (isGt ? 0.062 : 0.052),
+      crownY: crownFrontVal,
+      crownMinYNorm: 0.56
     });
     var frontMesh = new THREE.Mesh(frontGeo, [sideMat, topMat]);
     frontMesh.castShadow = true;
@@ -1544,19 +1636,27 @@
         [cabRearZ,      floorY]
       ].concat(rearArchCut);
     }
-    var tailTaperVal = isHyper ? 0.16 : (isGt ? 0.14 : (isOffroad ? 0.06 : 0.12));
-    var tailCurveVal = isHyper ? 0.16 : (isGt ? 0.14 : (isOffroad ? 0.07 : 0.12));
-    var rearGeo = buildSculptedExtrude(rearProfile, fullW, 0.055, bodyBounds, 0, {
-      steps: 6,
+    var tailTaperVal = (bdDims && bdDims.tailTaper !== undefined) ? bdDims.tailTaper : (isHyper ? 0.16 : (isGt ? 0.14 : (isOffroad ? 0.06 : 0.12)));
+    var tailCurveVal = (bdDims && bdDims.tailCurve !== undefined) ? bdDims.tailCurve : (isHyper ? 0.16 : (isGt ? 0.14 : (isOffroad ? 0.07 : 0.12)));
+    var crownRearVal = (bdDims && bdDims.crownRear !== undefined) ? bdDims.crownRear : (isHyper ? 0.040 : 0.034);
+    if (bodyDef && typeof bodyDef.rearProfile === "function") {
+      rearProfile = bodyDef.rearProfile({ fz: fz, rz: rz, lenScale: lenScale, floorY: floorY, sillTopY: sillTopY, cabFrontZ: cabFrontZ, cabRearZ: cabRearZ }).concat(rearArchCut);
+    } else if (profV2 && profV2.rearProfile) {
+      rearProfile = profV2.rearProfile.concat(rearArchCut);
+    }
+    var rearGeo = buildSculptedExtrude(rearProfile, fullW, 0.052, bodyBounds, 0, {
+      steps: bodySteps,
+      bevelSegs: bodyBevSegs,
+      curveSegs: isMobCar ? 6 : 10,
       refHalfW: halfW,
       tumble: bodyTumble,
-      tumbleStart: 0.40,
-      tailStartZ: -halfBase - 0.08,
+      tumbleStart: 0.38,
+      tailStartZ: -halfBase - 0.06,
       tailEndZ: rz - 0.06,
       tailTaper: tailTaperVal,
       tailCurveZ: tailCurveVal,
-      crownY: isHyper ? 0.038 : 0.032,
-      crownMinYNorm: 0.60
+      crownY: crownRearVal,
+      crownMinYNorm: 0.58
     });
     var rearMesh = new THREE.Mesh(rearGeo, [sideMat, topMat]);
     rearMesh.castShadow = true;
@@ -1577,9 +1677,7 @@
     var sideMatR = sideMat;
     if (spec.liveryStyle === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.drawSideLivery) {
       var rSideTex = window.CMR.C3RossiLivery.drawSideLivery(true);
-      sideMatR = new THREE.MeshStandardMaterial({
-        map: rSideTex, roughness: 0.25, metalness: 0.42, envMap: envMap, envMapIntensity: 0.88
-      });
+      sideMatR = makeCarPaintMat({ map: rSideTex });
     }
     var doorOuterL = new THREE.Mesh(doorOuterGeoL, [sideMat, paintMat]);
     var doorOuterR = new THREE.Mesh(doorOuterGeoR, [sideMatR, paintMat]);
@@ -1641,17 +1739,25 @@
       ];
     }
 
-    var cabBaseW = (isHyper ? 1.50 : (isGt ? 1.52 : (isOffroad ? 1.62 : 1.56))) * widthScale;
-    var cabTumble = isHyper ? 0.25 : (isGt ? 0.235 : (isOffroad ? 0.14 : (isRaid ? 0.18 : 0.22)));
-    var glassCurveVal = isHyper ? 0.12 : (isGt ? 0.11 : (isOffroad ? 0.05 : 0.095));
+    var cabBaseW = (bdDims && bdDims.cabBaseW !== undefined) ? bdDims.cabBaseW : ((isHyper ? 1.50 : (isGt ? 1.52 : (isOffroad ? 1.62 : 1.56))) * widthScale);
+    var cabTumble = (bdDims && bdDims.cabTumble !== undefined) ? bdDims.cabTumble : (isHyper ? 0.25 : (isGt ? 0.235 : (isOffroad ? 0.14 : (isRaid ? 0.18 : 0.22))));
+    var glassCurveVal = (bdDims && bdDims.glassCurve !== undefined) ? bdDims.glassCurve : (isHyper ? 0.12 : (isGt ? 0.11 : (isOffroad ? 0.05 : 0.095)));
+    var bdCab = (bodyDef && typeof bodyDef.cab === "function") ? bodyDef.cab({ fz: fz, rz: rz, lenScale: lenScale, sillTopY: sillTopY }) : null;
+    if (bdCab) {
+      cabProfile = [bdCab.rearBot, bdCab.rearTop, bdCab.frontTop, bdCab.frontBot];
+    } else if (profV2 && profV2.cabProfile) {
+      cabProfile = profV2.cabProfile;
+    }
     var cabGlassGeo = buildSculptedExtrude(cabProfile, cabBaseW, 0.036, null, 0, {
-      steps: 6,
+      steps: isMobCar ? 5 : 8,
+      bevelSegs: isMobCar ? 2 : 4,
+      curveSegs: isMobCar ? 6 : 10,
       refHalfW: cabBaseW * 0.5,
       tumble: cabTumble,
       tumbleStart: 0.04,
       glassCurveZ: glassCurveVal,
-      crownY: isHyper ? 0.042 : 0.035,
-      crownMinYNorm: 0.72
+      crownY: (bdCab && bdCab.roofCrown !== undefined) ? bdCab.roofCrown : (isHyper ? 0.042 : 0.035),
+      crownMinYNorm: 0.70
     });
     var cabGlassMesh = new THREE.Mesh(cabGlassGeo, [glassMat, glassMat]);
     cabGlassMesh.renderOrder = 6; // Siempre dibuja el vidrio DESPUÉS de todo el interior (cero recorte Z en 3ra persona!)
@@ -1659,9 +1765,17 @@
 
     // Techo alineado EXACTAMENTE a las esquinas superiores del vidrio (`cabProfile[1]` -> `cabProfile[2]`) -> 0 vidrio sobrando!
     var zRearBot  = cabProfile[0][0], yRearBot  = cabProfile[0][1];
-    var zRearTop  = cabProfile[1][0], yRearTop  = cabProfile[1][1];
-    var zFrontTop = cabProfile[2][0], yFrontTop = cabProfile[2][1];
-    var zFrontBot = cabProfile[3][0], yFrontBot = cabProfile[3][1];
+    var zFrontBot = cabProfile[cabProfile.length - 1][0], yFrontBot = cabProfile[cabProfile.length - 1][1];
+    var maxCabY = -Infinity;
+    for (var cpi = 0; cpi < cabProfile.length; cpi++) if (cabProfile[cpi][1] > maxCabY) maxCabY = cabProfile[cpi][1];
+    var zRearTop = zRearBot, yRearTop = maxCabY, zFrontTop = zFrontBot, yFrontTop = maxCabY;
+    var foundRT = false;
+    for (var cpj = 1; cpj < cabProfile.length - 1; cpj++) {
+      if (cabProfile[cpj][1] >= maxCabY - 0.05) {
+        if (!foundRT) { zRearTop = cabProfile[cpj][0]; yRearTop = cabProfile[cpj][1]; foundRT = true; }
+        zFrontTop = cabProfile[cpj][0]; yFrontTop = cabProfile[cpj][1];
+      }
+    }
 
     var roofLen = (zFrontTop - zRearTop) + 0.10;
     var roofZ   = 0.5 * (zRearTop + zFrontTop);
@@ -1728,7 +1842,7 @@
     var roofScoop = new THREE.Mesh(roofScoopGeo, spec.liveryStyle === "c3_rossi" ? carbonMat : accentMat);
     var roofScoopMouth = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.052, 0.03), carbonMat);
     roofScoopMouth.position.set(0, roofY + 0.062, roofZ + 0.465);
-    if (!isKitCar && !isManta && !isTrackCar && !isOffroad && !isStreet) bodyGroup.add(roofScoop, roofScoopMouth);
+    if (!isKitCar && !isManta && !isTrackCar && !isOffroad && !isStreet && !(bodyDef && bodyDef.hideDefaultRoofScoop)) bodyGroup.add(roofScoop, roofScoopMouth);
 
     // Pilares A, B y C calculados PUNTO-A-PUNTO sobre las aristas exactas del vidrio -> 0 pilares sueltos ni flotando!
     var _pUp = new THREE.Vector3(0, 1, 0);
@@ -1750,15 +1864,19 @@
     var zFrontTopOuter = zFrontTop - glassCurveVal * Math.max(0, zFrontTop / cabMaxZ) * ((1.0 - cabTumble) * (1.0 - cabTumble));
     var pBotX = halfCabBot - 0.025;
     var pTopX = halfCabTop - 0.015;
-    var bPillarZ = isRaid ? -0.10 : (-0.18 * lenScale);
+    var bPillarZ = (bdDims && bdDims.bPillarZ !== undefined) ? bdDims.bPillarZ : (isRaid ? -0.10 : (-0.18 * lenScale));
+    var aPW = (bdDims && bdDims.aPillarW) ? bdDims.aPillarW : 0.072;
+    var bPW = (bdDims && bdDims.bPillarW) ? bdDims.bPillarW : 0.088;
+    var cPW = (bdDims && bdDims.cPillarW) ? bdDims.cPillarW : 0.095;
+    var pMatKey = (bdDims && bdDims.pillarMatKey) ? bdDims.pillarMatKey : "paint";
+    var pillarMatUse = pMatKey === "carbon" ? carbonMat : (pMatKey === "sec" ? secMat : paintMat);
 
     for (var ps = -1; ps <= 1; ps += 2) {
-      // Pilar A: nace en la esquina del capó/puerta y muere exacto en la esquina delantera del techo!
-      addExactPillar(ps * pBotX, yFrontBot - 0.01, zFrontBotOuter, ps * pTopX, yFrontTop + 0.01, zFrontTopOuter, 0.062, 0.072, paintMat);
-      // Pilar B: vertical con tumblehome exacto
-      addExactPillar(ps * pBotX, yFrontBot,        bPillarZ,       ps * pTopX, yFrontTop + 0.01, bPillarZ,       0.060, 0.088, paintMat);
-      // Pilar C: nace en la aleta trasera y muere exacto en la esquina trasera del techo!
-      addExactPillar(ps * pBotX, yRearBot - 0.01,  zRearBot + 0.02, ps * pTopX, yRearTop + 0.01, zRearTop + 0.01, 0.064, 0.095, paintMat);
+      addExactPillar(ps * pBotX, yFrontBot - 0.01, zFrontBotOuter, ps * pTopX, yFrontTop + 0.01, zFrontTopOuter, 0.062, aPW, pillarMatUse);
+      if (!(bodyDef && bodyDef.customBPillar)) {
+        addExactPillar(ps * pBotX, yFrontBot,        bPillarZ,       ps * pTopX, yFrontTop + 0.01, bPillarZ,       0.060, bPW, pillarMatUse);
+      }
+      addExactPillar(ps * pBotX, yRearBot - 0.01,  zRearBot + 0.02, ps * pTopX, yRearTop + 0.01, zRearTop + 0.01, 0.064, cPW, pillarMatUse);
     }
 
     var antGeo = new THREE.CylinderGeometry(0.008, 0.014, 0.55, 4);
@@ -1766,8 +1884,8 @@
     antL.position.set(0.14, roofY + 0.28, roofZ - 0.34); antL.rotation.x = -0.22;
     var antR = new THREE.Mesh(antGeo, carbonMat);
     antR.position.set(-0.14, roofY + 0.22, roofZ - 0.42); antR.rotation.x = -0.26; antR.scale.y = 0.72;
-    var rallyTrim = !(aeroCfg && aeroCfg.rallyTrim === false);   // antenas y faldillas de rally (los sedanes de drift no las llevan)
-    if (!isTrackCar && !isOffroad && !isStreet && rallyTrim) bodyGroup.add(antL, antR);
+    var rallyTrim = !(aeroCfg && aeroCfg.rallyTrim === false);
+    if (!isTrackCar && !isOffroad && !isStreet && rallyTrim && !(bodyDef && bodyDef.hideDefaultAntennas)) bodyGroup.add(antL, antR);
 
     // --------------------------------------------------------
     // 3. CABINA 3D ÚNICA POR AUTO (CockpitsHD) + Jaula Trasera y Butacas
@@ -2044,7 +2162,7 @@
     // --------------------------------------------------------
     function buildHollowFenderArch(innerR, outerR, depthW) {
       var sh = new THREE.Shape();
-      var segs = 14;
+      var segs = isMobCar ? 12 : 22;
       for (var i = 0; i <= segs; i++) {
         var a = (i / segs) * Math.PI;
         var px = Math.cos(a) * outerR;
@@ -2063,8 +2181,8 @@
       return geo;
     }
 
-    var flareOut = isHyper ? 0.055 : (isGt ? 0.068 : (isKitCar ? 0.145 : (isManta ? 0.075 : (isStreet ? 0.078 : 0.098))));
-    var flareDepth = isHyper ? 0.14 : (isGt ? 0.16 : (isKitCar ? 0.25 : (isManta ? 0.16 : (isStreet ? 0.17 : 0.18))));
+    var flareOut = (bdDims && bdDims.flareOut !== undefined) ? bdDims.flareOut : (isHyper ? 0.055 : (isGt ? 0.068 : (isKitCar ? 0.145 : (isManta ? 0.075 : (isStreet ? 0.078 : 0.098)))));
+    var flareDepth = (bdDims && bdDims.flareDepth !== undefined) ? bdDims.flareDepth : (isHyper ? 0.14 : (isGt ? 0.16 : (isKitCar ? 0.25 : (isManta ? 0.16 : (isStreet ? 0.17 : 0.18)))));
     var flareGeo    = buildHollowFenderArch(archWellR, archWellR + flareOut, flareDepth);
     var flareLipGeo = buildHollowFenderArch(archWellR - 0.008, archWellR + 0.032, flareDepth + 0.02);
     // Medio cilindro orientado SOLO con rotateZ(PI/2) -> 100% arco SUPERIOR sobre el neumático (cero falda colgando abajo!)
@@ -2072,35 +2190,36 @@
     wellLinerGeo.rotateZ(Math.PI / 2);
     var wellMat = new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.96, side: THREE.DoubleSide });
 
+    var archX = Math.max(0.89 * widthScale, ((spec.trackWidth || 1.80) * 0.5) - 0.03);
     var arches = [
-      { grp: parts.leftPanel,  x:  0.89 * widthScale, lx:  0.76 * widthScale, z:  halfBase },
-      { grp: parts.leftPanel,  x:  0.89 * widthScale, lx:  0.76 * widthScale, z: -halfBase },
-      { grp: parts.rightPanel, x: -0.89 * widthScale, lx: -0.76 * widthScale, z:  halfBase },
-      { grp: parts.rightPanel, x: -0.89 * widthScale, lx: -0.76 * widthScale, z: -halfBase }
+      { grp: parts.leftPanel,  x:  archX, lx:  archX - 0.13, z:  halfBase },
+      { grp: parts.leftPanel,  x:  archX, lx:  archX - 0.13, z: -halfBase },
+      { grp: parts.rightPanel, x: -archX, lx: -archX + 0.13, z:  halfBase },
+      { grp: parts.rightPanel, x: -archX, lx: -archX + 0.13, z: -halfBase }
     ];
     for (var ar = 0; ar < arches.length; ar++) {
-      var flMesh = new THREE.Mesh(flareGeo, (spec.liveryStyle === "chevron_red" && ar % 2 === 0) ? secMat : paintMat);
-      flMesh.position.set(arches[ar].x, archCenterY, arches[ar].z);
-      flMesh.castShadow = !isShadowLite;
-      arches[ar].grp.add(flMesh);
+      if (!(bodyDef && bodyDef.hideDefaultFlares)) {
+        var flMesh = new THREE.Mesh(flareGeo, (spec.liveryStyle === "chevron_red" && ar % 2 === 0) ? secMat : paintMat);
+        flMesh.position.set(arches[ar].x, archCenterY, arches[ar].z);
+        flMesh.castShadow = !isShadowLite;
+        arches[ar].grp.add(flMesh);
 
-      var lipMesh = new THREE.Mesh(flareLipGeo, (aeroCfg && aeroCfg.skirts === "a70_skirt") ? paintMat : carbonMat);
-      lipMesh.position.set(arches[ar].x, archCenterY, arches[ar].z);
-      arches[ar].grp.add(lipMesh);
+        var lipMesh = new THREE.Mesh(flareLipGeo, (aeroCfg && aeroCfg.skirts === "a70_skirt") ? paintMat : carbonMat);
+        lipMesh.position.set(arches[ar].x, archCenterY, arches[ar].z);
+        arches[ar].grp.add(lipMesh);
+      }
 
-      // Guardabarro interior oscuro hueco sobre el neumático (evita ver huecos y da profundidad real!)
       var liner = new THREE.Mesh(wellLinerGeo, wellMat);
       liner.position.set(arches[ar].lx, archCenterY, arches[ar].z);
       bodyGroup.add(liner);
     }
 
-    // Faldón lateral ajustado EXACTAMENTE entre ambos arcos de rueda (nunca invade ni corta las cubiertas!)
     var skirtLen = Math.max(0.70, (halfBase - archWellR - 0.03) * 2.0);
     var skirtGeo = new THREE.BoxGeometry(0.18, 0.13, skirtLen);
     var skirtY = floorY + 0.045;
     var skirtL = new THREE.Mesh(skirtGeo, carbonMat); skirtL.position.set(0.89 * widthScale, skirtY, 0);
     var skirtR = new THREE.Mesh(skirtGeo, carbonMat); skirtR.position.set(-0.89 * widthScale, skirtY, 0);
-    if (!(aeroCfg && aeroCfg.skirts === "a70_skirt")) {
+    if (!(aeroCfg && aeroCfg.skirts === "a70_skirt") && !(bodyDef && bodyDef.hideDefaultSkirts)) {
       parts.leftPanel.add(skirtL); parts.rightPanel.add(skirtR);
     }
 
@@ -2115,17 +2234,42 @@
     var diffR = new THREE.Mesh(diffGeo, carbonMat); diffR.position.set(0, (isRaid ? 0.22 : 0.14) - floorDrop, -halfBase);
     bodyGroup.add(underFrame, skidPlate, diffF, diffR);
 
-    // Espejos retrovisores aerodinámicos WRC en lágrima sobre soporte fino!
+    // Espejos retrovisores exteriores esculpidos por estilo + vidrio reflectante real en cara trasera
+    var extMirrorGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xd8e2ee, roughness: 0.04, metalness: 0.96, envMap: envMap, envMapIntensity: 1.5
+    });
     function buildAeroMirror(sideSign) {
       var mg = new THREE.Group();
-      var stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.055), carbonMat);
+      var mStyle = (bodyDef && bodyDef.mirrorStyle) ? bodyDef.mirrorStyle : "street_sleek";
+      var mKey = (bodyDef && bodyDef.mirrorMatKey) ? bodyDef.mirrorMatKey : "paint";
+      var shellMatMir = mKey === "carbon" ? carbonMat : (mKey === "chrome" ? chromeMat : paintMat);
+      if (spec.liveryStyle === "c3_rossi") shellMatMir = carbonMat;
+      var stalk = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.024, 0.055), carbonMat);
       stalk.position.set(sideSign * 0.04, 0, 0);
-      stalk.rotation.z = sideSign * 0.22;
-      var shellMatMir = (spec.liveryStyle === "c3_rossi") ? carbonMat : ((aeroCfg && aeroCfg.mirrors === "a70") ? paintMat : accentMat);
-      var shell = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 8), shellMatMir);
-      shell.scale.set(1.45, 0.72, 1.35);
-      shell.position.set(sideSign * 0.12, 0.025, -0.02);
-      mg.add(stalk, shell);
+      stalk.rotation.z = sideSign * 0.18;
+      mg.add(stalk);
+
+      var mw = 0.165, mh = 0.088, md = 0.105;
+      if (mStyle === "offroad_box") { mw = 0.18; mh = 0.145; md = 0.095; }
+      else if (mStyle === "gt3_aero") { mw = 0.175; mh = 0.068; md = 0.125; }
+      else if (mStyle === "rally_wrc") { mw = 0.155; mh = 0.072; md = 0.115; }
+      else if (mStyle === "a70_retro") { mw = 0.168; mh = 0.086; md = 0.112; }
+
+      var shellGeo = (mStyle === "offroad_box" || mStyle === "a70_retro")
+        ? new THREE.BoxGeometry(mw, mh, md)
+        : new THREE.SphereGeometry(0.5, 12, 8);
+      var shell = new THREE.Mesh(shellGeo, shellMatMir);
+      if (!(mStyle === "offroad_box" || mStyle === "a70_retro")) {
+        shell.scale.set(mw, mh, md * 1.15);
+      }
+      shell.position.set(sideSign * (0.09 + mw * 0.25), 0.028, -0.02);
+      shell.rotation.y = sideSign * -0.14;
+      mg.add(shell);
+
+      var gPane = new THREE.Mesh(new THREE.PlaneGeometry(mw * 0.84, mh * 0.80), extMirrorGlassMat);
+      gPane.rotation.y = Math.PI + sideSign * -0.14;
+      gPane.position.set(sideSign * (0.09 + mw * 0.25), 0.028, -0.02 - md * 0.51);
+      mg.add(gPane);
       return mg;
     }
     var mirX = halfCabBot * 0.96;
@@ -2197,7 +2341,7 @@
     fBump.castShadow = !isShadowLite;
     parts.frontBumper.add(fBump);
 
-    if (!isRaid && !(aeroCfg && aeroCfg.grille === "a70_ic")) {
+    if (!isRaid && !(aeroCfg && aeroCfg.grille === "a70_ic") && !(bodyDef && bodyDef.hideDefaultSplitter)) {
       // Splitter aerodinámico de carbono con borde de ataque curvo + canards inclinados (dive-planes)
       var splitterGeo = buildCurvedSplitterGeo(1.84 * widthScale, 0.38, 0.038);
       var splitter = new THREE.Mesh(splitterGeo, carbonMat);
@@ -2251,7 +2395,7 @@
     var intercooler = new THREE.Mesh(icCoreGeo, grilleMat);
     var towHook = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.014, 6, 12), new THREE.MeshStandardMaterial({ color: srgbToLin(0xe62e2d), roughness: 0.4 }));
     towHook.position.set(-0.44, fBumpY - 0.09, fz + 0.22);
-    if (!(aeroCfg && aeroCfg.grille === "a70_ic")) {
+    if (!(aeroCfg && aeroCfg.grille === "a70_ic") && !(bodyDef && bodyDef.hideDefaultGrille)) {
       parts.frontBumper.add(icFrame);
       towHook.rotation.x = Math.PI / 2;
       if (isStreet) parts.frontBumper.add(grilleMesh, intercooler);
@@ -2328,8 +2472,17 @@
     parts.frontBumper.add(hlGrpL, hlGrpR);
 
     // PARRILLA DE 4 FAROS RALLY AERODINÁMICA (Carcasa en lágrima barrida al ras del capó, CERO bloque rectangular!)
-    var podY = isRaid ? 0.90 : 0.65;
-    var podZ = isRaid ? (fz - 0.34) : (fz - 0.30);
+    var podZ = isRaid ? (fz - 0.34) : (fz - 0.32);
+    var podY = isRaid ? 0.90 : 0.72;
+    if (window.CMR.CarBodies && window.CMR.CarBodies.sampleHoodPt) {
+      var podSurf = window.CMR.CarBodies.sampleHoodPt({
+        frontProfile: frontProfile, frontBevel: 0.052, floorY: floorY, sillTopY: sillTopY,
+        halfW: halfW, crownFront: crownFrontVal, crownMinFront: 0.56,
+        noseStartZ: halfBase + 0.08, noseEndZ: fz + 0.12, noseCurve: noseCurveVal,
+        noseDrop: isHyper ? 0.072 : (isGt ? 0.062 : 0.052)
+      }, 0, podZ, 0.0);
+      podY = podSurf[1] + 0.075;
+    }
     var podGroup = new THREE.Group();
     podGroup.position.set(0, podY - 0.08, podZ);
 
@@ -2540,12 +2693,13 @@
       tailTaper: tailTaperVal,
       tailCurveZ: tailCurveVal
     });
-    var rBump = new THREE.Mesh(rBumpGeo, spec.liveryStyle === "chevron_red" ? carbonMat : secMat);
+    var rBumpMat = (bodyDef && bodyDef.rearBumperMatKey === "paint") ? paintMat : (spec.liveryStyle === "chevron_red" ? carbonMat : secMat);
+    var rBump = new THREE.Mesh(rBumpGeo, rBumpMat);
     rBump.castShadow = !isShadowLite;
     parts.rearBumper.add(rBump);
 
     // Difusor Venturi ascendente en carbono con 5 aletas aerodinámicas (omitido si usa valance A70)
-    if (!(aeroCfg && aeroCfg.tailBar === "a70")) {
+    if (!(aeroCfg && aeroCfg.tailBar === "a70") && !(bodyDef && bodyDef.hideDefaultDiffuser)) {
       var diffY = floorY + 0.025;
       var diffBase = new THREE.Mesh(new THREE.BoxGeometry(1.36 * widthScale, 0.09, 0.26), carbonMat);
       diffBase.position.set(0, diffY, rz - 0.11);
@@ -2736,7 +2890,7 @@
     // y piezas finas (splitter, canards, branquias, difusor, widebody, defensas…) solo en el auto del jugador.
     var aeroRes = null;
     var aeroCtx = null;
-    if (aeroCfg && window.CMR.AeroKitsHD && window.CMR.AeroKitsHD.build) {
+    if (aeroCfg && !(bodyDef && bodyDef.ownsAero) && window.CMR.AeroKitsHD && window.CMR.AeroKitsHD.build) {
       aeroCtx = {
         THREE: THREE, spec: spec, cfg: aeroCfg, isAi: isAiCar, lite: isMobCar, shadows: !isShadowLite,
         parts: parts, bodyGroup: bodyGroup,
@@ -2773,8 +2927,62 @@
         aeroRes = Object.assign({}, aeroRes || {}, c3Res);
       }
     }
-    var customWing = !!(aeroRes && aeroRes.wingBuilt);
-    if (aeroRes && aeroRes.activeWing) activeWingMesh = aeroRes.activeWing;
+    if (window.CMR.CarProfilesHD && window.CMR.CarProfilesHD.decorateCar) {
+      var decRes = window.CMR.CarProfilesHD.decorateCar({
+        spec: spec, bodyGroup: bodyGroup, parts: parts, aeroCfg: aeroCfg,
+        isMobCar: isMobCar, isEntryMob: isEntryMob, isAi: isAiCar,
+        hlGrpL: hlGrpL, hlGrpR: hlGrpR,
+        mats: { paint: paintMat, top: topMat, sec: secMat, carbon: carbonMat, chrome: chromeMat, headL: headMatL, headR: headMatR, brake: brakeMat, rev: revMat, envMap: envMap },
+        dims: {
+          fz: fz, rz: rz, halfW: halfW, sillTopY: sillTopY, floorY: floorY, roofY: roofY,
+          cabFrontZ: cabFrontZ, cabRearZ: cabRearZ, halfCabBot: halfCabBot, halfBase: halfBase,
+          lenScale: lenScale, widthScale: widthScale, bodyTumble: bodyTumble,
+          isHyper: isHyper, isGt: isGt, isRaid: isRaid, isOffroad: isOffroad, isHatch: isHatch, isManta: isManta
+        }
+      });
+      if (decRes && decRes.customHead) {
+        if (hlBoxL) hlBoxL.visible = false; if (hlL) hlL.visible = false;
+        if (hlBoxR) hlBoxR.visible = false; if (hlR) hlR.visible = false;
+      }
+      if (decRes && decRes.customTail) {
+        if (typeof tlL2 !== "undefined" && tlL2) tlL2.visible = false;
+        if (typeof tlR2 !== "undefined" && tlR2) tlR2.visible = false;
+        if (typeof revLamp !== "undefined" && revLamp) revLamp.visible = false;
+      }
+    }
+    if (bodyDef && typeof bodyDef.buildCustom === "function") {
+      try {
+        var bdRes = bodyDef.buildCustom({
+          spec: spec, bodyGroup: bodyGroup, parts: parts,
+          hlGrpL: hlGrpL, hlGrpR: hlGrpR,
+          isMobCar: isMobCar, isLowCar: isLowCar, isShadowLite: isShadowLite, isAi: isAiCar, isEntryMob: isEntryMob,
+          mats: { paint: paintMat, top: topMat, sec: secMat, accent: accentMat, carbon: carbonMat, chrome: chromeMat, dark: alcantaraMat, brake: brakeMat, rev: revMat, envMap: envMap },
+          dims: {
+            fz: fz, rz: rz, halfW: halfW, fullW: fullW, floorY: floorY, sillTopY: sillTopY, roofY: roofY,
+            cabFrontZ: cabFrontZ, cabRearZ: cabRearZ, halfCabBot: halfCabBot, halfCabTop: halfCabTop, halfBase: halfBase,
+            archWellR: archWellR, lenScale: lenScale, widthScale: widthScale,
+            frontBevel: 0.052, rearBevel: 0.052, frontProfile: frontProfile, rearProfile: rearProfile,
+            noseStartZ: halfBase + 0.08, noseEndZ: fz + 0.12, noseTaper: noseTaperVal, noseCurve: noseCurveVal,
+            noseDrop: isHyper ? 0.072 : (isGt ? 0.062 : 0.052), crownFront: crownFrontVal, crownMinFront: 0.56,
+            tailStartZ: -halfBase - 0.06, tailEndZ: rz - 0.06, tailTaper: tailTaperVal, tailCurve: tailCurveVal, crownRear: crownRearVal,
+            bodyTumble: bodyTumble,
+            cab: { rearBot: cabProfile[0], rearTop: cabProfile[1], frontTop: cabProfile[cabProfile.length - 2], frontBot: cabProfile[cabProfile.length - 1] }
+          }
+        });
+        if (bdRes) aeroRes = Object.assign({}, aeroRes || {}, bdRes);
+      } catch (eBd) { if (window.console) console.warn("[CarBodies] " + spec.id, eBd); }
+    }
+    if (bodyDef && bodyDef.hideDefaultHeadlights) {
+      if (hlBoxL) hlBoxL.visible = false; if (hlL) hlL.visible = false;
+      if (hlBoxR) hlBoxR.visible = false; if (hlR) hlR.visible = false;
+    }
+    if (bodyDef && bodyDef.hideDefaultTaillights) {
+      if (typeof tlL2 !== "undefined" && tlL2) tlL2.visible = false;
+      if (typeof tlR2 !== "undefined" && tlR2) tlR2.visible = false;
+      if (typeof revLamp !== "undefined" && revLamp) revLamp.visible = false;
+    }
+    var customWing = !!(aeroRes && aeroRes.wingBuilt) || !!(bodyDef && bodyDef.hideDefaultWing);
+    if (aeroRes && aeroRes.activeWing !== undefined) activeWingMesh = aeroRes.activeWing;
 
     // Alinear haces volumétricos y flares con la posición FINAL real de los faros (incluye pop-ups y barra LED off-road!)
     if (hlGrpL && hlGrpR) {
@@ -2904,17 +3112,20 @@
       var qDeckY = 0.68;
       var qSpan = 1.66;
       var qEndH = (qWingY - qDeckY) + 0.08;
-      var qTop = new THREE.Mesh(buildAirfoilWingGeo(qSpan, 0.46, 0.068), paintMat);
-      qTop.position.set(0, qWingY, qWingZ); qTop.rotation.x = 0.18; qTop.castShadow = !isShadowLite;
-      var qEndGeo = buildSweptEndplateGeo(qEndH, 0.56, 0.05, 0.14);
-      var qEndL = new THREE.Mesh(qEndGeo, secMat); qEndL.position.set( qSpan * 0.5, qDeckY + qEndH * 0.5, qWingZ);
-      var qEndR = new THREE.Mesh(qEndGeo, secMat); qEndR.position.set(-qSpan * 0.5, qDeckY + qEndH * 0.5, qWingZ);
-      parts.wing.add(qTop, qEndL, qEndR);
+      var qTop = new THREE.Mesh(buildAirfoilWingGeo(qSpan, 0.42, 0.056), paintMat);
+      qTop.position.set(0, qWingY, qWingZ); qTop.rotation.x = 0.16; qTop.castShadow = !isShadowLite;
+      var qLow = new THREE.Mesh(buildAirfoilWingGeo(qSpan - 0.08, 0.26, 0.036), secMat);
+      qLow.position.set(0, qWingY - 0.20, qWingZ + 0.04); qLow.rotation.x = 0.12;
+      var qEndGeo = buildSweptEndplateGeo(qEndH, 0.50, 0.044, 0.12);
+      var qEndL = new THREE.Mesh(qEndGeo, paintMat); qEndL.position.set( qSpan * 0.5, qDeckY + qEndH * 0.5, qWingZ);
+      var qEndR = new THREE.Mesh(qEndGeo, paintMat); qEndR.position.set(-qSpan * 0.5, qDeckY + qEndH * 0.5, qWingZ);
+      parts.wing.add(qTop, qLow, qEndL, qEndR);
 
-      // Legendario faldón aerodinámico en cuña del Audi Quattro S1 E2
-      var plowProf = [[fz - 0.06, 0.14], [fz + 0.34, 0.14], [fz + 0.30, 0.22], [fz + 0.08, 0.32], [fz - 0.06, 0.32]];
-      var plow = new THREE.Mesh(buildSculptedExtrude(plowProf, 1.84 * widthScale, 0.02, null, 0, {
-        steps: 6, refHalfW: 0.92 * widthScale, noseStartZ: fz - 0.04, noseEndZ: fz + 0.34, noseTaper: 0.10, noseCurveZ: 0.14
+      // Legendario faldón aerodinámico en cuña del Audi Quattro S1 E2 (anclado a floorY real!)
+      var qPlowY0 = floorY - 0.01;
+      var plowProf = [[fz - 0.06, qPlowY0], [fz + 0.32, qPlowY0], [fz + 0.28, qPlowY0 + 0.09], [fz + 0.08, qPlowY0 + 0.22], [fz - 0.06, qPlowY0 + 0.22]];
+      var plow = new THREE.Mesh(buildSculptedExtrude(plowProf, 1.84 * widthScale, 0.018, null, 0, {
+        steps: 6, refHalfW: 0.92 * widthScale, noseStartZ: fz - 0.04, noseEndZ: fz + 0.32, noseTaper: 0.08, noseCurveZ: 0.08
       }), paintMat);
       parts.frontBumper.add(plow);
     } else {
@@ -2954,7 +3165,7 @@
     var exY = Math.max(floorY + 0.06, rBumpY - 0.08);
     var exhaust = null;
     var aeroExh = (aeroRes && aeroRes.exhaustPos) ? aeroRes.exhaustPos : null;
-    if (!aeroExh && (!spec.ultraDetail || isAiCar || aeroCfg)) {
+    if (!aeroExh && !(bodyDef && bodyDef.hideDefaultExhaust) && (!spec.ultraDetail || isAiCar || aeroCfg)) {
       exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.32, 12), chromeMat);
       exhaust.rotation.x = Math.PI / 2; exhaust.position.set(exX, exY, rz - 0.22);
       parts.rearBumper.add(exhaust);
@@ -3153,7 +3364,19 @@
       // Buje central cóncavo + tapa central + 5 tuercas cromadas (InstancedMesh = 1 draw call!)
       var rimHub = new THREE.Mesh(rimHubGeo, rimMat);
       rimHub.position.x = outX - outSign * 0.018;
-      var rimCap = new THREE.Mesh(capGeo, carbonMat);
+      var capLabel = (bodyDef && bodyDef.capText) || (rimCfg && rimCfg.capText);
+      var capMatUse = carbonMat;
+      if (capLabel && window.CMR.CarBodies && window.CMR.CarBodies.createCenterCapTexture) {
+        if (!sharedTex["cap_" + capLabel]) {
+          sharedTex["cap_" + capLabel] = window.CMR.CarBodies.createCenterCapTexture(
+            capLabel, (bodyDef && bodyDef.capBg) || "#6e563b", (bodyDef && bodyDef.capFg) || "#14110e"
+          );
+          sharedTex["cap_" + capLabel].userData = { keepShared: true };
+        }
+        var capFaceMat = new THREE.MeshStandardMaterial({ map: sharedTex["cap_" + capLabel], roughness: 0.34, metalness: 0.65 });
+        capMatUse = [carbonMat, capFaceMat, capFaceMat];
+      }
+      var rimCap = new THREE.Mesh(capGeo, capMatUse);
       rimCap.position.x = outX - outSign * 0.012;
       spin.add(rimHub, rimCap);
 
@@ -3194,7 +3417,10 @@
       } else if ((isRaid || isStar3pc) && !isEntryMob) {
         var boltN = rimCfg.boltCount || (isStar3pc ? 24 : 12);
         var boltRad = rimR * (isStar3pc ? 0.86 : 0.94);
-        var boltInst = new THREE.InstancedMesh(beadBoltGeo, chromeMat, boltN);
+        var boltMatUse = (bodyDef && bodyDef.boltColor !== undefined)
+          ? new THREE.MeshStandardMaterial({ color: srgbToLin(bodyDef.boltColor), roughness: 0.38, metalness: 0.70 })
+          : chromeMat;
+        var boltInst = new THREE.InstancedMesh(beadBoltGeo, boltMatUse, boltN);
         for (var bb = 0; bb < boltN; bb++) {
           var ba = (bb / boltN) * Math.PI * 2;
           _wDummy.position.set(outX + outSign * (isStar3pc ? 0.002 : 0.012), Math.cos(ba) * boltRad, Math.sin(ba) * boltRad);
@@ -3624,7 +3850,7 @@
       var hbAi = (spec.wheelbase || 2.74) * 0.5;
       var ayAi = (spec.suspAttachY !== undefined) ? spec.suspAttachY : -0.02;
       var restAi = (spec.suspRestLen !== undefined) ? spec.suspRestLen : 0.39;
-      var sagAi = Math.min((spec.suspMaxTravel || 0.20) * 0.55, 0.13);
+      var sagAi = stanceV2 ? stanceV2.sag : Math.min((spec.suspMaxTravel || 0.20) * 0.55, 0.13);
       var hubYAi = ayAi - (restAi - sagAi);
       aiChassisY = Rw - hubYAi;
       chassisGroup.position.set(0, aiChassisY, 0);
@@ -3725,38 +3951,37 @@
         chassisGroup.position.copy(phys.pos);
         chassisGroup.quaternion.copy(phys.quat);
 
-        // Ocultar cristal interior únicamente en modo CABINA para vista cristalina
+        // Evaluar contexto exterior (estudio/garaje/menú/foto) ANTES de ocultar el vidrio de cabina!
         var engCtx = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+        var isSplitNow = !!(engCtx && engCtx.isSplitScreen && engCtx.isSplitScreen());
+        var isP2Car = !!(engCtx && engCtx.carVisual2 && engCtx.carVisual2.root === root);
+        var isStudioCar = (camIdOverride === "studio") || !!(engCtx && engCtx.carVisual && engCtx.carVisual.root !== root && !isP2Car);
+        var inPhotoNow  = !!(engCtx && engCtx.isPhotoMode && engCtx.isPhotoMode());
+        var isMenuNow   = !!(window.CMR.Menus && window.CMR.Menus.isMenuOpen && window.CMR.Menus.isMenuOpen());
         var camId = camIdOverride || ((engCtx && engCtx.camRig && engCtx.camRig.getMode) ? engCtx.camRig.getMode().id : "chase");
-        var inCockpit = (camId === "cockpit");
+        var inCockpit = (camId === "cockpit") && !isStudioCar && !inPhotoNow && !isMenuNow;
         cabGlassMesh.visible = !inCockpit;
         if (seatL) seatL.visible = !inCockpit;
-        // En 1ra persona se oculta el casco/torso exterior del piloto (se ven sus manos en el volante!)
-        // pero el COPILOTO sigue sentado y animado a tu derecha tanto desde afuera como desde adentro!
         if (driverCrew) {
-          driverCrew.root.visible = !inCockpit;
-          if (!inCockpit) {
+          driverCrew.root.visible = !inCockpit && !isStudioCar;
+          if (driverCrew.root.visible) {
             driverCrew.head.rotation.y = (phys.steerAngle || 0) * 0.62;
             driverCrew.head.rotation.z = -(phys.gLat || 0) * 0.07;
             if (driverCrew.arms) driverCrew.arms.rotation.z = -(phys.steerAngle || 0) * 0.24;
           }
         }
         if (codriverCrew) {
-          codriverCrew.root.visible = (!isTrackCar && !isOffroad && !isStreet);
-          var coBob = Math.sin((performance.now ? performance.now() : 0) * 0.012) * Math.min(1, (phys.speedKmh || 0) / 110);
-          codriverCrew.head.rotation.x = 0.24 + (phys.gLon || 0) * 0.05 + coBob * 0.03;
-          codriverCrew.head.rotation.y = 0.10 + (phys.steerAngle || 0) * 0.22;
-          codriverCrew.head.rotation.z = -(phys.gLat || 0) * 0.07;
-          if (codriverCrew.book) {
-            codriverCrew.book.rotation.x = -0.55 + coBob * 0.04;
+          codriverCrew.root.visible = (!isTrackCar && !isOffroad && !isStreet) && !isStudioCar;
+          if (codriverCrew.root.visible) {
+            var coBob = Math.sin((performance.now ? performance.now() : 0) * 0.012) * Math.min(1, (phys.speedKmh || 0) / 110);
+            codriverCrew.head.rotation.x = 0.24 + (phys.gLon || 0) * 0.05 + coBob * 0.03;
+            codriverCrew.head.rotation.y = 0.10 + (phys.steerAngle || 0) * 0.22;
+            codriverCrew.head.rotation.z = -(phys.gLat || 0) * 0.07;
+            if (codriverCrew.book) {
+              codriverCrew.book.rotation.x = -0.55 + coBob * 0.04;
+            }
           }
         }
-        // v5.38 — En móvil y cámara exterior en pista, ocultar las 93 mallas del interior para ganar FPS;
-        // en cabina, garaje 360°, menú, modo foto y PC se muestra completo!
-        var isSplitNow = !!(engCtx && engCtx.isSplitScreen && engCtx.isSplitScreen());
-        var isP2Car = !!(engCtx && engCtx.carVisual2 && engCtx.carVisual2.root === root);
-        var isStudioCar = !!(engCtx && engCtx.carVisual && engCtx.carVisual.root !== root && !isP2Car);
-        var inPhotoNow  = !!(engCtx && engCtx.isPhotoMode && engCtx.isPhotoMode());
         var showCockpitNow = (isSplitNow && !isStudioCar && !inPhotoNow)
           ? inCockpit
           : (!isMobCar || inCockpit || isStudioCar || inPhotoNow);
@@ -3800,8 +4025,10 @@
           var hubOffsetY = w.localAttach.y - (restLen - Math.min(w.compression, maxTravel));
           vis.pivot.position.set(w.localAttach.x, hubOffsetY, w.localAttach.z);
           vis.pivot.rotation.y = w.steerAngle;
-          var camberBend = (1.0 - (w.suspHealth || 1.0)) * 0.28 * (vis.isLeft ? 1 : -1);
-          vis.pivot.rotation.z = camberBend;
+          var staticCamber = stanceV2 ? (w.isFront ? stanceV2.camberFront : stanceV2.camberRear) : 0;
+          var camberBend = (1.0 - (w.suspHealth || 1.0)) * 0.28;
+          // En coordenadas +X = izquierda, Rz(+) inclina la parte superior hacia adentro (camber negativo real)
+          vis.pivot.rotation.z = (-staticCamber + camberBend) * (vis.isLeft ? 1 : -1);
           vis.spin.rotation.x = w.spinAngle;
 
           // Articular en tiempo real los trapecios, palier y amortiguador coilover entre el chasis y la maza!

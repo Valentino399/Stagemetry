@@ -137,9 +137,10 @@
         var m = mats[i];
         if (!m || !m.isMeshStandardMaterial) continue;
         // Solo pintura/metal/vidrio (roughness < 0.6) reciben reflejo de cielo
-        if (m.roughness < 0.60) {
+        if (m.roughness < 0.68 || (m.userData && m.userData.targetEnvInt !== undefined)) {
           m.envMap = env;
-          m.envMapIntensity = isHighOrUltra() ? 0.95 : 0.60;
+          var baseInt = (m.userData && m.userData.targetEnvInt !== undefined) ? m.userData.targetEnvInt : 0.95;
+          m.envMapIntensity = isHighOrUltra() ? baseInt : (baseInt * 0.62);
           m.needsUpdate = true;
         }
       }

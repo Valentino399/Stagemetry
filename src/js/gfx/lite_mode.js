@@ -171,11 +171,11 @@
         next = [];
         for (var k = 0; k < orig.length; k++) {
           var mk = orig[k];
-          if (mk && mk.type === "MeshStandardMaterial" && mk.onBeforeCompile === basePrototypeHook) {
+          if (mk && mk.isMeshStandardMaterial && mk.onBeforeCompile === basePrototypeHook) {
             next.push(simpleCarMatOf(mk)); changed = true;
           } else next.push(mk);
         }
-      } else if (orig.type === "MeshStandardMaterial" && orig.onBeforeCompile === basePrototypeHook) {
+      } else if (orig.isMeshStandardMaterial && orig.onBeforeCompile === basePrototypeHook) {
         next = simpleCarMatOf(orig); changed = true;
       }
       if (!changed) return;

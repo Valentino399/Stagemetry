@@ -381,6 +381,7 @@
     // Fase 2A: Medir contacto y compresión de cada una de las 4 ruedas
     for (var i = 0; i < 4; i++) {
       var w = this.wheels[i];
+      w.prevContact = !!w.contact;
       w.prevCompression = w.compression;
 
       _v0.copy(w.localAttach).applyQuaternion(this.quat).add(this.pos);
@@ -454,22 +455,28 @@
       var cBump   = (w.isFront ? spec.damperBumpFront : spec.damperBumpRear) * this.setup.damperMult * w.suspHealth;
       var cReb    = (w.isFront ? spec.damperReboundFront : spec.damperReboundRear) * this.setup.damperMult * w.suspHealth;
 
-      var vComp = (w.compression - w.prevCompression) / dt;
+      // Evitar pico de derivada en el primer frame de contacto (240 Hz) y limitar vComp a ±7.5 m/s
+      var rawVComp = w.prevContact ? ((w.compression - w.prevCompression) / dt) : (-this.vel.y);
+      var vComp = clamp(rawVComp, -7.5, 7.5);
       // Textura de grava aplicada solo como vibración elástica mínima (sin pasar por vComp -> 0 elevación falsa!)
       var fSpring = kSpring * (w.compression + (w.microRipple || 0) * 0.28);
 
       // Amortiguación WRC de doble etapa: en aterrizaje frena el rebote pogo
-      var rebBoost = (this.landingSettleTimer > 0 && vComp < 0) ? 1.55 : 1.0;
+      var rebBoost = (this.landingSettleTimer > 0 && vComp < 0) ? 1.65 : 1.0;
       var bumpBoost = (vComp > 2.8) ? (1.0 + Math.min(0.50, (vComp - 2.8) * 0.12)) : 1.0;
       var fDamper = (vComp >= 0 ? (cBump * bumpBoost) : (cReb * rebBoost)) * vComp;
 
-      // Tope hidráulico progresivo SOLO al final del recorrido (>86% -> actúa en saltos reales, jamás en rectas rápidas!)
+      // Tope hidráulico progresivo (>86%): suavizado al subir una rampa (vel.y > 0.5) para no catapultar el auto
       var bumpStop = 0;
       var stopThresh = maxTravel * 0.86;
       if (w.compression > stopThresh) {
         var pen = w.compression - stopThresh;
         var penRatio = pen / Math.max(0.04, maxTravel * 0.14);
-        bumpStop = pen * kSpring * (3.0 + 2.8 * penRatio) + Math.max(0, vComp) * cBump * (2.0 + 1.0 * penRatio);
+        if (this.vel.y > 0.5) {
+          bumpStop = pen * kSpring * (1.8 + 1.2 * penRatio) + Math.max(0, vComp) * cBump * 1.0;
+        } else {
+          bumpStop = pen * kSpring * (3.0 + 2.8 * penRatio) + Math.max(0, vComp) * cBump * (2.0 + 1.0 * penRatio);
+        }
         if (pen > 0.042 && vComp > 3.2) {
           this._emit("physics:bottomOut", { wheel: w.key, intensity: vComp });
         }
@@ -501,16 +508,21 @@
       }
     }
 
+    // Amortiguación progresiva de despegue en rasantes muy agudas (conserva saltos naturales bajos, frena vuelos excesivos)
+    if (groundedNow === 0 && this.groundedCount > 0 && this.vel.y > 3.8) {
+      this.vel.y = Math.min(5.8, 3.8 + (this.vel.y - 3.8) * 0.38);
+    }
+
     // Evento de aterrizaje tras salto real (absorción hidráulica + cabeceo realista sin rebote pogo!)
-    if (groundedNow > 0 && this.groundedCount === 0 && this.airTime > 0.20) {
+    if (groundedNow > 0 && this.groundedCount === 0 && this.airTime > 0.16) {
       var landForce = Math.abs(this.vel.y);
-      this.landingSettleTimer = cfg.LANDING_SETTLE_TIME || 0.24;
-      // Amortiguar parcialmente energía vertical instantánea para sensación de chasis WRC plantado
-      if (this.vel.y < -3.0) {
-        this.vel.y *= 0.72;
-        this.pitchRate += clamp(landForce * 0.085, 0.0, 1.05);
-        // Aterrizaje duro de salto absorbe energía horizontal real (como en CMR 2005 si entrás pasado a una rasante!)
-        var landScrub = clamp((landForce - 3.5) * 0.011, 0.0, 0.085);
+      this.landingSettleTimer = Math.max(cfg.LANDING_SETTLE_TIME || 0.24, 0.28);
+      // Amortiguar energía vertical progresivamente al aterrizar para sensación de chasis WRC plantado sin rebote pogo
+      if (this.vel.y < -2.0) {
+        var dampK = landForce > 8.0 ? 0.48 : 0.58;
+        this.vel.y *= dampK;
+        this.pitchRate += clamp((landForce - 1.8) * 0.062, 0.0, 0.82);
+        var landScrub = clamp((landForce - 4.0) * 0.008, 0.0, 0.065);
         this.vel.x *= (1.0 - landScrub);
         this.vel.z *= (1.0 - landScrub);
       }
@@ -861,6 +873,20 @@
     if (vFwd > 3 && groundedNow >= 2) {
       var dfVert = Math.min(mass * cfg.GRAVITY * 1.65, 0.5 * 1.225 * spec.downforceArea * 1.15 * vFwd * vFwd);
       totalVertForce -= dfVert;
+    } else if (groundedNow === 1 && vFwd > 3) {
+      var dfVert1 = Math.min(mass * cfg.GRAVITY * 1.65, 0.5 * 1.225 * spec.downforceArea * 1.15 * vFwd * vFwd) * 0.70;
+      totalVertForce -= dfVert1;
+    } else if (groundedNow === 0) {
+      // Gravedad aérea firme estilo WRC (1.28x subiendo / 1.22x bajando) + 50% de downforce + freno vertical en ascenso
+      var airGravMult = (this.vel.y > 0) ? 1.28 : 1.22;
+      totalVertForce -= mass * cfg.GRAVITY * (airGravMult - 1.0);
+      if (vFwd > 3) {
+        var dfVertAir = Math.min(mass * cfg.GRAVITY * 1.65, 0.5 * 1.225 * spec.downforceArea * 1.15 * vFwd * vFwd) * 0.50;
+        totalVertForce -= dfVertAir;
+      }
+      if (this.vel.y > 0) {
+        totalVertForce -= mass * this.vel.y * 1.15;
+      }
     }
     this.vel.y += (totalVertForce / mass) * dt;
     this.pos.x += this.vel.x * dt;
@@ -972,21 +998,26 @@
       var targetPitch = clamp(slopePitch + dynPitch, -0.58, 0.58);
       var targetRoll  = clamp(slopeRoll  + dynRoll,  -0.52, 0.52);
 
-      // Resorte-amortiguador crítico sobre pitch y roll para aplomo total a 200+ km/h
+      // Al coronar una rasante (<=2 ruedas apoyadas y velocidad/subida), aflojar la rigidez de cabeceo para no clavar la trompa
+      var crestScale = 1.0;
+      if (groundedNow <= 2 && (this.speedKmh > 35 || this.vel.y > 0.4)) {
+        crestScale = (groundedNow === 1) ? 0.22 : 0.44;
+      }
       var pErr = targetPitch - this.pitch;
       var rErr = targetRoll  - this.roll;
-      this.pitchRate += (pErr * 102.0 - this.pitchRate * 17.5) * dt;
+      this.pitchRate += (pErr * (102.0 * crestScale) - this.pitchRate * (17.5 * Math.sqrt(crestScale))) * dt;
       this.rollRate  += (rErr * 112.0 - this.rollRate  * 18.5) * dt;
 
       this.pitch = clamp(this.pitch + this.pitchRate * dt, -0.68, 0.68);
       this.roll  = clamp(this.roll  + this.rollRate  * dt, -0.68, 0.68);
     } else {
-      // En el aire (salto): el morro tiende a bajar ligeramente por peso del motor delantero
-      var airPitchTarget = clamp(-this.vel.y * 0.028, -0.26, 0.30);
-      this.pitchRate += ((airPitchTarget - this.pitch) * 6.0 - this.pitchRate * 2.5) * dt;
-      this.rollRate  *= (1 - 1.5 * dt);
-      this.pitch = clamp(this.pitch + this.pitchRate * dt, -0.75, 0.75);
-      this.roll  = clamp(this.roll  + this.rollRate  * dt, -0.85, 0.85);
+      // En el aire (salto): conserva inercia natural + leve control de cabeceo con gas (levanta morro) y freno (baja morro)
+      var airTrim = (throttle * -0.48 + brake * 0.58);
+      var airPitchTarget = clamp(-this.vel.y * 0.018 + 0.03, -0.22, 0.24);
+      this.pitchRate += ((airPitchTarget - this.pitch) * 2.4 - this.pitchRate * 1.9 + airTrim * 1.8) * dt;
+      this.rollRate  += (-this.roll * 1.6 - this.rollRate * 2.2) * dt;
+      this.pitch = clamp(this.pitch + this.pitchRate * dt, -0.68, 0.68);
+      this.roll  = clamp(this.roll  + this.rollRate  * dt, -0.78, 0.78);
     }
 
     // Construir Quaternion limpio y coherente desde (pitch, heading, roll)

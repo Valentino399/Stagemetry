@@ -673,12 +673,15 @@
     ssPlane.rotation.x = -0.78;
     bodyGroup.add(ssPlane);
 
-    // 2. Front nose fascia (santinorossi.com.ar, GP///, autorace, rossi AUTOMOTORES)
+    // 2. Front nose fascia (curvada al contorno real del paragolpes, sin bordes flotantes!)
+    var mkCurved = (window.CMR.CarProfilesHD && window.CMR.CarProfilesHD.createCurvedPlane)
+      ? window.CMR.CarProfilesHD.createCurvedPlane
+      : function (w, h) { return new THREE.PlaneGeometry(w, h); };
     var noseDecal = new THREE.Mesh(
-      new THREE.PlaneGeometry(halfW * 1.84, 0.44),
+      mkCurved(halfW * 1.66, 0.38, 10, 4, 0.11, 0.01),
       decalMat(createFrontNoseTex(), { transparent: false, roughness: 0.42 })
     );
-    noseDecal.position.set(0, 0.34, fz + 0.185);
+    noseDecal.position.set(0, 0.33, fz + 0.192);
     parts.frontBumper.add(noseDecal);
 
     // Matte black Lumière diamond emblem on upper grille (IP-safe)
@@ -699,12 +702,12 @@
       parts.frontBumper.add(drl);
     }
 
-    // 3. Rear tailgate decal (78, LOOM FOREST VILLAGE, tecnomyl, TECKART, RUS)
+    // 3. Rear tailgate decal (curvada al portón trasero, sin bordes flotantes!)
     var tgDecal = new THREE.Mesh(
-      new THREE.PlaneGeometry(halfW * 1.84, 0.56),
+      mkCurved(halfW * 1.68, 0.50, 10, 4, 0.09, 0.01),
       decalMat(createRearTailgateTex(), { transparent: false, roughness: 0.44 })
     );
-    tgDecal.position.set(0, 0.46, rz - 0.145);
+    tgDecal.position.set(0, 0.45, rz - 0.155);
     tgDecal.rotation.y = Math.PI;
     parts.rearBumper.add(tgDecal);
 
@@ -732,16 +735,19 @@
     var rmMat = decalMat(rmTex, { roughness: 0.4 });
 
     for (var s = -1; s <= 1; s += 2) {
-      var sw = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.27), swMat);
-      sw.position.set(s * (halfCabBot * 0.90), sillTopY + 0.25, -0.58 * d.lenScale);
+      var sw = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.25), swMat);
+      sw.position.set(s * (halfCabBot * 0.895), sillTopY + 0.24, -0.56 * d.lenScale);
+      sw.rotation.order = "YXZ";
       sw.rotation.y = s * Math.PI * 0.5;
-      sw.rotation.z = 0;
+      sw.rotation.x = -0.30;
       bodyGroup.add(sw);
 
       // C-pillar logos (ZONA RACE, GEA, Curletto)
-      var cp = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.44), cpMat);
-      cp.position.set(s * (halfCabBot * 0.89), sillTopY + 0.23, -1.04 * d.lenScale);
+      var cp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.40), cpMat);
+      cp.position.set(s * (halfCabBot * 0.890), sillTopY + 0.22, -1.02 * d.lenScale);
+      cp.rotation.order = "YXZ";
       cp.rotation.y = s * Math.PI * 0.5;
+      cp.rotation.x = -0.30;
       bodyGroup.add(cp);
 
       // Two small white roof-edge marks above side windows

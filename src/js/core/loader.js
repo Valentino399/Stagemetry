@@ -4,7 +4,7 @@
    ========================================================== */
 (function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.13";
+  window.CMR.version = window.CMR.version || "6.2.19";
   window.CMR.partsLoaded = window.CMR.partsLoaded || {
     p1: false, p2: false, p3: false, p4: false, p5: false,
     gfx1: false, gfx2: false, gfx3: false, gfx4: false
@@ -71,6 +71,14 @@
     // Pack Gráfico HD — Parte 3: Autos WRC Esculpidos HD (se activa al instalar GFX3)
     { part: "gfx3", required: false, src: "js/gfx/cockpits_hd.js",    label: "Cabinas 3D Únicas (11 Autos)" },
     { part: "gfx3", required: false, src: "js/gfx/aero_kits_hd.js",   label: "Kits Aerodinámicos por Clase" },
+    { part: "gfx3", required: false, src: "js/gfx/car_profiles_hd.js", label: "Perfiles y Ópticas 3D HD" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/registry.js", label: "Registro Carrocerías 3D" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/a70_kurokaze.js", label: "Carrocería A70 Kurokaze" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/rally.js", label: "Carrocerías Rally" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/circuit.js", label: "Carrocerías Circuito" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/drift.js", label: "Carrocerías Drift" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/street.js", label: "Carrocerías Street" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/offroad.js", label: "Carrocerías Off-Road" },
     { part: "gfx3", required: false, src: "js/gfx/c3_rossi_livery.js", label: "Livery C3 Rally2" },
     { part: "gfx3", required: false, src: "js/gfx/cars_hd.js",        label: "Autos Rally Esculpidos HD" },
 

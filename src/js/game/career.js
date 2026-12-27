@@ -962,6 +962,7 @@
       if (tour && p.tourProgress && p.tourProgress.tourId === tour.id) {
         var ptsMap = { gold: 10, silver: 7, bronze: 5, finished: 3, none: 1 };
         var earnedPts = isCirc && pos ? Math.max(1, 12 - pos) : (ptsMap[medal] || 3);
+        if (!Array.isArray(p.tourProgress.results)) p.tourProgress.results = [];
         p.tourProgress.points = (p.tourProgress.points || 0) + earnedPts;
         p.tourProgress.results[activeContext.eventIndex] = { stageId: data.stageId, time: +timeSec.toFixed(2), medal: medal, points: earnedPts };
         var nextIdx = activeContext.eventIndex + 1;

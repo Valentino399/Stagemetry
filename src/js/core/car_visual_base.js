@@ -25,8 +25,13 @@
 
     // Nota: el origen local (0,0,0) del chasis ES el Centro de Gravedad (CG) real.
     // Los bloques de carrocería están posicionados respecto al CG.
-    var lower = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.50, 4.18), paintMat);
-    lower.position.set(0, 0.06, 0);
+    var lowerShape = new THREE.Shape();
+    lowerShape.moveTo(-2.06, -0.18); lowerShape.lineTo(-2.08, 0.24); lowerShape.lineTo(-1.15, 0.30);
+    lowerShape.lineTo(0.85, 0.30); lowerShape.lineTo(1.85, 0.18); lowerShape.lineTo(2.10, 0.04);
+    lowerShape.lineTo(2.04, -0.18); lowerShape.closePath();
+    var lowerGeo = new THREE.ExtrudeGeometry(lowerShape, { depth: 1.66, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
+    lowerGeo.translate(0, 0, -0.83); lowerGeo.rotateY(-Math.PI / 2);
+    var lower = new THREE.Mesh(lowerGeo, paintMat);
     lower.castShadow = true; lower.receiveShadow = true;
     chassisGroup.add(lower);
 

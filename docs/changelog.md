@@ -2043,3 +2043,75 @@ chicas encendidas.
   - Eliminada la entrada `CITROËN` de `src/js/vehicles/garage_stats.js` (actualizada `LUMIÈRE`), actualizado `src/manifest.js`, `src/js/gfx/cars_hd.js`, `src/js/gfx/c3_rossi_livery.js` (emblema frontal negro mate de rombo Lumière) y `src/js/ui/credits_ui.js`.
   - `src/js/game/career.js` migra automáticamente cualquier `citroen_c3_rally2_rossi` previo a `lumiere_c3_rally2_rossi` y lo mantiene desbloqueado desde el inicio.
 - **Versión y caché PWA:** actualizadas a **`6.2.13`** (`stagemetry-pwa-v6213`).
+
+## v6.2.14 — Next-Gen Vehicle 3D Realism Overhaul
+- **Nuevo módulo modular `src/js/gfx/car_profiles_hd.js`:**
+  - **Calibración visual de postura y suspensión (sin alterar `physics_rigid.js`):** calcula el hundimiento estático real (`evalStaticSag`) por vehículo y ajusta `bodyOffsetY`, `archWellR` y `archCenterY` para eliminar el efecto de camioneta/auto flotando — Rally pasa de ~600 mm a ~195–205 mm de despeje y ~98 mm de luz de pasarrueda; Circuito ~62–70 mm / ~36–40 mm; Drift ~74 mm / ~34 mm (con camber visual negativo); Street ~95–108 mm / ~46–54 mm; Off-Road/Dakar ~335–365 mm / ~140–145 mm.
+  - **Siluetas orgánicas diferenciadas:** perfiles multi-punto específicos para `hyper_mid`, `coupe_gt` (992, GT3 de capó largo, R35, etc.), `hatch` (C3 Rally2, AE86 liftback, etc.), sedanes/coupés clásicos (`73 RS`, `R34`, `E46`, `Impreza`) y `offroad`/`raid`.
+  - **Ópticas 3D multi-elemento:** faros delanteros con carcasa oscura hundida, reflectores cromados, proyectores dobles, cejas/anillos DRL LED, intermitentes ámbar y lente exterior curva transparente (`slim_led`, `gt_angular`, `round_classic`, `twin_round`, `modern_split`, `rally_pro`); pilotos traseros diferenciados (`lightbar_continuous`, `quad_round`, `segmented_led`, `c_shape_rally`, `classic_block`) con lentes tintadas curvas.
+  - **Detalles exteriores en geometría:** relieves 3D del capó (power dome), tomas de aire, cierres metálicos de competición, sellos negros de cintura de ventanilla, manijas 3D, líneas de separación de puertas, tapa de combustible embutida y molduras de baúl (con LOD reducido en IA y móviles de gama baja).
+- **Carrocería y materiales PBR (`src/js/gfx/cars_hd.js`, `visual_fx.js`, `lite_mode.js`):**
+  - `buildSculptedExtrude` ampliado con mayor densidad de bisel en PC (`bevelSegments: 5`, `steps: 10`), hombros convexos (`shoulderBulge`) y cintura orgánica (`cokeWaist`).
+  - Pintura automotriz con **`MeshPhysicalMaterial` y `clearcoat`** (Three.js r128) en PC para acabados `gloss` y `satin`, y `MeshStandardMaterial` para `matte`; `visual_fx.js` respeta `userData.targetEnvInt` para no pisar acabados mate/satinado; `lite_mode.js` degradando `MeshPhysicalMaterial` vía `isMeshStandardMaterial`.
+  - Fibra de carbono 2×2 twill `256×256` con `bumpMap` procedural y cristales con `clearcoat` en PC.
+  - Guardabarros alineados al ancho de vía real (`22` segmentos en PC) y color de pinzas de freno por modelo.
+- **Decals curvos sin bordes flotantes (`src/js/gfx/c3_rossi_livery.js`):** `noseDecal` y `tgDecal` del *Lumière C3 Rally2* ahora usan geometría curva (`createCurvedPlane`) y los decals laterales acompañan el tumblehome del vidrio.
+- **Garaje, miniaturas y fallback (`src/js/vehicles/setup.js`, `src/js/core/car_visual_base.js`):**
+  - `buildStudioFakePhys` usa el `sag` estático real por vehículo para coincidir 1:1 con la pista; piso oscuro satinado y luces balanceadas en estudio; miniaturas con `upgradeCarMaterials`.
+  - Fallback `car_visual_base.js` mejorado con casco biselado (`ExtrudeGeometry`).
+- **Versión y caché PWA:** actualizadas a **`6.2.14`** (`stagemetry-pwa-v6214`).
+
+## v6.2.15 — Corrección de altura 4×4, camber negativo, relieve de capó y decals laterales
+- **Postura de 4×4 (`src/js/gfx/car_profiles_hd.js`):** movida la rama `offroad` / `isRaid` por encima de `street` / `spec.isStreet` en `computeStance()` (y añadidos paréntesis explícitos en la condición de circuito) para que `sierra_canyon_4x4` y `warwick_highland_d110` mantengan su despeje correcto (`335 mm` / `140 mm` de arco) en lugar de quedar bajos como autos de calle (`108 mm`).
+- **Signo del camber estático (`src/js/gfx/cars_hd.js`):** corregido el signo de `staticCamber` en `updateVisuals()` (`(-staticCamber + camberBend) * (vis.isLeft ? 1 : -1)`) para que el camber negativo incline la parte superior de las ruedas hacia adentro (drift y circuito) y no hacia afuera.
+- **Relieve de capó sin textura duplicada (`src/js/gfx/car_profiles_hd.js`):** el *power dome* ahora usa pintura lisa (`m.paint`) en lugar de `m.top` (evita estirar/repetir el livery completo del capó sobre la pieza) y se omite en `c3_rossi` para no tapar el logo `vial RG`.
+- **Inclinación de decals del Lumière C3 Rally2 (`src/js/gfx/c3_rossi_livery.js`):** aplicada rotación en orden `"YXZ"` (`rotation.x = -0.30`) a los decals de ventanilla trasera (`49`) y pilar C para que acompañen la caída hacia el techo (*tumblehome*) en ambos lados en lugar de inclinarse hacia adelante/atrás.
+- **Versión y caché PWA:** actualizadas a **`6.2.15`** (`stagemetry-pwa-v6215`).
+
+## v6.2.16 — Fase 3: Vidrios en menú, física de salto, A70 StGarage fiel, espejos/retrovisor y carrocerías separadas
+- **Corrección de autos sin vidrio al volver al menú (`src/js/gfx/cars_hd.js`, `src/js/vehicles/setup.js`):** `updateVisuals()` ahora evalúa `isStudioCar`, `inPhotoNow` y `isMenuNow` antes de ocultar `cabGlassMesh` en modo cabina, y `setup.js` pasa `"studio"` como `camIdOverride` en garaje, miniaturas y reparación. Aumentada la opacidad/tinte del vidrio (`0.50` PC / `0.42` móvil) para mayor lectura sobre el fondo oscuro.
+- **Física de salto (`src/js/core/physics_rigid.js` — conducción con 3–4 ruedas intacta):**
+  - Al coronar rasantes (`groundedNow <= 2`), se reduce la rigidez de cabeceo (`0.22×`–`0.44×`) para no clavar la trompa.
+  - En el aire: leve alivio de gravedad (`~0.88×`), conservación de inercia natural, control sutil de cabeceo con acelerador/freno y estabilización suave de rolido.
+  - Al aterrizar: absorción vertical progresiva sin rebote pogo y menor pérdida brusca de velocidad horizontal.
+- **Akira A70 Kurokaze Turbo | StGarage (`src/js/gfx/car_bodies/a70_kurokaze.js`, `src/data/cars/drift/akira_a70_kurokaze.js`):** reconstrucción dedicada fiel a las fotos reales (marca ficticia `AKIRA`): gris grafito mate (`#2C2F34`) sin *flares* negros, capó grafito brillante con *clearcoat*, *power bulge* alto y 4 lamas extractoras por lado, *nose panel* gris satinado (`#3B3F46`), faros *sleepy-eye* con LED blancos, franja continua DRL/ámbar, intercooler de aluminio y 2 ductos bajos, cabina *fastback* de 4 esquinas con pilar B grueso y limpiaparabrisas trasero, alerón *ducktail*/*whale-tail* bajo fijo, pilotos ahumados/rubí de 3 piezas, patente argentina `TWI 464`, gancho rojo, escape único de titanio quemado izquierdo, *spats* con remaches y llantas bronce satinado apagado (`#7C6244`) con tapa central `ST` y pinzas gris oscuro.
+- **Espejos laterales y retrovisor (`src/js/gfx/cockpits_hd.js`, `src/js/gfx/cars_hd.js`):**
+  - Retrovisor interior subido a `512×128` en PC (`256×64` móvil) con relación exacta `4.0` (sin estiramiento), `far = 165` y actualización **cada frame** en HIGH/ULTRA (cada 2 en MEDIUM, cada 3 en móvil).
+  - Nuevos espejos laterales izquierdo y derecho en vivo dentro de cabina 1P (`192×128`, alternando 1 por frame en PC HIGH/ULTRA).
+  - Espejos exteriores esculpidos por estilo (`a70_retro`, `rally_wrc`, `gt3_aero`, `street_sleek`, `offroad_box`) con vidrio reflectante real.
+- **Carrocerías separadas para los 31 vehículos (`src/js/gfx/car_bodies/`):** 7 módulos aislados (`registry.js`, `a70_kurokaze.js`, `rally.js`, `circuit.js`, `drift.js`, `street.js`, `offroad.js`) con cabinas exactas de 4 esquinas (corrige techos encogidos y pilares sueltos), sin `shoulderBulge`/`cokeWaist` desfasados respecto a las puertas, y sin el *power dome* genérico flotante de `car_profiles_hd.js`.
+- **Versión y caché PWA:** actualizadas a **`6.2.16`** (`stagemetry-pwa-v6216`).
+
+## v6.2.17 — Corrección de arcos de rueda en Rally/Off-Road, Subaru/Audi y A70 StGarage
+- **Arcos de rueda y altura lateral real (`src/js/gfx/car_profiles_hd.js`, `src/js/gfx/cars_hd.js`):**
+  - Añadido `floorDrop` por defecto para Rally (`0.22`) y Off-Road (`0.18` raid / `0.16` 4×4), sincronizado `floorDrop`/`floorY` y `bodyBounds.minY` desde `stanceV2`, y ajustado `targetGap` (`72 mm` en Rally, `112–115 mm` en Off-Road). Los arcos de rueda y *flares* dejan de sobresalir por encima del capó y el baúl en todos los vehículos de Rally y Off-Road.
+  - La parrilla de 4 faros auxiliares (`podGroup`) ahora muestrea la altura real del capó vía `CarBodies.sampleHoodPt()` para apoyarse al ras sin hundirse.
+- **Subaru Impreza WRC '98 (`hoshino_kaze_wrc98`) y Audi Sport Quattro S1 E2 (`nordwerk_s1_e2`):**
+  - Ambos pasan a paragolpes trasero del color de la carrocería (azul en Subaru, blanco en Audi) en lugar del bloque amarillo sólido.
+  - **Subaru (`rally.js`):** silueta GC8 2 puertas más estilizada y capó más plano, pilares más finos, dos extractores laterales en el capó y tapas de antiniebla WRC en el paragolpes frontal.
+  - **Audi (`rally.js`, `cars_hd.js`):** capó horizontal y trompa cuadrada, guardabarros *widebox* traseros y delanteros con ductos de refrigeración, parrilla frontal negra continua con listones, panel trasero oscuro, alerón E2 biplano (plano superior blanco + plano inferior amarillo) y faldón en cuña anclado a `floorY` real.
+- **Akira A70 Kurokaze Turbo | StGarage (`src/js/gfx/car_bodies/a70_kurokaze.js`, `registry.js`, `cars_hd.js`):**
+  - **Transparencia corregida:** invertido el *winding* de `buildHoodPatch` (`a, c, b, b, c, e`) para que las normales del capó y el *nose panel* apunten hacia arriba (`+Y`).
+  - **Aro flotante corregido:** `embZ` ahora usa interpolación real `npZ0 + (npZ1 - npZ0) * 0.55` en lugar de `(npZ0 + npZ1) * 0.55`.
+  - **Trasera y frente sin clipping:** los pilotos traseros Mk3 de 3 piezas, el panel central y la patente **`TWI 464`** se posicionan estrictamente por fuera de `rearMesh` y `rBump`; el intercooler y los ductos frontales por fuera de `fBump`.
+  - **Acabado grafito mate real:** todos los materiales de `a70_kurokaze.js` usan conversión sRGB→Lineal (`CB.lin`), `matte` pasa a `roughness: 0.78 / metalness: 0.08`, se eliminó el pilar B duplicado (`customBPillar: true`), se ajustaron los *spats* traseros al paragolpes, se añadieron laterales envolventes al *ducktail* y tornillos bronce oscuro en las llantas.
+- **Versión y caché PWA:** actualizadas a **`6.2.17`** (`stagemetry-pwa-v6217`).
+
+## v6.2.18 — Corrección crítica de guardado al cruzar meta y retiro de patente en A70 StGarage
+- **Error crítico al terminar tramos de Rally (`src/js/stages/stage_builder.js`):**
+  - Corregido `ReferenceError: progEl is not defined` (y `pinEl`) dentro de `onFrame()` al cruzar la meta de cualquier tramo punto-a-punto (rally). Como `stageFinished = true` se asignaba antes de esa línea, la pantalla de llegada igual se abría 1,1 s después, pero el error abortaba la ejecución antes de emitir `stage:finish`, impidiendo guardar récords, créditos SC, XP, ghost, ni avanzar el **World Tour**, **Licencias**, **Eventos Especiales** o **Copas de Rally**.
+  - Las actualizaciones visuales del HUD de meta (rally y circuito) ahora usan `onFrame._pEl` / `onFrame._pinEl` dentro de un `try/catch` independiente antes de emitir `stage:finish`, de modo que un fallo visual nunca pueda bloquear el guardado.
+  - Reset de `onFrame._lastPct` en `resetStageStateUI()` y de `finishBrakeTimer` en `closeFinishModal()`.
+  - El botón **REPETIR** (`btn-fin-retry`) ahora conserva el contexto en pruebas de **Licencia** y **Eventos Especiales**.
+- **Guardado inmediato al terminar o volver al menú (`stage_builder.js`, `menus.js`, `career.js`, `championship.js`):**
+  - `SaveManager.saveNow(false)` ahora se ejecuta inmediatamente después de `stage:finish` (rally y circuito) y al salir al menú principal (`!cameFromRace`), eliminando el margen de espera de 380 ms del debounce.
+  - Asegurado `Array.isArray(p.tourProgress.results)` en `career.js` y `fromRace = false` explícito en `championship.js` y `stage_builder.js` al volver a menús.
+- **Akira A70 Kurokaze Turbo | StGarage (`src/js/gfx/car_bodies/a70_kurokaze.js`, `registry.js`):** retirada la patente trasera `TWI 464` (y su marco), dejando el paragolpes trasero limpio.
+- **Versión y caché PWA:** actualizadas a **`6.2.18`** (`stagemetry-pwa-v6218`).
+
+## v6.2.19 — Calibración firme de física de saltos (Opción D — WRC)
+- **Física de saltos (`src/js/core/physics_rigid.js` — conducción con 3–4 ruedas intacta):**
+  - **Gravedad aérea y carga aerodinámica:** reemplazado el alivio aéreo de `0,88×` (que hacía flotar el auto en `v6.2.16`) por gravedad aérea firme (**`1,28×`** en ascenso y **`1,22×`** en descenso), **`50%`** de *downforce* en el aire (`70%` con 1 rueda apoyada) y amortiguación aerodinámica vertical en ascenso (`1,15 × vel.y`).
+  - **Despegue sin efecto trampolín:** amortiguación progresiva de `vel.y` al despegar sobre `3,8 m/s` (factor `0,38` del excedente, techo `5,8 m/s`), suavizado del `bumpStop` al subir una rampa (`vel.y > 0,5`), tope de `vComp` en `±7,5 m/s` y filtrado del primer frame de contacto (`w.prevContact`) para eliminar picos de derivada a 240 Hz.
+  - **Aterrizaje plantado:** absorción vertical desde `airTime > 0,16 s` (`vel.y < -2,0`, factor `0,48` en impactos fuertes / `0,58` en moderados) con `landingSettleTimer` mínimo de `0,28 s` y `rebBoost = 1,65`.
+- **Versión y caché PWA:** actualizadas a **`6.2.19`** (`stagemetry-pwa-v6219`).
