@@ -29,22 +29,28 @@
     var styles = [
       { bg: "#101828", bar: "#e62e2d", txt: "STAGEMETRY", sub: "STAGEMETRY RACING SERIES", fg: "#ffffff" },
       { bg: "#0e43ad", bar: "#f7c91c", txt: "NORDGRIP",   sub: "SM GRAVEL & SNOW",      fg: "#f7c91c" },
-      { bg: "#148f40", bar: "#e02424", txt: "VELOX OIL",  sub: "SYNTHETIC RACING OIL",   fg: "#ffffff" },
+      { bg: "#0b0d12", bar: "#e11d28", txt: "KAMIKAZE",   sub: "DRIFT TEAM · OFFICIAL SPONSOR", fg: "#ffffff", accentSlash: true },
       { bg: "#d92027", bar: "#ffffff", txt: "DAITO WORKS", sub: "OFFICIAL SERVICE PARK", fg: "#ffffff" }
     ];
     var st = styles[idx % styles.length];
     var c = document.createElement("canvas");
-    c.width = 256; c.height = 96;
+    c.width = 512; c.height = 192;
     var ctx = c.getContext("2d");
-    ctx.fillStyle = st.bg; ctx.fillRect(0, 0, 256, 96);
-    ctx.fillStyle = st.bar; ctx.fillRect(0, 0, 256, 12); ctx.fillRect(0, 84, 256, 12);
-    ctx.fillStyle = st.fg; ctx.font = "italic 900 32px Arial, sans-serif";
+    ctx.fillStyle = st.bg; ctx.fillRect(0, 0, 512, 192);
+    if (st.accentSlash) {
+      ctx.fillStyle = "#e11d28";
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(106, 0); ctx.lineTo(54, 192); ctx.lineTo(0, 192); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(458, 0); ctx.lineTo(512, 0); ctx.lineTo(512, 192); ctx.lineTo(406, 192); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = st.bar; ctx.fillRect(0, 0, 512, 22); ctx.fillRect(0, 170, 512, 22);
+    ctx.fillStyle = st.fg; ctx.font = "italic 900 66px Arial, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(st.txt, 128, 44);
-    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 11px Consolas, monospace";
-    ctx.fillText(st.sub, 128, 70);
+    ctx.fillText(st.txt, 256, 86, 440);
+    ctx.fillStyle = st.accentSlash ? "#fca5a5" : "#e2e8f0"; ctx.font = "bold 20px Consolas, monospace";
+    ctx.fillText(st.sub, 256, 138, 448);
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
     texCache[key] = tex;
     return tex;
   }

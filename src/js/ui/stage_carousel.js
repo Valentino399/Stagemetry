@@ -13,6 +13,7 @@
     ["sweden", "SE"], ["spain", "ES"], ["monaco", "MC"],
     ["uk", "UK"], ["japan", "JP"], ["usa", "US"],
     ["australia", "AU"], ["greece", "GR"], ["germany", "DE"],
+    ["portugal", "PT"], ["italy", "IT"],
     ["circuit", "PISTA"]
   ];
   var SURFACES = { gravel: "TIERRA", tarmac: "ASFALTO", snow: "NIEVE" };
@@ -47,6 +48,8 @@
     greece:    { text: "ÁRIDO",        cls: "arid" },
     japan:     { text: "BOSQUE",       cls: "cedar" },
     germany:   { text: "VIÑEDOS",      cls: "vineyard" },
+    portugal:  { text: "EUCALIPTOS",   cls: "outback" },
+    italy:     { text: "CERDEÑA",      cls: "arid" },
     circuit:   { text: "CIRCUITO",     cls: "circuit" }
   };
 

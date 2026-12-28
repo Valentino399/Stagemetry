@@ -63,6 +63,7 @@
     hiro_rotor7_fd:           { price: 26000,  req: { license: "C" }, label: "Requiere Licencia C" },
     kuroda_s15_dspec:         { price: 34000,  req: { license: "C" }, label: "Requiere Licencia C" },
     akira_a70_kurokaze:       { price: 48000,  req: { license: "B" }, label: "Requiere Licencia B" },
+    bavaria_e36_larvadrift:   { price: 0,      starter: true, req: null, label: "Edición oficial LarvaDrift" },
     bavaria_e46_drift:        { price: 58000,  req: { license: "B" }, label: "Requiere Licencia B" },
     daito_jz_tourer:          { price: 68000,  req: { license: "A" }, label: "Requiere Licencia A" },
     valiant_z08_formula:      { price: 108000, req: { license: "A" }, label: "Requiere Licencia A" },
@@ -280,7 +281,7 @@
       xp: 0,
       license: "ROOKIE",
       credits: STARTING_CREDITS,
-      ownedCars: [STARTER_CAR_ID, "lumiere_c3_rally2_rossi"],
+      ownedCars: [STARTER_CAR_ID, "lumiere_c3_rally2_rossi", "bavaria_e36_larvadrift"],
       selectedCarId: STARTER_CAR_ID,
       unlockedStages: STARTER_STAGES.slice(),
       completedTours: {},
@@ -315,6 +316,7 @@
           p.ownedCars = p.ownedCars.map(function (cid) { return cid === "citroen_c3_rally2_rossi" ? "lumiere_c3_rally2_rossi" : cid; });
           if (p.selectedCarId === "citroen_c3_rally2_rossi") p.selectedCarId = "lumiere_c3_rally2_rossi";
           if (p.ownedCars.indexOf("lumiere_c3_rally2_rossi") < 0) p.ownedCars.push("lumiere_c3_rally2_rossi");
+          if (p.ownedCars.indexOf("bavaria_e36_larvadrift") < 0) p.ownedCars.push("bavaria_e36_larvadrift");
           p.unlockedStages = Array.isArray(parsed.unlockedStages) ? parsed.unlockedStages.slice() : STARTER_STAGES.slice();
           for (var si = 0; si < STARTER_STAGES.length; si++) {
             if (p.unlockedStages.indexOf(STARTER_STAGES[si]) < 0) p.unlockedStages.push(STARTER_STAGES[si]);

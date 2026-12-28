@@ -11,7 +11,9 @@ if (window.CMR && window.CMR.Registry) {
       steering: 4,
       suspension: 4,
       brakes: 3,
-      body: 2
+      body: 2,
+      transmission: 5,
+      radiator: 4
     },
     reparacionCompletaEmergenciaMin: 60
   });

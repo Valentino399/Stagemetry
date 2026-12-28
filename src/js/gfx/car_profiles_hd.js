@@ -138,6 +138,7 @@
     stern_v8_gt3:            { head: "gt_angular",   tail: "segmented_led",       finish: "satin", hoodVents: true,  pins: true,  dome: 0.030, caliper: 0xe6b800, spokes: "multi" },
     zuffen_992_gt3:          { head: "round_classic",tail: "lightbar_continuous", finish: "gloss", hoodVents: true,  pins: true,  dome: 0.014, caliper: 0xf2b705, spokes: "twin" },
     akira_a70_kurokaze:      { head: "skip",         tail: "skip",                finish: "matte", hoodVents: false, pins: false, dome: 0.0,   caliper: 0xb01818, spokes: "star3pc" },
+    bavaria_e36_larvadrift:  { head: "skip",         tail: "skip",                finish: "gloss", hoodVents: false, pins: false, dome: 0.0,   caliper: 0x4b5563, spokes: "multi" },
     bavaria_e46_drift:       { head: "twin_round",   tail: "segmented_led",       finish: "gloss", hoodVents: true,  pins: true,  dome: 0.024, caliper: 0xd92020, spokes: "twin" },
     daito_jz_tourer:         { head: "gt_angular",   tail: "segmented_led",       finish: "gloss", hoodVents: true,  pins: true,  dome: 0.020, caliper: 0xd92020, spokes: "twin" },
     hiro_rotor7_fd:          { head: "slim_led",     tail: "quad_round",          finish: "gloss", hoodVents: true,  pins: false, dome: 0.022, caliper: 0xe02020, spokes: "twin" },
@@ -167,7 +168,24 @@
   function getStyle(spec) {
     var id = String((spec && spec.id) || "");
     var st = CAR_VISUAL_STYLE[id];
-    if (st) return st;
+    var bd = (window.CMR.CarBodies && window.CMR.CarBodies.get) ? window.CMR.CarBodies.get(id) : null;
+    if (st) {
+      if (bd && (bd.hideDefaultHeadlights || bd.hideDefaultTaillights || bd.optics)) {
+        st = Object.assign({}, st);
+        if (bd.hideDefaultHeadlights || (bd.optics && bd.optics.head)) st.head = bd.hideDefaultHeadlights ? "skip" : bd.optics.head;
+        if (bd.hideDefaultTaillights || (bd.optics && bd.optics.tail)) st.tail = bd.hideDefaultTaillights ? "skip" : bd.optics.tail;
+      }
+      return st;
+    }
+    if (bd && (bd.hideDefaultHeadlights || bd.hideDefaultTaillights || bd.optics)) {
+      var catB = String((spec && spec.category) || "rally").toLowerCase();
+      return {
+        head: bd.hideDefaultHeadlights ? "skip" : ((bd.optics && bd.optics.head) || (catB === "circuit" ? "slim_led" : "rally_pro")),
+        tail: bd.hideDefaultTaillights ? "skip" : ((bd.optics && bd.optics.tail) || (catB === "circuit" ? "segmented_led" : "c_shape_rally")),
+        finish: bd.finish || ((spec && spec.paintFinish) ? spec.paintFinish : "gloss"),
+        hoodVents: false, pins: false, dome: 0.0, caliper: bd.caliper || 0xcc1818, spokes: "multi"
+      };
+    }
     var cat = String((spec && spec.category) || "rally").toLowerCase();
     return {
       head: (cat === "circuit") ? "slim_led" : "rally_pro",

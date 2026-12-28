@@ -332,6 +332,20 @@
       treeStyle: "nordic", edgeStyle: "guardrail",
       roadHalfWidth: 4.95, wallLimit: 8.4
     },
+    portugal: {
+      id: "portugal", name: "PORTUGAL", flag: "PT",
+      surface: "gravel", setupPreset: "gravel",
+      terrainTint: [0.58, 0.46, 0.30], shoulderTint: [0.66, 0.50, 0.32],
+      treeStyle: "outback", edgeStyle: "stakes",
+      roadHalfWidth: 5.0, wallLimit: 11.8
+    },
+    italy: {
+      id: "italy", name: "ITALIA", flag: "IT",
+      surface: "gravel", setupPreset: "gravel",
+      terrainTint: [0.64, 0.54, 0.38], shoulderTint: [0.70, 0.58, 0.40],
+      treeStyle: "mediterranean", edgeStyle: "stakes",
+      roadHalfWidth: 4.5, wallLimit: 10.6
+    },
     circuit: {
       id: "circuit", name: "CIRCUITO", flag: "CR",
       surface: "tarmac", setupPreset: "tarmac",
@@ -381,9 +395,10 @@
       : (activeBuildCountryId === "usa" ? 1.32
       : (activeBuildCountryId === "uk" ? 1.26
       : (activeBuildCountryId === "sweden" ? 1.24
-      : (activeBuildCountryId === "greece" ? 1.34
+      : (activeBuildCountryId === "greece" || activeBuildCountryId === "italy" ? 1.34
+      : (activeBuildCountryId === "portugal" ? 1.38
       : (activeBuildCountryId === "australia" ? 1.22
-      : (activeBuildCountryId === "monaco" || activeBuildCountryId === "japan" ? 1.15 : 0.88))))))));
+      : (activeBuildCountryId === "monaco" || activeBuildCountryId === "japan" ? 1.15 : 0.88)))))))));
 
     if (!isFlatStruct && seg.crest) {
       var peakPos = seg.crestPos !== undefined ? seg.crestPos : 0.48;

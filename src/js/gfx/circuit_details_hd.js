@@ -666,7 +666,7 @@
       { bg: "#c8161e", fg: "#f8fafc", txt: "STAGEMETRY", sub: "FIA // SPA" },
       { bg: "#ea580c", fg: "#ffffff", txt: "SPA-FRANCORCHAMPS", sub: "ENDURANCE" },
       { bg: "#141821", fg: "#f8fafc", txt: "STAGEMETRY", sub: "SECTOR 1" },
-      { bg: "#eab308", fg: "#111318", txt: "NORDGRIP", sub: "RACE TECH" }
+      { bg: "#0b0d12", fg: "#ffffff", txt: "KAMIKAZE", sub: "DRIFT TEAM" }
     ];
     var bw = W / blocks.length;
     for (var i = 0; i < blocks.length; i++) {
@@ -681,9 +681,10 @@
       ctx.font = "900 28px 'Arial Black', Arial, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(b.txt, i * bw + bw * 0.5, H * 0.44);
+      ctx.fillText(b.txt, i * bw + bw * 0.5, H * 0.44, bw - 24);
       ctx.font = "700 15px monospace";
-      ctx.fillText(b.sub, i * bw + bw * 0.5, H * 0.78);
+      ctx.fillStyle = (b.txt === "KAMIKAZE") ? "#e11d28" : b.fg;
+      ctx.fillText(b.sub, i * bw + bw * 0.5, H * 0.78, bw - 24);
       ctx.fillStyle = "rgba(10,12,16,0.55)";
       ctx.fillRect(i * bw, 0, 5, H);
     }

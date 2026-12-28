@@ -257,6 +257,21 @@
     var sev = clampN(closing / 9.0, 0, 1);
     r.recoverTimer = Math.max(r.recoverTimer, 0.55 + sev * 1.9);
     r.overtakeTimer = Math.max(r.overtakeTimer, 0.5);
+    if (closing > 3.8 && window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.applyImpact) {
+      var engAi = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+      var aiSev = clampN((closing - 3.2) * 2.2, 2, 36);
+      window.CMR.DamageAdvanced.applyImpact("ai_" + r.idx, {
+        speed: closing,
+        severity: aiSev,
+        zone: hitFront ? "front" : "rear",
+        dotLeft: latN,
+        pos: { x: r.x, y: r.y + 0.45, z: r.z },
+        normal: { x: nx, y: 0, z: nz },
+        vel: { x: Math.sin(r.yaw) * (r.speed || 0), y: 1.4, z: Math.cos(r.yaw) * (r.speed || 0) }
+      }, engAi ? engAi.scene : null, r.vis || null, true);
+      var aiMods = window.CMR.DamageAdvanced.getDrivingModifiers("ai_" + r.idx);
+      r.speedCap = Math.max(r.topSpeed * 0.48, r.topSpeed * aiMods.powerMult * (1.0 - aiMods.lostWheels * 0.22));
+    }
   }
 
   function spawnDust(r, onGrass, amount) {
@@ -600,6 +615,9 @@
       racers.push(r);
     }
 
+    if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.resetAi) {
+      window.CMR.DamageAdvanced.resetAi();
+    }
     applyDifficulty();
     impactFxCooldown = 0;
     playerHasCrossedStart = false;

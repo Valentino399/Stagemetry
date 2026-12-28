@@ -543,7 +543,8 @@
       ["all", "TODOS"], ["argentina", "AR"], ["finland", "FI"],
       ["sweden", "SE"], ["spain", "ES"], ["monaco", "MC"],
       ["uk", "UK"], ["japan", "JP"], ["usa", "US"],
-      ["australia", "AU"], ["greece", "GR"], ["germany", "DE"]
+      ["australia", "AU"], ["greece", "GR"], ["germany", "DE"],
+      ["portugal", "PT"], ["italy", "IT"]
     ];
     var cTabsHtml = '<div class="cr-country-tabs">';
     for (var ct = 0; ct < cTabs.length; ct++) {
@@ -1017,7 +1018,10 @@
       '    <button class="cr-press-start-btn" id="btn-cr-press-start"><span>Empezar</span></button>',
       '    <p class="crp-title-hint">Enter o un toque en la pantalla</p>',
       '  </div>',
-      '  <div class="crp-title-foot">' + prof.driverName + '</div>',
+      '  <div class="crp-title-foot">' +
+      ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSocialIcons) ? window.CMR.CreditsUI.renderSocialIcons("in-title") : '') +
+      '<a class="crp-sponsor-pill" href="https://www.instagram.com/kamikazedriftteam?lqvp=MTI2cHp1dDdrOXA3cQ==" target="_blank" rel="noopener noreferrer"><span>SPONSOR OFICIAL</span><strong>KAMIKAZE DRIFT TEAM</strong></a>' +
+      '<span class="crp-driver-tag">' + prof.driverName + '</span></div>',
       '</div>'
     ].join("\n");
 
@@ -1034,7 +1038,7 @@
     var layer = document.getElementById("cr-title-screen");
     if (layer) {
       layer.addEventListener("click", function (ev) {
-        if (ev.target && ev.target.closest && ev.target.closest("#btn-cr-press-start")) return;
+        if (ev.target && ev.target.closest && ev.target.closest("a, button")) return;
         playUiTick(true);
         openMain("home");
         setTimeout(function () {
@@ -1733,7 +1737,7 @@
       var r0 = window.CMR.Storage ? window.CMR.Storage.getRecord(stagesAll[rc0].id) : null;
       if (r0) { recDone++; if (r0.medal === "gold") recGolds++; }
     }
-    var recTabs = [["all", "TODOS"], ["argentina", "AR"], ["finland", "FI"], ["sweden", "SE"], ["spain", "ES"], ["monaco", "MC"], ["uk", "UK"], ["japan", "JP"], ["usa", "US"], ["australia", "AU"], ["greece", "GR"], ["germany", "DE"]];
+    var recTabs = [["all", "TODOS"], ["argentina", "AR"], ["finland", "FI"], ["sweden", "SE"], ["spain", "ES"], ["monaco", "MC"], ["uk", "UK"], ["japan", "JP"], ["usa", "US"], ["australia", "AU"], ["greece", "GR"], ["germany", "DE"], ["portugal", "PT"], ["italy", "IT"]];
     var recTabsHtml = '<div class="cr9-rec-tabs">';
     for (var rt = 0; rt < recTabs.length; rt++) {
       recTabsHtml += '<button class="crg-pill' + (activeRecordsCountry === recTabs[rt][0] ? ' active' : '') + '" data-rec-country="' + recTabs[rt][0] + '">' + recTabs[rt][1] + '</button>';

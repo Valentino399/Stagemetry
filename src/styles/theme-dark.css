@@ -113,7 +113,19 @@ html .crp-title .cr-press-start-btn:hover {
   color: #ffffff;
 }
 html .crp-title-hint { color: rgba(255,255,255,0.52); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+html .crp-sponsor-pill {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px;
+  background: rgba(12,14,20,0.82); border: 1px solid rgba(225,29,40,0.45); border-left: 3px solid #e11d28;
+  color: #fff; text-decoration: none; font-size: 10px; letter-spacing: 0.14em; pointer-events: auto;
+  transition: background 0.15s, border-color 0.15s;
+}
+html .crp-sponsor-pill span { color: rgba(255,255,255,0.58); font-weight: 700; }
+html .crp-sponsor-pill strong { color: #f8fafc; font-weight: 900; font-style: italic; letter-spacing: 0.10em; }
+html .crp-sponsor-pill:hover { background: rgba(225,29,40,0.85); border-color: #e11d28; }
+html .crp-sponsor-pill:hover span { color: #fff; }
+html .crp-driver-tag { opacity: 0.72; }
 html .crp-title-foot {
+  display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;
   color: rgba(255,255,255,0.72);
   font-family: var(--font-display);
   font-size: 16px;

@@ -639,6 +639,13 @@
     if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.update) {
       window.CMR.CircuitDetailsHD.update(frameDt, physics);
     }
+    if (!startHoldActive && window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.stepPhysics) {
+      var isLiteDmg = !!(window.CMR.Perf && ((window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()) || (window.CMR.Perf.isLowGfx && window.CMR.Perf.isLowGfx())));
+      window.CMR.DamageAdvanced.stepPhysics(frameDt, function (gx, gz) {
+        var qg = (track && track.query) ? track.query(gx, gz) : null;
+        return (qg && isFinite(qg.elevation)) ? qg.elevation : 0;
+      }, isLiteDmg, physics, showToast);
+    }
     var mId1 = (camRig && camRig.getMode) ? camRig.getMode().id : "chase";
     carVisual.updateVisuals(physics, input, mId1, frameDt);
     camRig.update(frameDt, physics, input.lookBack, track.query, carVisual);
@@ -1116,6 +1123,9 @@
         },
         resetCarToSpawn: function (skipRender) {
           if (!track || !physics) return;
+          if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.clearDebris) {
+            window.CMR.DamageAdvanced.clearDebris();
+          }
           accumulator = 0; lastTime = 0;
           lap = 1; lapTime = 0; lastProg = 0; passedHalf = false;
           var sp0 = track.getStartSpawn();

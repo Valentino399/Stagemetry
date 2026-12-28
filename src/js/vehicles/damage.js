@@ -40,6 +40,10 @@
 
   function getSnapshot() {
     var susp = avgSusp();
+    var adv = (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.getSnapshot)
+      ? window.CMR.DamageAdvanced.getSnapshot("player") : null;
+    var trans = adv ? adv.transmission : 100;
+    var rad = adv ? adv.radiator : 100;
     return {
       engine: Math.round(state.engine),
       turbo: Math.round(state.turbo),
@@ -47,7 +51,12 @@
       suspension: Math.round(susp),
       brakes: Math.round(state.brakes),
       body: Math.round(state.body),
-      overall: Math.round((state.engine + state.turbo + state.steering + susp + state.brakes + state.body) / 6),
+      transmission: trans,
+      radiator: rad,
+      tempC: adv ? adv.tempC : 90,
+      detachedCount: adv ? adv.detachedCount : 0,
+      detached: adv ? Object.assign({}, adv.detached) : {},
+      overall: Math.round((state.engine + state.turbo + state.steering + susp + state.brakes + state.body + trans + rad) / 8),
       wheels: {
         fl: Math.round(state.wheels.fl),
         fr: Math.round(state.wheels.fr),
@@ -69,17 +78,29 @@
     phys.damageMult.brakes       = 0.55 + 0.45 * (state.brakes / 100);
     phys.damageMult.steeringBias = state.steering < 75 ? ((75 - state.steering) / 75) * state.steeringBias : 0;
 
-    // Daño individual por rueda en el motor v2 240Hz
+    var advMods = (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.getDrivingModifiers)
+      ? window.CMR.DamageAdvanced.getDrivingModifiers("player") : null;
+    phys.damageMult.transmission = advMods ? advMods.transMult : 1.0;
+    phys.damageMult.overheat = advMods ? advMods.overheatMult : 1.0;
+
+    // Daño individual por rueda en el motor v2 240Hz (incluye desprendimiento real)
     for (var i = 0; i < phys.wheels.length; i++) {
       var wh = phys.wheels[i];
+      var wDetKey = "wheel" + String(wh.key).toUpperCase();
+      var isDet = !!(advMods && advMods.detached && advMods.detached[wDetKey]);
+      wh.detached = isDet;
       var hp = state.wheels[wh.key] !== undefined ? state.wheels[wh.key] : 100;
-      wh.suspHealth = 0.52 + 0.48 * (hp / 100);
-      wh.gripHealth = 0.68 + 0.32 * (hp / 100);
+      wh.suspHealth = isDet ? 0.35 : (0.52 + 0.48 * (hp / 100));
+      wh.gripHealth = isDet ? 0.05 : (0.68 + 0.32 * (hp / 100));
     }
 
     var visual = window.CMR.Engine ? window.CMR.Engine.getContext().carVisual : ctxRef.carVisual;
     if (visual && visual.applyDamageVisuals) {
-      visual.applyDamageVisuals(state);
+      var visState = Object.assign({}, state, {
+        advMounts: advMods ? advMods.mounts : null,
+        advDetached: advMods ? advMods.detached : null
+      });
+      visual.applyDamageVisuals(visState);
     }
     updateWidget();
     window.CMR.Events.emit("damage:updated", getSnapshot());
@@ -123,6 +144,8 @@
       '    <div class="dmg-row"><span>DIR</span><div class="dmg-track"><div id="dmg-b-str"></div></div></div>',
       '    <div class="dmg-row"><span>SUS</span><div class="dmg-track"><div id="dmg-b-sus"></div></div></div>',
       '    <div class="dmg-row"><span>FRE</span><div class="dmg-track"><div id="dmg-b-brk"></div></div></div>',
+      '    <div class="dmg-row"><span>TRA</span><div class="dmg-track"><div id="dmg-b-tra"></div></div></div>',
+      '    <div class="dmg-row"><span>RAD</span><div class="dmg-track"><div id="dmg-b-rad"></div></div></div>',
       '  </div>',
       '</div>'
     ].join("\n");
@@ -142,7 +165,9 @@
       bTrb: document.getElementById("dmg-b-trb"),
       bStr: document.getElementById("dmg-b-str"),
       bSus: document.getElementById("dmg-b-sus"),
-      bBrk: document.getElementById("dmg-b-brk")
+      bBrk: document.getElementById("dmg-b-brk"),
+      bTra: document.getElementById("dmg-b-tra"),
+      bRad: document.getElementById("dmg-b-rad")
     };
     updateWidget();
   }
@@ -155,10 +180,20 @@
 
   function updateWidget() {
     if (!wDom.zFront) return;
-    wDom.wFL.setAttribute("fill", colorForHp(state.wheels.fl));
-    wDom.wFR.setAttribute("fill", colorForHp(state.wheels.fr));
-    wDom.wRL.setAttribute("fill", colorForHp(state.wheels.rl));
-    wDom.wRR.setAttribute("fill", colorForHp(state.wheels.rr));
+    var advSnap = (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.getSnapshot)
+      ? window.CMR.DamageAdvanced.getSnapshot("player") : null;
+    var advTra = advSnap ? advSnap.transmission : 100;
+    var advRad = advSnap ? advSnap.radiator : 100;
+    var detMap = advSnap ? advSnap.detached : {};
+    var paintWheelSvg = function (el, hp, det) {
+      el.setAttribute("fill", det ? "rgba(230,46,45,0.25)" : colorForHp(hp));
+      el.setAttribute("stroke", det ? "#e62e2d" : "rgba(0,0,0,0.65)");
+      el.setAttribute("stroke-dasharray", det ? "2,2" : "");
+    };
+    paintWheelSvg(wDom.wFL, state.wheels.fl, !!detMap.wheelFL);
+    paintWheelSvg(wDom.wFR, state.wheels.fr, !!detMap.wheelFR);
+    paintWheelSvg(wDom.wRL, state.wheels.rl, !!detMap.wheelRL);
+    paintWheelSvg(wDom.wRR, state.wheels.rr, !!detMap.wheelRR);
 
     wDom.zFront.setAttribute("fill", colorForHp(100 - state.zones.front));
     wDom.zRear.setAttribute("fill",  colorForHp(100 - state.zones.rear));
@@ -169,12 +204,13 @@
     var wBox = document.getElementById("cmr-damage-widget");
     if (wBox) {
       var anyDmg = (state.engine < 98 || state.turbo < 98 || state.steering < 98 || state.brakes < 98 || state.body < 98 ||
+                    advTra < 98 || advRad < 98 || (advSnap && advSnap.detachedCount > 0) ||
                     state.wheels.fl < 98 || state.wheels.fr < 98 || state.wheels.rl < 98 || state.wheels.rr < 98);
       wBox.classList.toggle("has-damage", anyDmg);
     }
     var ovPct = document.getElementById("dmg-overall-pct");
     if (ovPct) {
-      var ovVal = Math.round((state.engine + state.turbo + state.steering + avgSusp() + state.brakes + state.body) / 6);
+      var ovVal = Math.round((state.engine + state.turbo + state.steering + avgSusp() + state.brakes + state.body + advTra + advRad) / 8);
       ovPct.textContent = ovVal + "%";
       ovPct.style.color = colorForHp(ovVal);
     }
@@ -183,6 +219,8 @@
     updateBar(wDom.bStr, state.steering);
     updateBar(wDom.bSus, avgSusp());
     updateBar(wDom.bBrk, state.brakes);
+    updateBar(wDom.bTra, advTra);
+    updateBar(wDom.bRad, advRad);
   }
 
   function onImpact(data) {
@@ -246,10 +284,35 @@
       state.brakes   = clamp(state.brakes - severity * 0.35, 22, 100);
     }
 
+    var hitZone = (Math.abs(dotFwd) >= Math.abs(dotLeft))
+      ? (dotFwd >= 0 ? "front" : "rear")
+      : (dotLeft >= 0 ? "left" : "right");
+    var advRes = null;
+    if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.applyImpact) {
+      var engC = window.CMR.Engine ? window.CMR.Engine.getContext() : ctxRef;
+      advRes = window.CMR.DamageAdvanced.applyImpact("player", {
+        speed: speed,
+        severity: severity,
+        zone: hitZone,
+        dotFwd: dotFwd,
+        dotLeft: dotLeft,
+        pos: data.pos,
+        normal: data.normal,
+        vel: phys.vel,
+        obstacleType: data.obstacleType,
+        kind: "impact"
+      }, engC ? engC.scene : null, engC ? engC.carVisual : null, false);
+    }
+
     var avgZ = (state.zones.front + state.zones.rear + state.zones.left + state.zones.right) * 0.25;
     state.body = clamp(100 - avgZ * 1.15, 0, 100);
     applyToPhysics();
-    if (severity > 10 && ctxRef.showToast) ctxRef.showToast(hitMsg);
+    if (advRes && advRes.detached && advRes.detached.length && ctxRef.showToast) {
+      var firstLbl = window.CMR.DamageAdvanced.getPartLabel(advRes.detached[0]);
+      ctxRef.showToast("DESPRENDIMIENTO — " + firstLbl);
+    } else if (severity > 10 && ctxRef.showToast) {
+      ctxRef.showToast(hitMsg);
+    }
   }
 
   function onBottomOut(data) {
@@ -258,6 +321,13 @@
     if (state.wheels[k] !== undefined && data.intensity > 4.2) {
       var dmg = clamp((data.intensity - 4.0) * 1.4, 0.5, 8);
       state.wheels[k] = clamp(state.wheels[k] - dmg, 20, 100);
+      if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.applyImpact && dmg > 3.5) {
+        var engB = window.CMR.Engine ? window.CMR.Engine.getContext() : ctxRef;
+        window.CMR.DamageAdvanced.applyImpact("player", {
+          severity: dmg, zone: "underbody", kind: "bottomOut", wheelKey: k,
+          vel: engB && engB.physics ? engB.physics.vel : null
+        }, engB ? engB.scene : null, engB ? engB.carVisual : null, false);
+      }
       applyToPhysics();
     }
   }
@@ -270,6 +340,13 @@
       state.wheels.fr = clamp(state.wheels.fr - dmg, 20, 100);
       state.wheels.rl = clamp(state.wheels.rl - dmg * 0.8, 20, 100);
       state.wheels.rr = clamp(state.wheels.rr - dmg * 0.8, 20, 100);
+      if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.applyImpact && dmg > 4.0) {
+        var engL = window.CMR.Engine ? window.CMR.Engine.getContext() : ctxRef;
+        window.CMR.DamageAdvanced.applyImpact("player", {
+          severity: dmg * 1.2, zone: "underbody", kind: "landing",
+          vel: engL && engL.physics ? engL.physics.vel : null
+        }, engL ? engL.scene : null, engL ? engL.carVisual : null, false);
+      }
       applyToPhysics();
       if (dmg > 6 && ctxRef && ctxRef.showToast) ctxRef.showToast("ATERRIZAJE DURO — SUSPENSIÓN DAÑADA");
     }
@@ -282,6 +359,9 @@
     state.zones  = { front: 0, rear: 0, left: 0, right: 0 };
     state.headlights = { left: 100, right: 100 };
 
+    if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.reset) {
+      window.CMR.DamageAdvanced.reset("player", true);
+    }
     var visual = window.CMR.Engine ? window.CMR.Engine.getContext().carVisual : (ctxRef && ctxRef.carVisual);
     if (visual && visual.resetVisualDamage) visual.resetVisualDamage();
     applyToPhysics();
@@ -308,6 +388,9 @@
       }
       if (key === "steering") state.steeringBias *= 0.4;
     }
+    if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.repairEntity) {
+      window.CMR.DamageAdvanced.repairEntity("player", key, amount);
+    }
     applyToPhysics();
   }
 
@@ -332,7 +415,9 @@
       brakes: state.brakes, body: state.body, steeringBias: state.steeringBias,
       wheels: Object.assign({}, state.wheels),
       zones: Object.assign({}, state.zones),
-      headlights: Object.assign({}, state.headlights)
+      headlights: Object.assign({}, state.headlights),
+      adv: (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.getSnapshot)
+        ? window.CMR.DamageAdvanced.getSnapshot("player") : null
     };
   }
 
@@ -347,6 +432,9 @@
     if (snap.wheels) state.wheels = Object.assign({ fl: 100, fr: 100, rl: 100, rr: 100 }, snap.wheels);
     if (snap.zones) state.zones = Object.assign({ front: 0, rear: 0, left: 0, right: 0 }, snap.zones);
     if (snap.headlights) state.headlights = Object.assign({ left: 100, right: 100 }, snap.headlights);
+    if (snap.adv && window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.restoreEntity) {
+      window.CMR.DamageAdvanced.restoreEntity("player", snap.adv);
+    }
     applyToPhysics();
   }
 
@@ -368,6 +456,9 @@
     out.zones.right = state.zones.right;
     out.headlights.left = state.headlights.left;
     out.headlights.right = state.headlights.right;
+    if (window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.getSnapshot) {
+      out.adv = window.CMR.DamageAdvanced.getSnapshot("player");
+    }
   }
 
   window.CMR.DamageSystem = {

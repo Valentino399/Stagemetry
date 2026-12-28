@@ -4,7 +4,7 @@
    ========================================================== */
 (function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.19";
+  window.CMR.version = window.CMR.version || "6.2.26";
   window.CMR.partsLoaded = window.CMR.partsLoaded || {
     p1: false, p2: false, p3: false, p4: false, p5: false,
     gfx1: false, gfx2: false, gfx3: false, gfx4: false
@@ -65,6 +65,7 @@
     { part: "p3", required: false, src: "js/vehicles/car_specs.js",   label: "Catálogo de Autos Rally" },
     { part: "p3", required: false, src: "js/vehicles/car_builder.js", label: "Modelador 3D Rally Pro" },
     { part: "p3", required: false, src: "js/vehicles/damage.js",      label: "Daños 4x4 por Rueda" },
+    { part: "p3", required: false, src: "js/vehicles/damage_advanced.js", label: "Daños avanzados y desprendimiento 3D" },
     { part: "p3", required: false, src: "js/vehicles/garage_stats.js", label: "Datos del Garaje" },
     { part: "p3", required: false, src: "js/vehicles/setup.js",       label: "Setup Mecánico Real" },
 
@@ -74,12 +75,14 @@
     { part: "gfx3", required: false, src: "js/gfx/car_profiles_hd.js", label: "Perfiles y Ópticas 3D HD" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/registry.js", label: "Registro Carrocerías 3D" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/a70_kurokaze.js", label: "Carrocería A70 Kurokaze" },
+    { part: "gfx3", required: false, src: "js/gfx/car_bodies/e36_larvadrift.js", label: "Carrocería E36 LarvaDrift" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/rally.js", label: "Carrocerías Rally" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/circuit.js", label: "Carrocerías Circuito" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/drift.js", label: "Carrocerías Drift" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/street.js", label: "Carrocerías Street" },
     { part: "gfx3", required: false, src: "js/gfx/car_bodies/offroad.js", label: "Carrocerías Off-Road" },
     { part: "gfx3", required: false, src: "js/gfx/c3_rossi_livery.js", label: "Livery C3 Rally2" },
+    { part: "gfx3", required: false, src: "js/gfx/e36_larvadrift_livery.js", label: "Livery E36 LarvaDrift" },
     { part: "gfx3", required: false, src: "js/gfx/cars_hd.js",        label: "Autos Rally Esculpidos HD" },
 
     // Parte 4: Audio Procedural, Copiloto y HUD Analógico

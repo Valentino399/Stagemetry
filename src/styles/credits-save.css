@@ -141,18 +141,89 @@
 .crd-role span { display: block; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.18em; color: #e02828; margin-bottom: 6px; font-weight: 700; }
 .crd-role strong { font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); font-weight: 800; letter-spacing: 0.06em; color: #ffffff; }
 
+.crd-sponsors { display: flex; flex-direction: column; gap: 14px; animation: crdFadeUp 0.48s ease-out 0.28s both; }
+.crd-sponsor-list { display: flex; flex-direction: column; gap: 10px; }
+.crd-sponsor-card {
+  display: grid; grid-template-columns: 72px 1fr auto; gap: 16px; align-items: center;
+  padding: 18px 20px;
+  background: linear-gradient(105deg, rgba(225,29,40,0.14) 0%, rgba(12,15,22,0.96) 44%);
+  border: 1px solid rgba(225,29,40,0.38);
+  border-left: 4px solid #e11d28;
+}
+.crd-sponsor-mark {
+  display: flex; align-items: center; justify-content: center;
+  width: 64px; height: 48px;
+  background: #e11d28; color: #ffffff;
+  font-family: var(--font-display); font-size: 22px; font-weight: 900; font-style: italic;
+  letter-spacing: 0.06em; transform: skewX(-12deg);
+}
+.crd-sponsor-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.crd-sponsor-meta span { font-family: var(--font-mono); font-size: 9.5px; font-weight: 800; letter-spacing: 0.18em; color: #f87171; }
+.crd-sponsor-meta strong { font-family: var(--font-display); font-size: clamp(24px, 3vw, 32px); font-weight: 900; font-style: italic; letter-spacing: 0.05em; color: #ffffff; line-height: 1; }
+.crd-sponsor-meta p { margin: 2px 0 0; font-size: 12.5px; color: rgba(255,255,255,0.78); line-height: 1.45; }
+.crd-link-sponsor { border-color: rgba(225,29,40,0.65); background: rgba(225,29,40,0.14); }
+
 .crd-thanks { display: flex; flex-direction: column; gap: 14px; animation: crdFadeUp 0.52s ease-out 0.32s both; }
 .crd-thanks-list { display: flex; flex-direction: column; gap: 10px; }
 .crd-thanks-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
   padding: 16px 18px;
   background: rgba(12,15,22,0.92);
   border: 1px solid rgba(255,255,255,0.14);
   border-left: 3px solid #6d2fa8;
 }
-.crd-thanks-meta { display: flex; flex-direction: column; gap: 4px; }
+.crd-thanks-card.accent-bronze { border-left-color: #a17f59; }
+.crd-thanks-card.accent-lime { border-left-color: #cbd822; }
+.crd-thanks-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .crd-thanks-meta span { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; color: #c084fc; }
+.crd-thanks-card.accent-bronze .crd-thanks-meta span { color: #d6b287; }
+.crd-thanks-card.accent-lime .crd-thanks-meta span { color: #d9e645; }
 .crd-thanks-meta strong { font-family: var(--font-display); font-size: clamp(22px, 2.6vw, 28px); font-weight: 800; font-style: italic; letter-spacing: 0.05em; color: #ffffff; line-height: 1; }
 .crd-thanks-meta p { margin: 2px 0 0; font-size: 12.5px; color: rgba(255,255,255,0.72); line-height: 1.45; }
+
+.crd-socials { display: flex; flex-direction: column; gap: 14px; animation: crdFadeUp 0.54s ease-out 0.34s both; }
+.crd-soc-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.crd-soc-card {
+  display: flex; align-items: center; gap: 12px; padding: 13px 15px;
+  background: rgba(12,15,22,0.92); border: 1px solid rgba(255,255,255,0.16);
+  border-left: 3px solid rgba(255,255,255,0.34); color: #fff; text-decoration: none;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+}
+.crd-soc-card:hover { transform: translateY(-2px); color: #fff; }
+.crd-soc-card.is-instagram { border-left-color: #e1306c; }
+.crd-soc-card.is-instagram:hover { background: rgba(225,48,108,0.18); border-color: #e1306c; }
+.crd-soc-card.is-youtube { border-left-color: #ff0033; }
+.crd-soc-card.is-youtube:hover { background: rgba(255,0,51,0.18); border-color: #ff0033; }
+.crd-soc-card.is-tiktok { border-left-color: #25f4ee; }
+.crd-soc-card.is-tiktok:hover { background: rgba(37,244,238,0.14); border-color: #25f4ee; }
+.crd-soc-icon { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); }
+.crd-soc-icon .sm-soc-ico { width: 18px; height: 18px; display: block; }
+.crd-soc-card.is-instagram .crd-soc-icon { color: #f472b6; }
+.crd-soc-card.is-youtube .crd-soc-icon { color: #ff4d6a; }
+.crd-soc-card.is-tiktok .crd-soc-icon { color: #5eead4; }
+.crd-soc-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.crd-soc-meta strong { font-family: var(--font-display); font-size: 19px; font-weight: 800; font-style: italic; letter-spacing: 0.05em; line-height: 1.05; color: #fff; }
+.crd-soc-meta small { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em; color: rgba(255,255,255,0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crd-soc-arr { font-family: var(--font-mono); font-size: 12px; color: rgba(255,255,255,0.5); }
+
+/* --- Reusable Compact Social Icon Bar (Title Screen & Hub) --- */
+.sm-soc-bar { display: inline-flex; align-items: center; gap: 8px; pointer-events: auto; }
+.sm-soc-lbl { font-family: var(--font-mono); font-size: 9px; font-weight: 800; letter-spacing: 0.18em; color: rgba(255,255,255,0.48); }
+.sm-soc-btns { display: inline-flex; align-items: center; gap: 6px; }
+.sm-soc-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; background: rgba(10,12,18,0.86);
+  border: 1px solid rgba(255,255,255,0.22); color: rgba(255,255,255,0.86);
+  text-decoration: none; transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.12s;
+}
+.sm-soc-btn .sm-soc-ico { width: 15px; height: 15px; display: block; }
+.sm-soc-btn:hover { transform: translateY(-1px); color: #fff; }
+.sm-soc-btn.is-instagram:hover { background: #e1306c; border-color: #e1306c; }
+.sm-soc-btn.is-youtube:hover { background: #ff0033; border-color: #ff0033; }
+.sm-soc-btn.is-tiktok:hover { background: #14b8a6; border-color: #25f4ee; }
+.sm-soc-bar.in-hub { margin-top: 6px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.12); width: 100%; justify-content: space-between; }
+.sm-soc-bar.in-title .sm-soc-btn { width: 26px; height: 26px; }
+.sm-soc-bar.in-title .sm-soc-btn .sm-soc-ico { width: 13px; height: 13px; }
 
 .crd-music { display: flex; flex-direction: column; gap: 14px; animation: crdFadeUp 0.55s ease-out 0.36s both; }
 .crd-section-rule { display: flex; align-items: center; gap: 14px; }
@@ -216,6 +287,9 @@
 
 @media (max-width: 720px) {
   .crd-roles { grid-template-columns: 1fr; }
+  .crd-soc-grid { grid-template-columns: 1fr; gap: 8px; }
+  .crd-sponsor-card { grid-template-columns: 1fr; gap: 10px; padding: 14px; }
+  .crd-thanks-card { flex-direction: column; align-items: flex-start; }
   .crd-track { grid-template-columns: 1fr; gap: 8px; }
   .sd-card { padding: 14px; }
   .sd-head h2 { font-size: 22px; }

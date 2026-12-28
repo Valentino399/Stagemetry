@@ -100,6 +100,127 @@
     return (d.rz - 0.135) + (d.tailCurve || 0) * (absXN * absXN);
   }
 
+  // Muestrea la Z exterior exacta (con bevel) de un perfil 2D [z, y] en altura `y`
+  function sampleProfileFaceZ(profile, bevel, y, isFront) {
+    if (!Array.isArray(profile) || profile.length < 2) return 0;
+    var bev = bevel || 0;
+    var best = isFront ? -1e9 : 1e9;
+    var n = profile.length;
+    for (var i = 0; i < n; i++) {
+      var a = profile[i];
+      var b = profile[(i + 1) % n];
+      var y0 = Math.min(a[1], b[1]);
+      var y1 = Math.max(a[1], b[1]);
+      if (y < y0 - 1e-4 || y > y1 + 1e-4) continue;
+      var z, nz = 1.0;
+      if (y1 - y0 < 1e-5) {
+        z = isFront ? Math.max(a[0], b[0]) : Math.min(a[0], b[0]);
+      } else {
+        var t = clamp((y - a[1]) / (b[1] - a[1]), 0, 1);
+        z = a[0] + (b[0] - a[0]) * t;
+        nz = Math.abs(b[1] - a[1]) / Math.max(1e-5, Math.hypot(b[0] - a[0], b[1] - a[1]));
+      }
+      var zOut = isFront ? (z + bev * nz) : (z - bev * nz);
+      if (isFront ? (zOut > best) : (zOut < best)) best = zOut;
+    }
+    return best;
+  }
+
+  // Evalúa un punto [x, y, z] exactamente sobre la cara frontal/trasera de `buildSculptedExtrude`
+  function evalSculptedFace(opts, xBase, y, pushOut) {
+    var isFront = !!opts.isFront;
+    var zRaw = sampleProfileFaceZ(opts.profile, opts.bevel || 0, y, isFront);
+    var refHW = Math.max(0.05, opts.refHalfW || 0.9);
+    var absXN = clamp(Math.abs(xBase) / refHW, 0, 1);
+    var xMult = 1.0;
+
+    if (opts.tumble && opts.maxY !== undefined && opts.minY !== undefined) {
+      var spanY = Math.max(0.05, opts.maxY - opts.minY);
+      var yN = clamp((y - opts.minY) / spanY, 0, 1);
+      var tStart = opts.tumbleStart !== undefined ? opts.tumbleStart : 0.38;
+      if (yN > tStart) {
+        var tY = (yN - tStart) / Math.max(0.05, 1.0 - tStart);
+        xMult *= (1.0 - opts.tumble * Math.pow(tY, 1.35));
+      }
+    }
+
+    var z = zRaw;
+    if (isFront && opts.startZ !== undefined && zRaw > opts.startZ) {
+      var nzDen = Math.max(0.08, (opts.endZ !== undefined ? opts.endZ : (zRaw + 0.05)) - opts.startZ);
+      var nt = clamp((zRaw - opts.startZ) / nzDen, 0, 1);
+      if (opts.taper) xMult *= (1.0 - opts.taper * nt * nt);
+      if (opts.curveZ) z -= opts.curveZ * (absXN * absXN) * nt;
+    } else if (!isFront && opts.startZ !== undefined && zRaw < opts.startZ) {
+      var tzDen = Math.max(0.08, opts.startZ - (opts.endZ !== undefined ? opts.endZ : (zRaw - 0.05)));
+      var tt = clamp((opts.startZ - zRaw) / tzDen, 0, 1);
+      if (opts.taper) xMult *= (1.0 - opts.taper * tt * tt);
+      if (opts.curveZ) z += opts.curveZ * (absXN * absXN) * tt;
+    }
+
+    var push = pushOut !== undefined ? pushOut : 0.006;
+    z += isFront ? push : -push;
+    return [xBase * xMult, y, z];
+  }
+
+  // Construye un parche curvado adherido 1:1 al perfil y taper real de `buildSculptedExtrude` (CERO flotación!)
+  function buildSculptedFacePatch(opts, mat, parent) {
+    var nx = opts.nx || 16;
+    var ny = opts.ny || 10;
+    var isFront = !!opts.isFront;
+    var hw = opts.halfSpan || ((opts.refHalfW || 0.9) - (opts.bevel || 0.032) * 1.15);
+    var yMin = opts.yMin, yMax = opts.yMax;
+    var push = opts.push !== undefined ? opts.push : 0.006;
+    var pos = [], uvs = [], idx = [];
+
+    for (var iy = 0; iy <= ny; iy++) {
+      var tv = iy / ny;
+      var y = yMin + (yMax - yMin) * tv;
+      for (var ix = 0; ix <= nx; ix++) {
+        var tu = ix / nx;
+        // Mirando desde adelante (+Z hacia -Z): izquierda del observador es -X (derecho del auto).
+        // Mirando desde atrás (-Z hacia +Z): izquierda del observador es +X (izquierdo del auto).
+        var xBase = isFront ? (-hw + 2 * hw * tu) : (hw - 2 * hw * tu);
+        var pt = evalSculptedFace(opts, xBase, y, push);
+        pos.push(pt[0], pt[1], pt[2]);
+        uvs.push(tu, tv);
+      }
+    }
+    var stride = nx + 1;
+    for (var j = 0; j < ny; j++) {
+      for (var i = 0; i < nx; i++) {
+        var a = j * stride + i;
+        var b = a + 1;
+        var c = a + stride;
+        var e = c + 1;
+        // Winding verificado: (+X) x (+Y) = +Z en frente; (-X) x (+Y) = -Z atrás
+        idx.push(a, b, c, b, e, c);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    var m = new THREE.Mesh(geo, mat);
+    if (parent) parent.add(m);
+    return m;
+  }
+
+  // Orienta un decal exactamente sobre la cara exterior de un pilar creado por `addExactPillar`
+  function placePillarDecal(mesh, sideSign, pBotX, yBot, zBot, pTopX, yTop, zTop, pillarWX, outPad) {
+    var vA = new THREE.Vector3(sideSign * pBotX, yBot, zBot);
+    var vB = new THREE.Vector3(sideSign * pTopX, yTop, zTop);
+    var up = new THREE.Vector3().subVectors(vB, vA).normalize();
+    var outHint = new THREE.Vector3(sideSign, 0, 0);
+    var right = new THREE.Vector3().crossVectors(up, outHint).normalize();
+    var normal = new THREE.Vector3().crossVectors(right, up).normalize();
+    var basis = new THREE.Matrix4().makeBasis(right, up, normal);
+    mesh.quaternion.setFromRotationMatrix(basis);
+    mesh.position.addVectors(vA, vB).multiplyScalar(0.5);
+    mesh.position.addScaledVector(normal, (pillarWX || 0.064) * 0.5 + (outPad !== undefined ? outPad : 0.005));
+    return vA.distanceTo(vB);
+  }
+
   function bodyHalfAt(d, z) {
     var hw = d.halfW;
     if (d.noseStartZ !== undefined && z > d.noseStartZ) {
@@ -328,6 +449,10 @@
     sampleDeckPt: sampleDeckPt,
     sampleNoseZ: sampleNoseZ,
     sampleRearZ: sampleRearZ,
+    sampleProfileFaceZ: sampleProfileFaceZ,
+    evalSculptedFace: evalSculptedFace,
+    buildSculptedFacePatch: buildSculptedFacePatch,
+    placePillarDecal: placePillarDecal,
     bodyHalfAt: bodyHalfAt,
     bodyHalfAtY: bodyHalfAtY,
     buildHoodPatch: buildHoodPatch,

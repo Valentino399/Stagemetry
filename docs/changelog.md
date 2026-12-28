@@ -2115,3 +2115,79 @@ chicas encendidas.
   - **Despegue sin efecto trampolín:** amortiguación progresiva de `vel.y` al despegar sobre `3,8 m/s` (factor `0,38` del excedente, techo `5,8 m/s`), suavizado del `bumpStop` al subir una rampa (`vel.y > 0,5`), tope de `vComp` en `±7,5 m/s` y filtrado del primer frame de contacto (`w.prevContact`) para eliminar picos de derivada a 240 Hz.
   - **Aterrizaje plantado:** absorción vertical desde `airTime > 0,16 s` (`vel.y < -2,0`, factor `0,48` en impactos fuertes / `0,58` en moderados) con `landingSettleTimer` mínimo de `0,28 s` y `rebBoost = 1,65`.
 - **Versión y caché PWA:** actualizadas a **`6.2.19`** (`stagemetry-pwa-v6219`).
+
+## v6.2.20 — Patrocinador Kamikaze Drift Team, créditos actualizados y corrección integral del Lumière C3 Rally2
+- **Patrocinador oficial Kamikaze Drift Team:**
+  - **Créditos (`src/js/ui/credits_ui.js`, `src/styles/credits-save.css`):** nueva sección extensible `OFFICIAL PARTNERS & SPONSORS` con tarjeta destacada de **Kamikaze Drift Team** y botón directo a su Instagram (`https://www.instagram.com/kamikazedriftteam?lqvp=MTI2cHp1dDdrOXA3cQ==`).
+  - **Pantalla de título (`src/js/ui/menus.js`, `src/styles/theme-dark.css`):** insignia discreta `SPONSOR OFICIAL · KAMIKAZE DRIFT TEAM` en el pie (enlace en pestaña nueva sin disparar el inicio del juego).
+  - **Pistas (`src/js/gfx/stage_props_hd.js`, `src/js/gfx/circuit_details_hd.js`):** valla publicitaria HD (`512×192`, `anisotropy = 4`) en las zonas de largada/llegada de todos los tramos de rally y bloque en las fascias de todos los circuitos (incluyendo Spa).
+- **Créditos `SPECIAL THANKS & SUPPORT` (`src/js/ui/credits_ui.js`, `credits-save.css`):** confirmada la presencia de **Santino Rossi** (`Lumière C3 Rally2`) y añadido **StGarage** (`Akira A70 Kurokaze Turbo | StGarage`) con borde de acento bronce. Sin sponsors del auto de Rossi en créditos ni escenarios.
+- **Corrección integral del livery del Lumière C3 Rally2 | Santino Rossi (`src/js/gfx/c3_rossi_livery.js`, `cars_hd.js`, `car_bodies/rally.js`):**
+  - Separación de grupos de material (`splitExtrudeSideGroups`) en `frontGeo` y `rearGeo` para aplicar `sideMat` en el lado izquierdo (`+X`) y `sideMatR` en el derecho (`-X`), corrigiendo el guardabarros y cuarto trasero invertidos en el lado derecho.
+  - Conservación de resolución completa (`2048×512` lateral / `1024×1024` capó) en PC para textos nítidos.
+  - Re-alineación de arcos de rueda, `DAVANTI`, `autorace`, `vial RG` y patrocinadores bajos en `drawSideLivery` respecto a `floorY = -0,02`.
+  - Corrección de orientación vertical (`scale(1, -1)`) en `createHoodTex()` para que `vial RG` y la marca superior del capó se lean derechos desde el frente.
+  - Desactivada la parrilla/intercooler por defecto (`hideDefaultGrille: true`) y adelantado `noseDecal` fuera de `fBump` para eliminar *clipping*.
+  - Portón trasero dividido en panel superior (`78`, `LOOM FOREST VILLAGE`, `tecnomyl`, `TECKART`) y paragolpes inferior (`RUS`, bandas blancas y triángulos violetas) por fuera de `rearMesh` y `rBump`, más pilotos traseros 3D redondeados conectados a `brakeMat` y `revMat`.
+  - Corregido el orden de rotación (`YXZ`) de `rgDecal` (`rossi AUTOMOTORES`) para que apunte hacia arriba y atrás en la luneta, alineado el parasol `CROSSMASTER` al ángulo real del parabrisas, y recolocado el pilar C (`ZONA RACE`, `GEA`, `Curletto`) sobre la posición real del pilar C.
+  - Escape único movido al lado **izquierdo** (`+0,46`), `activeWing: null` (evita que el alerón se incline al frenar separándose de `GP-MOTORSPORT`) y colores negros convertidos a espacio lineal (`convertSRGBToLinear`).
+- **Versión y caché PWA:** actualizadas a **`6.2.20`** (`stagemetry-pwa-v6220`).
+
+## v6.2.21 — Nuevo vehículo: Bavaria E36 Drift | LarvaDrift
+- **Nuevo vehículo Drift (`src/data/cars/drift/bavaria_e36_larvadrift.js`, `src/manifest.js`):**
+  - Añadido **`BAVARIA E36 DRIFT | LarvaDrift`** (`brand: "BAVARIA"`, `collab: "LarvaDrift"`, RWD 3.0L I6 Turbo, `500 HP`, `1260 kg`, `~248 km/h`, `driftAssist: 1`, `hydroHandbrake: true`, `maxSteerAngle: 0.94`), desbloqueado desde el inicio tanto en partidas nuevas como en migraciones de `career.js`.
+- **Carrocería 3D y livery procedural exclusivo (`src/js/gfx/car_bodies/e36_larvadrift.js`, `src/js/gfx/e36_larvadrift_livery.js`, `cars_hd.js`):**
+  - Diseño fiel a las fotos reales de LarvaDrift (Córdoba, Argentina) con marca ficticia `BAVARIA`: sedán 4 puertas 90s en amarillo lima/chartreuse (`#CBD822`), gris grafito oscuro (`#2B2E33`), gris medio (`#4A4F57`) y blanco (`#F4F6F9`), sin patente delantera ni trasera.
+  - **Sponsors exclusivos del vehículo** (en `CanvasTexture` HD `2048×512` lateral / `1024×1024` capó en PC, con textos legibles de izquierda a derecha en ambos lados): **`ASTUS` / `RACE DESIGN`** (laterales y capó con emblema **`A`**), **`AUTOPARTES CBA`** (parasol), **`JOMA`** (paragolpes delantero, base del parabrisas, luneta trasera y ventanilla pequeña), **`VOGGA`** y **`Magic Center`** (guardabarros delanteros), y **`@globalcarcordoba`** (pilar C blanco).
+  - **Detalles 3D:** doble riñón negro mate, ópticas rectangulares ahumadas con cinta en **`X`** (`XX`), dos barras LED blancas en la toma central del paragolpes M3, *overfenders* negro mate atornillados con remaches en las 4 ruedas, molduras laterales negras, espejos amarillo lima, pilar A amarillo / B negro / C blanco, jaula antivuelco blanca (`cageColor`), alerón *ducktail* alto fijo en grafito oscuro, pilotos traseros E36 3D con franja blanca inferior, escape único izquierdo, antena corta trasera y llantas blancas mixtas (`5` radios adelante / `10` radios atrás mediante `rim.rearSpokes`).
+- **Créditos (`src/js/ui/credits_ui.js`, `src/styles/credits-save.css`):** agregado **LarvaDrift** a `SPECIAL THANKS & SUPPORT` (acento amarillo lima, sin sponsors del auto).
+- **Aislamiento verificado:** ningún archivo de tramos ni escenarios fue modificado; ningún sponsor del auto de LarvaDrift aparece fuera de su carrocería.
+- **Versión y caché PWA:** actualizadas a **`6.2.21`** (`stagemetry-pwa-v6221`).
+
+## v6.2.22 — Redes sociales oficiales de Stagemetry con íconos SVG
+- **Créditos (`src/js/ui/credits_ui.js`, `src/styles/credits-save.css`):**
+  - Añadido el arreglo extensible `SOCIAL_LINKS` y los helpers `renderSocialSection()` y `renderSocialIcons()` con íconos SVG inline (sin dependencias externas, nítidos y compatibles con modo offline/PWA) para **Instagram** (`@stagemetry`), **YouTube** (`Stagemetry`) y **TikTok** (`@stagemetry`).
+  - Nueva sección **`FOLLOW STAGEMETRY`** entre `SPECIAL THANKS & SUPPORT` y `MUSIC CREDITS` (grilla de 3 columnas en escritorio, 1 columna en móvil), con enlaces en pestaña nueva (`target="_blank" rel="noopener noreferrer"`).
+- **Pantalla de título y Hub principal (`src/js/ui/menus.js`, `src/js/ui/career_ui.js`, `src/styles/theme-dark.css`):**
+  - Barra compacta de los 3 íconos sociales añadida en el pie de la pantalla de título (junto a la insignia del sponsor y el piloto, con `flex-wrap` y sin disparar el arranque al hacer clic) y al pie de los accesos rápidos del Hub principal (`SEGUINOS`).
+- **SEO (`src/index.html`):** agregadas las 3 URLs oficiales en `publisher.sameAs` del bloque `JSON-LD`.
+- **Versión y caché PWA:** actualizadas a **`6.2.22`** (`stagemetry-pwa-v6222`).
+
+## v6.2.23 — Decals 100% adheridos a paragolpes/baúl y corrección visual en E36 LarvaDrift y C3 Rally2
+- **Nuevos helpers geométricos en `src/js/gfx/car_bodies/registry.js`:**
+  - `sampleProfileFaceZ()`, `evalSculptedFace()` y `buildSculptedFacePatch()` replican la matemática exacta de `buildSculptedExtrude` (perfil 2D, bisel, `taper`, `curveZ` y `tumble`) para generar parches de textura **pegados a la superficie real** con 0 mm de separación en bordes superiores, inferiores y esquinas.
+  - `placePillarDecal()` orienta cualquier decal mediante base ortonormal 3D (`Matrix4.makeBasis`) exactamente sobre la cara exterior del pilar generado por `addExactPillar`, eliminando errores de signo en ángulos Euler.
+- **Bavaria E36 Drift | LarvaDrift (`e36_larvadrift.js`, `e36_larvadrift_livery.js`, `car_profiles_hd.js`):**
+  - **Faros duplicados eliminados:** `CarProfilesHD.getStyle()` ahora respeta `optics: { head: "skip", tail: "skip" }` y `hideDefaultHeadlights` / `hideDefaultTaillights` de `CarBodies` (y añade la entrada explícita de `bavaria_e36_larvadrift`), quitando los proyectores genéricos `rally_pro` que tapaban las ópticas ahumadas con cinta en `X`.
+  - **Paragolpes delantero y trasero sin flotación:** perfiles de paragolpes más verticales estilo M3 (`frontBumperProfile` / `rearBumperProfile`), decal frontal (`JOMA` + barras LED) y trasero (`createRearBumperTex` con moldura negra y `ASTUS`) adheridos con `buildSculptedFacePatch`, y tapa de baúl (`createRearTrunkTex`) adherida a `rearProfile` con los pilotos traseros E36 3D estrictamente por fuera (sin hundirse).
+  - **Pilar C alineado:** `@globalcarcordoba` ahora usa `placePillarDecal()` para correr paralelo al pilar C en ambos lados (corrige la `X` perpendicular).
+  - **Emblema circular y `ASTUS` lateral:** el emblema `BAVARIA` del capó compensa la relación `sx/sz` (`scale(1, 0.42)`) para verse redondo y no ovalado; el `ASTUS` lateral se desplazó hacia atrás para que la **`S`** sea claramente visible detrás del *overfender* trasero.
+  - **Interior limpio (`cars_hd.js`):** la cara interior de las puertas de los autos con livery dual (`E36` y `C3`) ahora usa `alcantaraMat` oscuro para evitar que los sponsors exteriores se vean por dentro de la cabina.
+- **Lumière C3 Rally2 | Santino Rossi (`c3_rossi_livery.js`, `car_bodies/rally.js`):**
+  - Paragolpes delantero y trasero con perfiles limpios (`frontBumperProfile` / `rearBumperProfile`), `noseDecal`, `tgUpper` y `tgLower` adheridos 1:1 con `buildSculptedFacePatch` (sin separación en el frente ni el portón trasero).
+  - DRLs, emblema frontal **Lumière**, faros inferiores y pilotos traseros 3D anclados con `evalSculptedFace`, pilar C (`ZONA RACE`, `GEA`, `Curletto`) orientado con `placePillarDecal()`, y círculo rojo de `vial RG` en el capó compensado en proporción.
+- **Versión y caché PWA:** actualizadas a **`6.2.23`** (`stagemetry-pwa-v6223`).
+
+## v6.2.24 — Corrección de textos espejados en capó, paragolpes y portón (C3 Rally2 y E36 LarvaDrift)
+- **Parches frontales y traseros (`src/js/gfx/car_bodies/registry.js`):** en `buildSculptedFacePatch()`, corregido el sentido de `xBase` (`isFront ? -hw + 2*hw*tu : hw - 2*hw*tu`) y el *winding* de triángulos (`a, b, c, b, e, c`) para que las normales sigan apuntando hacia afuera (`+Z` adelante, `-Z` atrás) y todos los textos se lean derechos de izquierda a derecha. Corrige de una sola vez:
+  - **Lumière C3 Rally2 | Santino Rossi:** frente (`santinorossi.com.ar`, `GP///`, `autorace`, `rossi AUTOMOTORES`) y portón/paragolpes trasero (`78`, `LOOM FOREST VILLAGE`, `tecnomyl`, `TECKART`, `RUS`).
+  - **Bavaria E36 Drift | LarvaDrift:** paragolpes delantero (`JOMA`) y trasero (`ASTUS`).
+- **Capós (`src/js/gfx/c3_rossi_livery.js`, `src/js/gfx/e36_larvadrift_livery.js`):** ajustada la transformación en `createHoodTex()` de `scale(1, -y)` a `scale(-1, -y)` para compensar `uTop = 1 - (x - minX)/sx` y dejar derechos tanto **`vial RG`** (C3 Rally2) como **`ASTUS` / `RACE DESIGN`** (E36 LarvaDrift) al mirarlos de frente.
+- **Versión y caché PWA:** actualizadas a **`6.2.24`** (`stagemetry-pwa-v6224`).
+
+## v6.2.26 — Expansión de Rally (tramos reales 12,8–13,9 km) y Sistema Avanzado de Daños 3D
+- **3 nuevos tramos endurance registrados con `CMR.Registry.registerStage` / `registerPacenotes`:**
+  - **`pt_ss1` (`PT // SS1`) — Fafe — Pedra Sentada (Portugal, 13,7 km):** grava rápida, eucaliptos, horquillas enlazadas (`real_hairpin`), salto de Fafe (`jump`), 2 puentes y medallas 400/430/465 s.
+  - **`it_ss1` (`IT // SS1`) — Monte Lerno — Micky's Jump (Italia / Cerdeña, 12,8 km):** grava rocosa estrecha, horquillas en subida y bajada, curvas que cierran (`tightens`), `Micky's Jump`, 1 puente y medallas 405/435/470 s.
+  - **`uk_ss4` (`UK // SS4`) — Hafren — Sweet Lamb (Gales / UK, 13,9 km):** integrado bajo `country: "uk"` (`uk_wales_forest`), bosque denso, grava húmeda y barro (`rutDepth` alto, `gripVar` reducido), 3 puentes, 2 vados y medallas 400/430/465 s.
+  - Todos construidos únicamente con segmentos nativos (`straight`, `curve`, `crest`, `jump`, `real_hairpin`, `compound`, `s_bends`, `chicane`, `kink`, `bridge`) y validados con el port de `buildParametricStage` sin autointersecciones (holgura mínima > 145 m).
+- **Alta de países nuevos (`portugal` e `italy`):** añadidos en `stage_data.js` (`COUNTRIES` y perfil vertical `cRoll`), `biome_presets.js`, `stage_carousel.js` (pestañas y cintas `EUCALIPTOS` / `CERDEÑA`), `menus.js` (filtros y récords) y `manifest.js`.
+- **Sistema avanzado de daños 3D conectado de punta a punta (`damage_advanced.js`, `damage.js`, `cars_hd.js`, `physics_rigid.js`, `engine.js`, `circuit_ai.js`, `championship.js`):**
+  - Estado independiente por vehículo (`entityId`: `"player"`, `"ai_0"`, etc.) sin estado global compartido, sincronizado con `CMR.DamageSystem` (`getRawState`, `copyRawStateTo`, `restoreState`, `repairAll`, `repairComponent`).
+  - Desprendimiento 3D real (`cars_hd.js`: `detachPart` y `setDetachedState`) para paragolpes, capó, alerón, laterales, retrovisores y las 4 ruedas, clonando mallas sin luces/cámaras, ocultando la pieza en el auto, simulando gravedad/rotación/rebote en `engine.js` con pool limitado (`24` PC / `10` Lite) y restaurando todo en `resetVisualDamage()`.
+  - Deformación/descuelgue progresivo previo al desprendimiento según salud de anclajes.
+  - Física de conducción (`physics_rigid.js`): integración de `damageMult.transmission` y `damageMult.overheat`, y soporte real de `w.detached` (caída de la esquina al buje, inclinación de pitch/roll, pérdida de tracción, arrastre metálico y desvío hacia el lado afectado).
+  - IA (`circuit_ai.js`): daños y desprendimiento individuales por rival con reducción proporcional de `speedCap` y reinicio automático (`resetAi`).
+  - HUD (`damage.js`): nuevas barras compactas `TRA` y `RAD`, alertas críticas (`RADIADOR ROTO`, `TRANSMISIÓN CRÍTICA`, `DESPRENDIMIENTO`) y ruedas perdidas punteadas en rojo en el SVG.
+  - Parque de Asistencia (`championship.js`, `vehicle_state.js`, `service_zone.js`): integración de **Transmisión**, **Radiador** y reposición de piezas/ruedas desprendidas usando el presupuesto de minutos y la penalización de `10 s/min`.
+- **Versión y caché PWA:** actualizadas a **`6.2.26`** (`stagemetry-pwa-v6226`).

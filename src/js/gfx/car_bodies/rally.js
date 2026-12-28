@@ -96,6 +96,28 @@
   });
 
   CB.register("lumiere_c3_rally2_rossi", {
+    hideDefaultGrille: true,
+    hideDefaultTaillights: true,
+    rearBumperMatKey: "sec",
+    bumperBevel: 0.026,
+    frontBumperProfile: function (d) {
+      return [
+        [d.fz - 0.14, d.floorY - 0.02],
+        [d.fz - 0.14, 0.45],
+        [d.fz + 0.13, 0.44],
+        [d.fz + 0.17, 0.22],
+        [d.fz + 0.15, d.floorY - 0.02]
+      ];
+    },
+    rearBumperProfile: function (d) {
+      return [
+        [d.rz - 0.14, d.floorY - 0.01],
+        [d.rz - 0.16, 0.22],
+        [d.rz - 0.13, 0.45],
+        [d.rz + 0.12, 0.45],
+        [d.rz + 0.12, d.floorY - 0.01]
+      ];
+    },
     mirrorStyle: "rally_wrc", mirrorMatKey: "carbon", finish: "satin", caliper: 0x8f1116,
     optics: { head: "modern_split", tail: "skip_c3" },
     dims: function (b) { var L = b.lenScale; return { fz: 2.02 * L, rz: -1.94 * L, cabFrontZ: 0.80 * L, cabRearZ: -0.92 * L, sillTopY: 0.76, cabBaseW: 1.56 * b.widthScale, cabTumble: 0.21, noseTaper: 0.14, noseCurve: 0.14, tailTaper: 0.11, tailCurve: 0.10, bPillarZ: -0.14 * L, flareOut: 0.064, flareDepth: 0.16, pillarMatKey: "sec" }; },

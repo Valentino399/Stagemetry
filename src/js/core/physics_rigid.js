@@ -47,7 +47,8 @@
       worldContact: new THREE.Vector3(),
       groundNormal: new THREE.Vector3(0, 1, 0),
       suspHealth: 1.0,
-      gripHealth: 1.0
+      gripHealth: 1.0,
+      detached: false
     };
   }
 
@@ -68,7 +69,7 @@
       lsdLocking: this.spec.lsdLocking,
       steerMult: 1.0
     };
-    this.damageMult = { engine: 1.0, turbo: 1.0, steering: 1.0, brakes: 1.0, steeringBias: 0.0 };
+    this.damageMult = { engine: 1.0, turbo: 1.0, steering: 1.0, brakes: 1.0, steeringBias: 0.0, transmission: 1.0, overheat: 1.0 };
     this.transmission = "AUTO";
     this.handlingMode = "PRO"; // "PRO" (CMR 04 equilibrado) | "SIM" (cola más suelta)
     this.absEnabled = false;
@@ -420,7 +421,8 @@
       var groundY = q.elevation;
 
       var distToGround = _v0.y - groundY;
-      var maxReach = restLen + Rw;
+      var effRw = w.detached ? 0.09 : Rw;
+      var maxReach = restLen + effRw;
 
       if (distToGround < maxReach) {
         w.contact = true;
@@ -641,7 +643,11 @@
       var bopPwr = (spec.bopPowerMult !== undefined) ? spec.bopPowerMult : 1.0;
       var wheelPowerW = spec.peakForceN * ((spec.topSpeedKmh || 195) / 3.6) * 0.255 * (spec.powerScale || 1.0) * bopPwr;
       var fPower  = (wheelPowerW / Math.max(17.5, absV)) * (0.78 + 0.32 * torqueCurve);
-      var fEngine = throttle * Math.min(fTorque, fPower) * this.damageMult.engine;
+      var detCount = 0;
+      for (var dci = 0; dci < 4; dci++) if (this.wheels[dci].detached) detCount++;
+      var wheelDriveMult = detCount >= 3 ? 0.0 : Math.max(0.18, 1.0 - detCount * 0.28);
+      var fEngine = throttle * Math.min(fTorque, fPower) * this.damageMult.engine *
+                    (this.damageMult.transmission || 1.0) * (this.damageMult.overheat || 1.0) * wheelDriveMult;
       if (this.shiftCooldown > 0) fEngine *= 0.10; // Corte breve nítido al pasar de marcha!
 
       // Transición progresiva de punta por arrastre aerodinámico (en bajadas y rectas largas estira hasta 6ta!)
@@ -722,6 +728,16 @@
       var fRoll = (Math.abs(vFwd) > 0.08)
         ? (-Math.sign(vFwd) * mass * cfg.GRAVITY * eSurf.rollingResistance * rollMult * (0.65 + 0.014 * Math.abs(vFwd)))
         : 0;
+      var detDragL = 0, detDragR = 0;
+      for (var ddi = 0; ddi < 4; ddi++) {
+        var dw = this.wheels[ddi];
+        if (!dw.detached || !dw.contact) continue;
+        if (Math.abs(vFwd) > 0.1) fRoll += -Math.sign(vFwd) * mass * cfg.GRAVITY * 0.22;
+        if (dw.localAttach.x > 0) detDragL++; else detDragR++;
+      }
+      if (detDragL !== detDragR && this.speedMs > 2.5) {
+        this.yawRate += (detDragL - detDragR) * 0.34 * Math.sign(vFwd || 1) * clamp(this.speedMs / 20, 0.2, 1.0) * dt * 4.5;
+      }
       // Sacudida y frenado por baches/serruchos/badenes cuando pasás muy rápido sobre terreno roto!
       var avgRough = 0, roughAsym = 0;
       for (var rwi = 0; rwi < 4; rwi++) {
@@ -995,8 +1011,15 @@
       var dynPitch = clamp(-this.gLon * 0.020 * suspSoft * hiSpdStiff * pitchMult, -0.048, 0.052);
       var dynRoll  = clamp(-this.gLat * 0.024 * suspSoft * hiSpdStiff * rollMultC, -0.068, 0.068);
 
-      var targetPitch = clamp(slopePitch + dynPitch, -0.58, 0.58);
-      var targetRoll  = clamp(slopeRoll  + dynRoll,  -0.52, 0.52);
+      var dropPitch = 0, dropRoll = 0;
+      for (var dpi = 0; dpi < 4; dpi++) {
+        var dpw = this.wheels[dpi];
+        if (!dpw.detached) continue;
+        dropPitch += dpw.isFront ? 0.055 : -0.055;
+        dropRoll  += (dpw.localAttach.x > 0) ? -0.075 : 0.075;
+      }
+      var targetPitch = clamp(slopePitch + dynPitch + dropPitch, -0.58, 0.58);
+      var targetRoll  = clamp(slopeRoll  + dynRoll  + dropRoll,  -0.52, 0.52);
 
       // Al coronar una rasante (<=2 ruedas apoyadas y velocidad/subida), aflojar la rigidez de cabeceo para no clavar la trompa
       var crestScale = 1.0;

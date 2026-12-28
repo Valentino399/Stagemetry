@@ -132,12 +132,14 @@
   ];
 
   var SERVICE_COMPONENTS = [
-    { key: "engine",     label: "MOTOR",          minsPer10: 5.5, impact: "Potencia y aceleración" },
-    { key: "turbo",      label: "TURBO Y ESCAPE", minsPer10: 4.5, impact: "Empuje del turbo" },
-    { key: "steering",   label: "DIRECCIÓN",      minsPer10: 4.5, impact: "Que el auto vaya derecho" },
-    { key: "suspension", label: "SUSPENSIÓN", minsPer10: 5.0, impact: "Agarre de cada rueda" },
-    { key: "brakes",     label: "FRENOS",         minsPer10: 3.5, impact: "Distancia de frenado" },
-    { key: "body",       label: "CARROCERÍA",     minsPer10: 3.0, impact: "Faros, capó y alerón" }
+    { key: "engine",       label: "MOTOR",          minsPer10: 5.5, impact: "Potencia y aceleración" },
+    { key: "turbo",        label: "TURBO Y ESCAPE", minsPer10: 4.5, impact: "Empuje del turbo" },
+    { key: "transmission", label: "TRANSMISIÓN",    minsPer10: 5.0, impact: "Caja, tracción y empuje" },
+    { key: "radiator",     label: "RADIADOR",       minsPer10: 4.0, impact: "Refrigeración del motor" },
+    { key: "steering",     label: "DIRECCIÓN",      minsPer10: 4.5, impact: "Que el auto vaya derecho" },
+    { key: "suspension",   label: "SUSPENSIÓN",     minsPer10: 5.0, impact: "Agarre y ruedas perdidas" },
+    { key: "brakes",       label: "FRENOS",         minsPer10: 3.5, impact: "Distancia de frenado" },
+    { key: "body",         label: "CARROCERÍA",     minsPer10: 3.0, impact: "Paneles, capó, alerón y espejos" }
   ];
 
   var ctxRef = null;
@@ -201,7 +203,9 @@
 
   function createEmptyDamage() {
     return {
-      engine: 100, turbo: 100, steering: 100, suspension: 100, brakes: 100, body: 100,
+      engine: 100, turbo: 100, transmission: 100, radiator: 100,
+      steering: 100, suspension: 100, brakes: 100, body: 100,
+      detached: {},
       wheels: { fl: 100, fr: 100, rl: 100, rr: 100 }
     };
   }
@@ -210,11 +214,18 @@
     if (!window.CMR.DamageSystem || !dmgObj) return;
     window.CMR.DamageSystem.setEnabled(true);
     window.CMR.DamageSystem.repairAll(true);
-    var keys = ["engine", "turbo", "steering", "brakes", "body"];
+    var keys = ["engine", "turbo", "transmission", "radiator", "steering", "brakes", "body"];
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       var hp = typeof dmgObj[k] === "number" ? dmgObj[k] : 100;
       if (hp < 100) window.CMR.DamageSystem.repairComponent(k, -(100 - hp));
+    }
+    if (dmgObj.detached && window.CMR.DamageAdvanced && window.CMR.DamageAdvanced.restoreEntity) {
+      window.CMR.DamageAdvanced.restoreEntity("player", {
+        transmission: typeof dmgObj.transmission === "number" ? dmgObj.transmission : 100,
+        radiator: typeof dmgObj.radiator === "number" ? dmgObj.radiator : 100,
+        detached: dmgObj.detached
+      });
     }
     if (dmgObj.wheels) {
       var wKeys = ["fl", "fr", "rl", "rr"];
@@ -473,8 +484,11 @@
 
     var dmg = data.damage || (window.CMR.DamageSystem ? window.CMR.DamageSystem.getState() : createEmptyDamage());
     state.carryDamage = {
-      engine: dmg.engine, turbo: dmg.turbo, steering: dmg.steering,
-      suspension: dmg.suspension, brakes: dmg.brakes, body: dmg.body,
+      engine: dmg.engine, turbo: dmg.turbo,
+      transmission: typeof dmg.transmission === "number" ? dmg.transmission : 100,
+      radiator: typeof dmg.radiator === "number" ? dmg.radiator : 100,
+      steering: dmg.steering, suspension: dmg.suspension, brakes: dmg.brakes, body: dmg.body,
+      detached: dmg.detached ? Object.assign({}, dmg.detached) : {},
       wheels: dmg.wheels ? Object.assign({}, dmg.wheels) : { fl: dmg.suspension, fr: dmg.suspension, rl: dmg.suspension, rr: dmg.suspension }
     };
 
@@ -602,15 +616,24 @@
   }
 
   function applyServiceRepair(key, amount) {
+    var cur = typeof state.carryDamage[key] === "number" ? state.carryDamage[key] : 100;
     if (key === "suspension") {
-      state.carryDamage.suspension = Math.min(100, state.carryDamage.suspension + amount);
+      state.carryDamage.suspension = Math.min(100, cur + amount);
       if (state.carryDamage.wheels) {
         ["fl", "fr", "rl", "rr"].forEach(function (wk) {
           state.carryDamage.wheels[wk] = Math.min(100, state.carryDamage.wheels[wk] + amount);
         });
       }
+      if (amount >= 50 && state.carryDamage.detached) {
+        ["wheelFL", "wheelFR", "wheelRL", "wheelRR"].forEach(function (wdk) { state.carryDamage.detached[wdk] = false; });
+      }
     } else {
-      state.carryDamage[key] = Math.min(100, state.carryDamage[key] + amount);
+      state.carryDamage[key] = Math.min(100, cur + amount);
+      if (key === "body" && amount >= 50 && state.carryDamage.detached) {
+        ["frontBumper", "rearBumper", "hood", "wing", "leftPanel", "rightPanel", "mirrorL", "mirrorR"].forEach(function (bdk) {
+          state.carryDamage.detached[bdk] = false;
+        });
+      }
     }
   }
 
@@ -625,7 +648,7 @@
     var cards = "";
     for (var i = 0; i < SERVICE_COMPONENTS.length; i++) {
       var c = SERVICE_COMPONENTS[i];
-      var hp = Math.round(state.carryDamage[c.key]);
+      var hp = Math.round(typeof state.carryDamage[c.key] === "number" ? state.carryDamage[c.key] : 100);
       var costFull = repairCostMins(c, hp);
       var col = hp >= 75 ? "#22a85b" : (hp >= 48 ? "#d98a12" : "#c81e1e");
       var canFull = hp < 100;

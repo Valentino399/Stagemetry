@@ -611,8 +611,11 @@
     if (cId === "australia" || /ellendale|manjimup|outback|au_/.test(text)) {
       return BIOME_PRESETS.australia_outback;
     }
-    if (cId === "greece" || /embesos|fourna|acropol|gr_/.test(text)) {
+    if (cId === "greece" || cId === "italy" || /embesos|fourna|acropol|lerno|sardinia|cerde|gr_|it_/.test(text)) {
       return BIOME_PRESETS.greece_arid;
+    }
+    if (cId === "portugal" || /fafe|pedra|pt_/.test(text)) {
+      return BIOME_PRESETS.australia_outback;
     }
     if (cId === "germany" || /mosel|baumholder|weinberg|de_/.test(text)) {
       return BIOME_PRESETS.germany_mosel;

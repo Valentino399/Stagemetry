@@ -607,6 +607,7 @@
       akira_a70_kurokaze:   { mainEmissive: 0xf7fbff, mainBeam: 0xedf5ff, spotColor: 0xf2f7ff, len: 11.2, rNear: 0.075, rFar: 1.22, beamOp: 0.36, spotInt: 4.2 },
       hiro_rotor7_fd:       { mainEmissive: 0xffeac4, mainBeam: 0xffe0ad, spotColor: 0xffecd0, len: 10.8, rNear: 0.09, rFar: 1.26, spotInt: 3.8 },
       kuroda_s15_dspec:     { mainEmissive: 0xe0efff, mainBeam: 0xcce4ff, spotColor: 0xdcecff, len: 11.8, rNear: 0.10, rFar: 1.38, spotInt: 4.2 },
+      bavaria_e36_larvadrift: { mainEmissive: 0xdbeafe, mainBeam: 0xdceeff, spotColor: 0xe6f2ff, len: 11.8, rNear: 0.11, rFar: 1.38, spotInt: 4.2 },
       bavaria_e46_drift:    { mainEmissive: 0xfff0cc, mainBeam: 0xffe6ad, spotColor: 0xfff0d1, len: 11.6, rNear: 0.11, rFar: 1.36, spotInt: 4.1 },
       daito_jz_tourer:      { mainEmissive: 0xffe28a, mainBeam: 0xffd66b, spotColor: 0xffe49e, len: 11.4, rNear: 0.11, rFar: 1.40, spotInt: 4.0 },
       valiant_z08_formula:  { mainEmissive: 0xedf6ff, mainBeam: 0xdceeff, spotColor: 0xeaf4ff, len: 12.2, rNear: 0.10, rFar: 1.44, spotInt: 4.3 },
@@ -741,6 +742,9 @@
     var st = spec.liveryStyle || "";
     if (st === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.drawSideLivery) {
       return window.CMR.C3RossiLivery.drawSideLivery(false);
+    }
+    if (st === "e36_larvadrift" && window.CMR.E36LarvaLivery && window.CMR.E36LarvaLivery.drawSideLivery) {
+      return window.CMR.E36LarvaLivery.drawSideLivery(false);
     }
     var isFactory = !!(spec.isStreet || st.indexOf("factory_") === 0);
     if (isFactory) {
@@ -951,6 +955,9 @@
     if (st === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.createHoodTex) {
       return window.CMR.C3RossiLivery.createHoodTex();
     }
+    if (st === "e36_larvadrift" && window.CMR.E36LarvaLivery && window.CMR.E36LarvaLivery.createHoodTex) {
+      return window.CMR.E36LarvaLivery.createHoodTex();
+    }
     var isFactoryTop = !!(spec.isStreet || st.indexOf("factory_") === 0);
     if (isFactoryTop) {
       if (st === "factory_stripe") {
@@ -1106,6 +1113,9 @@
     var st = spec.liveryStyle || "";
     if (st === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.createRoofTex) {
       return window.CMR.C3RossiLivery.createRoofTex();
+    }
+    if (st === "e36_larvadrift" && window.CMR.E36LarvaLivery && window.CMR.E36LarvaLivery.createRoofTex) {
+      return window.CMR.E36LarvaLivery.createRoofTex();
     }
     var isFactoryRoof = !!(spec.isStreet || st.indexOf("factory_") === 0);
     if (isFactoryRoof) {
@@ -1284,8 +1294,11 @@
     var topTex  = createTopLiveryHD(spec);
 
     // v5.38 — En móvil, canvas de suciedad/livery 4x más livianos (512x128 / 256x256 / 128x128) y liberar fuente 2048px!
-    var sideCW = isShadowLite ? 512 : 1024, sideCH = isShadowLite ? 128 : 256;
-    var topCW  = isShadowLite ? 256 : 512,  topCH  = isShadowLite ? 256 : 512;
+    var isHiResLiv = ((spec.liveryStyle === "c3_rossi" || spec.liveryStyle === "e36_larvadrift") && !isShadowLite);
+    var sideCW = isShadowLite ? 512 : (isHiResLiv ? 2048 : 1024);
+    var sideCH = isShadowLite ? 128 : (isHiResLiv ? 512 : 256);
+    var topCW  = isShadowLite ? 256 : (isHiResLiv ? 1024 : 512);
+    var topCH  = isShadowLite ? 256 : (isHiResLiv ? 1024 : 512);
     var glassCW = isMobCar ? 128 : 256;
 
     var origSideImg = sideTex.image;
@@ -1401,7 +1414,8 @@
               envMap: envMap, envMapIntensity: 1.05
             }));
     if (!isAiCar) glassMat.userData = { targetEnvInt: (!isMobCar && !isLowCar) ? 1.45 : 1.05 };
-    var cageMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe8, roughness: 0.32, metalness: 0.72 });
+    var cageColHex = (bodyDef && bodyDef.cageColor !== undefined) ? bodyDef.cageColor : 0xd8dfe8;
+    var cageMat = new THREE.MeshStandardMaterial({ color: (bodyDef && bodyDef.cageColor !== undefined) ? srgbToLin(cageColHex) : cageColHex, roughness: 0.32, metalness: (bodyDef && bodyDef.cageColor !== undefined) ? 0.25 : 0.72 });
     var rimMat  = new THREE.MeshStandardMaterial({
       color: srgbToLin(spec.colorRim || 0xe8ecf2), roughness: 0.24, metalness: 0.74, envMap: envMap, envMapIntensity: 0.96
     });
@@ -1574,7 +1588,43 @@
       crownY: crownFrontVal,
       crownMinYNorm: 0.56
     });
-    var frontMesh = new THREE.Mesh(frontGeo, [sideMat, topMat]);
+    function splitExtrudeSideGroups(geo) {
+      if (!geo || !geo.attributes || !geo.attributes.normal || !geo.groups || !geo.groups.length) return false;
+      var norm = geo.attributes.normal;
+      var out = [];
+      for (var gi = 0; gi < geo.groups.length; gi++) {
+        var g = geo.groups[gi];
+        if (g.materialIndex !== 0) {
+          out.push({ start: g.start, count: g.count, materialIndex: g.materialIndex });
+          continue;
+        }
+        var curStart = g.start, curMat = -1;
+        for (var vi = g.start; vi < g.start + g.count; vi += 3) {
+          var avgNx = (norm.getX(vi) + norm.getX(vi + 1) + norm.getX(vi + 2)) / 3;
+          var mIdx = (avgNx < 0) ? 2 : 0;
+          if (mIdx !== curMat) {
+            if (curMat !== -1) out.push({ start: curStart, count: vi - curStart, materialIndex: curMat });
+            curStart = vi;
+            curMat = mIdx;
+          }
+        }
+        if (curMat !== -1) out.push({ start: curStart, count: (g.start + g.count) - curStart, materialIndex: curMat });
+      }
+      geo.clearGroups();
+      for (var oi = 0; oi < out.length; oi++) geo.addGroup(out[oi].start, out[oi].count, out[oi].materialIndex);
+      return true;
+    }
+    var sideMatR = sideMat;
+    if (spec.liveryStyle === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.drawSideLivery) {
+      var rSideTex = window.CMR.C3RossiLivery.drawSideLivery(true);
+      sideMatR = makeCarPaintMat({ map: rSideTex });
+      splitExtrudeSideGroups(frontGeo);
+    } else if (spec.liveryStyle === "e36_larvadrift" && window.CMR.E36LarvaLivery && window.CMR.E36LarvaLivery.drawSideLivery) {
+      var rSideTexE36 = window.CMR.E36LarvaLivery.drawSideLivery(true);
+      sideMatR = makeCarPaintMat({ map: rSideTexE36 });
+      splitExtrudeSideGroups(frontGeo);
+    }
+    var frontMesh = new THREE.Mesh(frontGeo, (sideMatR !== sideMat) ? [sideMat, topMat, sideMatR] : [sideMat, topMat]);
     frontMesh.castShadow = true;
     frontMesh.receiveShadow = !isShadowLite;
     bodyGroup.add(frontMesh);
@@ -1658,7 +1708,8 @@
       crownY: crownRearVal,
       crownMinYNorm: 0.58
     });
-    var rearMesh = new THREE.Mesh(rearGeo, [sideMat, topMat]);
+    if (sideMatR !== sideMat) splitExtrudeSideGroups(rearGeo);
+    var rearMesh = new THREE.Mesh(rearGeo, (sideMatR !== sideMat) ? [sideMat, topMat, sideMatR] : [sideMat, topMat]);
     rearMesh.castShadow = true;
     rearMesh.receiveShadow = !isShadowLite;
     bodyGroup.add(rearMesh);
@@ -1674,13 +1725,16 @@
     var doorSculpt = { steps: 2, refHalfW: halfW, tumble: bodyTumble * 0.90, tumbleStart: 0.40, sideOnlyOuter: true };
     var doorOuterGeoL = buildSculptedExtrude(wallProfile, wallThick, 0.025, bodyBounds,  halfW - wallThick * 0.5, doorSculpt);
     var doorOuterGeoR = buildSculptedExtrude(wallProfile, wallThick, 0.025, bodyBounds, -halfW + wallThick * 0.5, doorSculpt);
-    var sideMatR = sideMat;
-    if (spec.liveryStyle === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.drawSideLivery) {
-      var rSideTex = window.CMR.C3RossiLivery.drawSideLivery(true);
-      sideMatR = makeCarPaintMat({ map: rSideTex });
+    var doorMatsL = [sideMat, paintMat];
+    var doorMatsR = [sideMatR, paintMat];
+    if (sideMatR !== sideMat) {
+      splitExtrudeSideGroups(doorOuterGeoL);
+      splitExtrudeSideGroups(doorOuterGeoR);
+      doorMatsL = [sideMat, paintMat, alcantaraMat];
+      doorMatsR = [alcantaraMat, paintMat, sideMatR];
     }
-    var doorOuterL = new THREE.Mesh(doorOuterGeoL, [sideMat, paintMat]);
-    var doorOuterR = new THREE.Mesh(doorOuterGeoR, [sideMatR, paintMat]);
+    var doorOuterL = new THREE.Mesh(doorOuterGeoL, doorMatsL);
+    var doorOuterR = new THREE.Mesh(doorOuterGeoR, doorMatsR);
     doorOuterL.castShadow = !isShadowLite; doorOuterL.receiveShadow = !isShadowLite;
     doorOuterR.castShadow = !isShadowLite; doorOuterR.receiveShadow = !isShadowLite;
     bodyGroup.add(doorOuterL, doorOuterR);
@@ -1868,15 +1922,21 @@
     var aPW = (bdDims && bdDims.aPillarW) ? bdDims.aPillarW : 0.072;
     var bPW = (bdDims && bdDims.bPillarW) ? bdDims.bPillarW : 0.088;
     var cPW = (bdDims && bdDims.cPillarW) ? bdDims.cPillarW : 0.095;
+    var resolvePillarMat = function (k, fb) {
+      var key = k || fb || "paint";
+      return key === "carbon" ? carbonMat : (key === "sec" ? secMat : (key === "accent" ? accentMat : paintMat));
+    };
     var pMatKey = (bdDims && bdDims.pillarMatKey) ? bdDims.pillarMatKey : "paint";
-    var pillarMatUse = pMatKey === "carbon" ? carbonMat : (pMatKey === "sec" ? secMat : paintMat);
+    var aPillarMat = resolvePillarMat(pMatKey, "paint");
+    var bPillarMat = resolvePillarMat(bdDims && bdDims.bPillarMatKey, pMatKey);
+    var cPillarMat = resolvePillarMat(bdDims && bdDims.cPillarMatKey, pMatKey);
 
     for (var ps = -1; ps <= 1; ps += 2) {
-      addExactPillar(ps * pBotX, yFrontBot - 0.01, zFrontBotOuter, ps * pTopX, yFrontTop + 0.01, zFrontTopOuter, 0.062, aPW, pillarMatUse);
+      addExactPillar(ps * pBotX, yFrontBot - 0.01, zFrontBotOuter, ps * pTopX, yFrontTop + 0.01, zFrontTopOuter, 0.062, aPW, aPillarMat);
       if (!(bodyDef && bodyDef.customBPillar)) {
-        addExactPillar(ps * pBotX, yFrontBot,        bPillarZ,       ps * pTopX, yFrontTop + 0.01, bPillarZ,       0.060, bPW, pillarMatUse);
+        addExactPillar(ps * pBotX, yFrontBot,        bPillarZ,       ps * pTopX, yFrontTop + 0.01, bPillarZ,       0.060, bPW, bPillarMat);
       }
-      addExactPillar(ps * pBotX, yRearBot - 0.01,  zRearBot + 0.02, ps * pTopX, yRearTop + 0.01, zRearTop + 0.01, 0.064, cPW, pillarMatUse);
+      addExactPillar(ps * pBotX, yRearBot - 0.01,  zRearBot + 0.02, ps * pTopX, yRearTop + 0.01, zRearTop + 0.01, 0.064, cPW, cPillarMat);
     }
 
     var antGeo = new THREE.CylinderGeometry(0.008, 0.014, 0.55, 4);
@@ -2329,7 +2389,11 @@
               [fz + 0.20, 0.28 - floorDrop * 0.6],
               [fz + 0.14, floorY - 0.04]
             ]));
-    var fBumpGeo = buildSculptedExtrude(fbProf, 1.80 * widthScale, 0.032, null, 0, {
+    var fbBevel = (bodyDef && bodyDef.bumperBevel !== undefined) ? bodyDef.bumperBevel : 0.032;
+    if (bodyDef && typeof bodyDef.frontBumperProfile === "function") {
+      fbProf = bodyDef.frontBumperProfile({ fz: fz, rz: rz, floorY: floorY, floorDrop: floorDrop, sillTopY: sillTopY });
+    }
+    var fBumpGeo = buildSculptedExtrude(fbProf, 1.80 * widthScale, fbBevel, null, 0, {
       steps: 6,
       refHalfW: 0.90 * widthScale,
       noseStartZ: fz - 0.14,
@@ -2337,7 +2401,8 @@
       noseTaper: noseTaperVal,
       noseCurveZ: noseCurveVal
     });
-    var fBump = new THREE.Mesh(fBumpGeo, paintMat);
+    var fBumpMat = (bodyDef && bodyDef.frontBumperMatKey === "sec") ? secMat : paintMat;
+    var fBump = new THREE.Mesh(fBumpGeo, fBumpMat);
     fBump.castShadow = !isShadowLite;
     parts.frontBumper.add(fBump);
 
@@ -2411,7 +2476,7 @@
       var vent = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.08, 0.04), carbonMat);
       vent.position.set(0, 0.77, 1.45);
       parts.hood.add(scoop, vent);
-    } else if (spec.chassisType === "sedan_evo") {
+    } else if (spec.chassisType === "sedan_evo" && !(bodyDef && bodyDef.hideDefaultHoodVent)) {
       var eVent = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.045, 0.42), carbonMat);
       eVent.position.set(0, 0.72, 1.24);
       eVent.rotation.x = 0.08;
@@ -2685,7 +2750,11 @@
               [rz + 0.12, 0.46],
               [rz + 0.12, floorY - 0.03]
             ]));
-    var rBumpGeo = buildSculptedExtrude(rbProf, 1.78 * widthScale, 0.032, null, 0, {
+    var rbBevel = (bodyDef && bodyDef.bumperBevel !== undefined) ? bodyDef.bumperBevel : 0.032;
+    if (bodyDef && typeof bodyDef.rearBumperProfile === "function") {
+      rbProf = bodyDef.rearBumperProfile({ fz: fz, rz: rz, floorY: floorY, floorDrop: floorDrop, sillTopY: sillTopY });
+    }
+    var rBumpGeo = buildSculptedExtrude(rbProf, 1.78 * widthScale, rbBevel, null, 0, {
       steps: 6,
       refHalfW: 0.89 * widthScale,
       tailStartZ: rz + 0.12,
@@ -2916,11 +2985,19 @@
     if (spec.liveryStyle === "c3_rossi" && window.CMR.C3RossiLivery && window.CMR.C3RossiLivery.decorate) {
       var c3Res = window.CMR.C3RossiLivery.decorate({
         spec: spec, bodyGroup: bodyGroup, parts: parts, isShadowLite: isShadowLite,
+        hlGrpL: hlGrpL, hlGrpR: hlGrpR,
+        mats: { brake: brakeMat, rev: revMat, envMap: envMap, paint: paintMat, sec: secMat, carbon: carbonMat },
         dims: {
-          fz: fz, rz: rz, halfW: halfW, roofY: roofY, roofZ: roofZ,
-          zFrontTop: zFrontTop, zFrontBot: zFrontBot, zRearTop: zRearTop,
+          fz: fz, rz: rz, halfW: halfW, fullW: fullW, roofY: roofY, roofZ: roofZ,
+          zFrontTop: zFrontTop, zFrontBot: zFrontBot, zRearTop: zRearTop, zRearBot: zRearBot,
+          yFrontTop: yFrontTop, yFrontBot: yFrontBot, yRearTop: yRearTop, yRearBot: yRearBot,
           halfCabBot: halfCabBot, halfCabTop: halfCabTop, sillTopY: sillTopY,
-          floorY: floorY, lenScale: lenScale, widthScale: widthScale
+          floorY: floorY, halfBase: halfBase, lenScale: lenScale, widthScale: widthScale,
+          pBotX: pBotX, pTopX: pTopX, cPW: cPW, bodyTumble: bodyTumble,
+          noseTaper: noseTaperVal, noseCurve: noseCurveVal, tailTaper: tailTaperVal, tailCurve: tailCurveVal,
+          bPillarZ: bPillarZ,
+          frontProfile: frontProfile, rearProfile: rearProfile, frontBevel: 0.052, rearBevel: 0.052,
+          fbProf: fbProf, rbProf: rbProf, fbBevel: fbBevel, rbBevel: rbBevel
         }
       });
       if (c3Res) {
@@ -2960,12 +3037,14 @@
           dims: {
             fz: fz, rz: rz, halfW: halfW, fullW: fullW, floorY: floorY, sillTopY: sillTopY, roofY: roofY,
             cabFrontZ: cabFrontZ, cabRearZ: cabRearZ, halfCabBot: halfCabBot, halfCabTop: halfCabTop, halfBase: halfBase,
-            archWellR: archWellR, lenScale: lenScale, widthScale: widthScale,
+            archWellR: archWellR, archCenterY: archCenterY, lenScale: lenScale, widthScale: widthScale,
             frontBevel: 0.052, rearBevel: 0.052, frontProfile: frontProfile, rearProfile: rearProfile,
             noseStartZ: halfBase + 0.08, noseEndZ: fz + 0.12, noseTaper: noseTaperVal, noseCurve: noseCurveVal,
             noseDrop: isHyper ? 0.072 : (isGt ? 0.062 : 0.052), crownFront: crownFrontVal, crownMinFront: 0.56,
             tailStartZ: -halfBase - 0.06, tailEndZ: rz - 0.06, tailTaper: tailTaperVal, tailCurve: tailCurveVal, crownRear: crownRearVal,
             bodyTumble: bodyTumble,
+            pBotX: pBotX, pTopX: pTopX, cPW: cPW,
+            fbProf: fbProf, rbProf: rbProf, fbBevel: fbBevel, rbBevel: rbBevel,
             cab: { rearBot: cabProfile[0], rearTop: cabProfile[1], frontTop: cabProfile[cabProfile.length - 2], frontBot: cabProfile[cabProfile.length - 1] }
           }
         });
@@ -3282,6 +3361,9 @@
       ? new THREE.MeshStandardMaterial({ color: srgbToLin(rimCfg.lugColor), roughness: 0.38, metalness: 0.65 })
       : chromeMat;
     var spokeGeo = new THREE.BoxGeometry(0.022, spokeLen, spokeThickY);
+    var rearSpokeCount = (rimCfg.rearSpokes) ? Math.max(3, Math.min(20, Math.round(rimCfg.rearSpokes))) : spokeCount;
+    var rearSpokeThickY = (rearSpokeCount !== spokeCount) ? (rearSpokeCount <= 6 && !isRaid ? 0.052 : 0.022) : spokeThickY;
+    var rearSpokeGeo = (rearSpokeCount !== spokeCount) ? new THREE.BoxGeometry(0.022, spokeLen, rearSpokeThickY) : spokeGeo;
     var beadBoltGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.016, 6);
     beadBoltGeo.rotateZ(Math.PI / 2);
 
@@ -3394,10 +3476,12 @@
         spin.add(lugInst);
       }
 
-      // Radios 3D inclinados hacia el centro en 1 solo InstancedMesh por rueda (de 48+ a 4 draw calls!)
-      var spokeInst = new THREE.InstancedMesh(spokeGeo, rimMat, spokeCount);
-      for (var sp = 0; sp < spokeCount; sp++) {
-        var ang = (sp / spokeCount) * Math.PI * 2;
+      // Radios 3D inclinados hacia el centro en 1 solo InstancedMesh por rueda (soporta rearSpokes distinto!)
+      var spCntUse = isFrontW ? spokeCount : rearSpokeCount;
+      var spGeoUse = isFrontW ? spokeGeo : rearSpokeGeo;
+      var spokeInst = new THREE.InstancedMesh(spGeoUse, rimMat, spCntUse);
+      for (var sp = 0; sp < spCntUse; sp++) {
+        var ang = (sp / spCntUse) * Math.PI * 2;
         _wPivotMat.makeRotationX(ang);
         _wDummy.position.set(outX - outSign * 0.014, rimR * 0.54, 0);
         _wDummy.rotation.set(0, 0, outSign * 0.10);
@@ -3584,28 +3668,120 @@
       }
     }
 
+    var detachedParts = {};
+    function getDetachableNode(partKey) {
+      if (partKey === "frontBumper") return parts.frontBumper;
+      if (partKey === "rearBumper")  return parts.rearBumper;
+      if (partKey === "hood")        return parts.hood;
+      if (partKey === "wing")        return parts.wing;
+      if (partKey === "leftPanel")   return parts.leftPanel;
+      if (partKey === "rightPanel")  return parts.rightPanel;
+      if (partKey === "mirrorL")     return (typeof mirL !== "undefined") ? mirL : null;
+      if (partKey === "mirrorR")     return (typeof mirR !== "undefined") ? mirR : null;
+      if (partKey === "wheelFL")     return wheelVisuals.fl ? wheelVisuals.fl.spin : null;
+      if (partKey === "wheelFR")     return wheelVisuals.fr ? wheelVisuals.fr.spin : null;
+      if (partKey === "wheelRL")     return wheelVisuals.rl ? wheelVisuals.rl.spin : null;
+      if (partKey === "wheelRR")     return wheelVisuals.rr ? wheelVisuals.rr.spin : null;
+      return null;
+    }
+
+    function cloneWithoutLights(src) {
+      if (!src || src.isLight || src.isCamera) return null;
+      var copy;
+      if (src.isInstancedMesh) {
+        copy = new THREE.InstancedMesh(src.geometry, src.material, src.count);
+        copy.instanceMatrix.copy(src.instanceMatrix);
+      } else if (src.isMesh) {
+        copy = new THREE.Mesh(src.geometry, src.material);
+      } else {
+        copy = new THREE.Group();
+      }
+      copy.position.copy(src.position);
+      copy.quaternion.copy(src.quaternion);
+      copy.scale.copy(src.scale);
+      copy.castShadow = false;
+      copy.receiveShadow = false;
+      for (var ci = 0; ci < src.children.length; ci++) {
+        var chCopy = cloneWithoutLights(src.children[ci]);
+        if (chCopy) copy.add(chCopy);
+      }
+      return copy;
+    }
+
+    var _detPos = new THREE.Vector3();
+    var _detQuat = new THREE.Quaternion();
+    var _detScale = new THREE.Vector3();
+    function detachPart(partKey, targetScene) {
+      if (detachedParts[partKey]) return null;
+      var node = getDetachableNode(partKey);
+      if (!node || !node.visible) return null;
+      node.updateWorldMatrix(true, false);
+      node.matrixWorld.decompose(_detPos, _detQuat, _detScale);
+      detachedParts[partKey] = true;
+      var debris = null;
+      if (targetScene) {
+        debris = cloneWithoutLights(node);
+        if (debris) {
+          debris.position.copy(_detPos);
+          debris.quaternion.copy(_detQuat);
+          debris.scale.copy(_detScale);
+          debris.visible = true;
+          targetScene.add(debris);
+        }
+      }
+      node.visible = false;
+      return debris;
+    }
+
+    function setDetachedState(map) {
+      if (!map) return;
+      var keys = ["frontBumper", "rearBumper", "hood", "wing", "leftPanel", "rightPanel", "mirrorL", "mirrorR", "wheelFL", "wheelFR", "wheelRL", "wheelRR"];
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var isDet = !!map[k];
+        detachedParts[k] = isDet;
+        var node = getDetachableNode(k);
+        if (node) node.visible = !isDet;
+      }
+    }
+
     function applyDamageVisuals(dmg) {
       dmgSnap = dmg;
       var fD = Math.min(1, dmg.zones.front / 100);
       var rD = Math.min(1, dmg.zones.rear / 100);
       var lD = Math.min(1, dmg.zones.left / 100);
       var rtD = Math.min(1, dmg.zones.right / 100);
+      var mnt = (dmg && dmg.advMounts) ? dmg.advMounts : null;
+      var fbSag = (mnt && mnt.frontBumper < 60) ? ((60 - mnt.frontBumper) / 60) * 0.08 : 0;
+      var rbSag = (mnt && mnt.rearBumper < 60) ? ((60 - mnt.rearBumper) / 60) * 0.08 : 0;
+      var hdPop = (mnt && mnt.hood < 60) ? ((60 - mnt.hood) / 60) * 0.09 : 0;
       frontDamageNorm = fD;
 
-      parts.frontBumper.position.set(fD * 0.05, -fD * 0.06, -fD * 0.12);
-      parts.frontBumper.rotation.set(fD * 0.07, fD * 0.04, -fD * 0.06);
-      parts.hood.position.set(0, fD * 0.015, -fD * 0.02);
-      parts.hood.rotation.set(-fD * 0.045, 0, fD * 0.03);
+      if (!detachedParts.frontBumper) {
+        parts.frontBumper.position.set(fD * 0.05, -fD * 0.06 - fbSag, -fD * 0.12);
+        parts.frontBumper.rotation.set(fD * 0.07 + fbSag * 0.8, fD * 0.04, -fD * 0.06 - fbSag * 1.1);
+      }
+      if (!detachedParts.hood) {
+        parts.hood.position.set(0, fD * 0.015 + hdPop * 0.4, -fD * 0.02);
+        parts.hood.rotation.set(-fD * 0.045 - hdPop * 1.6, 0, fD * 0.03);
+      }
       podGroup.position.set(fD * 0.02, podY - 0.08 - fD * 0.015, podZ - fD * 0.03);
       podGroup.rotation.set(fD * 0.06, fD * 0.04, -fD * 0.05);
 
-      parts.rearBumper.position.set(-rD * 0.05, -rD * 0.06, rD * 0.12);
-      parts.rearBumper.rotation.set(-rD * 0.06, 0, rD * 0.06);
-      if (rD > 0.82) parts.wing.visible = false;
-      else { parts.wing.visible = true; parts.wing.rotation.z = rD * 0.14; }
+      if (!detachedParts.rearBumper) {
+        parts.rearBumper.position.set(-rD * 0.05, -rD * 0.06 - rbSag, rD * 0.12);
+        parts.rearBumper.rotation.set(-rD * 0.06 - rbSag * 0.8, 0, rD * 0.06 + rbSag * 1.1);
+      }
+      if (!detachedParts.wing) {
+        parts.wing.visible = true;
+        parts.wing.rotation.z = rD * 0.16;
+      } else {
+        parts.wing.visible = false;
+      }
 
-      parts.leftPanel.position.x = -lD * 0.07;
-      parts.rightPanel.position.x = rtD * 0.07;
+      if (!detachedParts.leftPanel)  parts.leftPanel.position.x = -lD * 0.07;
+      if (!detachedParts.rightPanel) parts.rightPanel.position.x = rtD * 0.07;
+      if (dmg && dmg.advDetached) setDetachedState(dmg.advDetached);
       updateLightIntensities();
     }
 
@@ -3828,6 +4004,12 @@
     }
 
     function resetVisualDamage() {
+      detachedParts = {};
+      var detKeys = ["frontBumper", "rearBumper", "hood", "wing", "leftPanel", "rightPanel", "mirrorL", "mirrorR", "wheelFL", "wheelFR", "wheelRL", "wheelRR"];
+      for (var dk = 0; dk < detKeys.length; dk++) {
+        var dn = getDetachableNode(detKeys[dk]);
+        if (dn) dn.visible = true;
+      }
       parts.frontBumper.position.set(0, 0, 0); parts.frontBumper.rotation.set(0, 0, 0);
       parts.hood.position.set(0, 0, 0); parts.hood.rotation.set(0, 0, 0);
       podGroup.position.set(0, podY - 0.08, podZ); podGroup.rotation.set(0, 0, 0);
@@ -3934,6 +4116,8 @@
       isLightPodOn: function () { return lightPodOn; },
       applyDamageVisuals: applyDamageVisuals,
       resetVisualDamage: resetVisualDamage,
+      detachPart: detachPart,
+      setDetachedState: setDetachedState,
       cleanDirt: cleanDirt,
       getDirtLevel: function () { return { mud: mudLevel, snow: snowLevel }; },
       setCockpitViewForPass: function (inCock) {
