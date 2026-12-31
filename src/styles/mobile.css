@@ -723,11 +723,20 @@ html .cr-pause-btn.confirm-warn {
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 6px;
+    padding: 0 2px 4px;
     scrollbar-width: none;
     touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
   }
   html .cr-subtabs::-webkit-scrollbar { display: none; }
-  html .cr-subtab { flex: none; white-space: nowrap; min-height: 38px; padding: 6px 12px; }
+  html .cr-subtab { flex: none; white-space: nowrap; min-height: 38px; padding: 6px 12px; scroll-snap-align: start; }
+  html .cr9-settings-scroll {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    overflow-x: hidden;
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
 
   html .cr-seg-btn,
   html .cr-btn,

@@ -11,7 +11,7 @@ if (window.CMR && window.CMR.Registry) {
   "name": "HAGFORS NIGHT MARATHON",
   "subtitle": "4.4 km Noche invernal en Hagfors • Caminos estrechos, placas de hielo, puente Norte y túnel",
   "defaultWeather": "night",
-  "baseHalfWidth": 5.3,
+  "baseHalfWidth": 3.9,
   "fords": [
     {
       "u": 0.371,
@@ -34,56 +34,58 @@ if (window.CMR && window.CMR.Registry) {
     }
   ],
   "targetTimes": {
-    "gold": 152,
-    "silver": 176,
-    "bronze": 204
+    "gold": 173,
+    "silver": 201,
+    "bronze": 233
   },
   "seed": 312,
   "segments": [
     {
       "type": "straight",
-      "length": 185,
-      "turn": -8,
-      "dy": 1.8,
-      "wander": 2.2,
-      "width": 10.6,
-      "rutDepth": 0.58,
-      "forest": 1.9
+      "length": 148,
+      "turn": 0,
+      "dy": -1.4,
+      "wander": 1.5,
+      "width": 8.05,
+      "forest": 1.77,
+      "rutDepth": 0.48,
+      "gripVar": 0.94
     },
     {
       "type": "compound",
-      "length": 455,
-      "dy": 3.0,
-      "forest": 1.9,
-      "rutDepth": 0.6,
+      "length": 452,
+      "dy": -1.1,
       "parts": [
         {
-          "frac": 0.36,
-          "turn": -36,
-          "width": 10.2,
-          "tightens": true
-        },
-        {
-          "frac": 0.3,
-          "turn": 24,
-          "width": 10.6
+          "frac": 0.35,
+          "turn": -46,
+          "width": 8.46
         },
         {
           "frac": 0.34,
-          "turn": -28,
-          "width": 10.0,
+          "turn": 69,
+          "width": 8.19,
           "tightens": true
+        },
+        {
+          "frac": 0.31,
+          "turn": -65,
+          "width": 8.17,
+          "camber": 0.1
         }
-      ]
+      ],
+      "forest": 1.67,
+      "rutDepth": 0.46
     },
     {
-      "type": "straight",
-      "length": 120,
-      "turn": -4,
-      "dy": -0.6,
-      "wander": 1.5,
-      "width": 9.8,
-      "forest": 1.8
+      "type": "chicane",
+      "length": 170,
+      "side": -1,
+      "turn": 4,
+      "dy": 1.4,
+      "width": 7.23,
+      "forest": 1.91,
+      "rutDepth": 0.46
     },
     {
       "type": "bridge",
@@ -95,139 +97,225 @@ if (window.CMR && window.CMR.Registry) {
       "accentColor": 3886435
     },
     {
-      "type": "real_hairpin",
-      "length": 255,
-      "angle": 118,
-      "side": 1,
-      "dy": 3.8,
-      "width": 9.6,
-      "apexPos": 0.46,
-      "apexWiden": 1.7,
-      "camber": -3.6,
-      "valley": -1,
-      "forest": 1.7
-    },
-    {
-      "type": "crest",
-      "length": 315,
-      "turn": 14,
-      "dy": 2.6,
-      "width": 10.6,
-      "crest": 4.6,
-      "crestPos": 0.44,
-      "forest": 1.9
-    },
-    {
       "type": "curve",
-      "length": 265,
-      "turn": 24,
-      "dy": -1.8,
-      "width": 10.4,
-      "dip": 1.7,
-      "dipPos": 0.48,
-      "valley": -1,
-      "rutDepth": 0.62,
-      "forest": 1.8
+      "length": 171,
+      "turn": 79,
+      "dy": 6.9,
+      "width": 8.33,
+      "entry": 0.18,
+      "exit": 0.31,
+      "opens": true,
+      "camber": 0.0,
+      "forest": 1.93,
+      "rutDepth": 0.47
     },
     {
       "type": "compound",
-      "length": 470,
-      "dy": -1.6,
-      "valley": -1,
-      "forest": 1.9,
-      "rutDepth": 0.58,
+      "length": 372,
+      "dy": 4.8,
       "parts": [
         {
-          "frac": 0.34,
-          "turn": 34,
-          "width": 10.4,
-          "opens": true
-        },
-        {
-          "frac": 0.34,
-          "turn": -32,
-          "width": 10.0,
+          "frac": 0.32,
+          "turn": -65,
+          "width": 7.06,
           "tightens": true
         },
         {
-          "frac": 0.32,
-          "turn": 24,
-          "width": 10.4
+          "frac": 0.28,
+          "turn": 59,
+          "width": 7.23,
+          "tightens": true,
+          "camber": 2.1
+        },
+        {
+          "frac": 0.36,
+          "turn": -58,
+          "width": 8.2,
+          "camber": -0.4
         }
-      ]
+      ],
+      "forest": 1.54,
+      "rutDepth": 0.45,
+      "gripVar": 0.9
+    },
+    {
+      "type": "jump",
+      "length": 233,
+      "turn": 9,
+      "dy": -4.0,
+      "crest": 5.6,
+      "crestPos": 0.49,
+      "width": 7.83,
+      "forest": 1.47,
+      "rutDepth": 0.36
+    },
+    {
+      "type": "compound",
+      "length": 387,
+      "dy": -6.4,
+      "parts": [
+        {
+          "frac": 0.28,
+          "turn": 60,
+          "width": 7.1,
+          "camber": 0.1
+        },
+        {
+          "frac": 0.3,
+          "turn": -68,
+          "width": 7.09,
+          "camber": 2.7
+        },
+        {
+          "frac": 0.31,
+          "turn": 64,
+          "width": 8.12,
+          "tightens": true
+        }
+      ],
+      "forest": 1.43,
+      "rutDepth": 0.47
+    },
+    {
+      "type": "curve",
+      "length": 123,
+      "turn": -88,
+      "dy": -6.2,
+      "width": 7.83,
+      "entry": 0.17,
+      "exit": 0.27,
+      "tightens": true,
+      "forest": 1.76,
+      "rutDepth": 0.39,
+      "gripVar": 0.89
     },
     {
       "type": "tunnel",
       "length": 195,
-      "turn": 14,
+      "turn": 0,
       "dy": 1.0,
       "name": "TÚNEL HAGFORS // 195M",
       "style": "stone_portal_amber"
     },
     {
-      "type": "kink",
-      "length": 255,
-      "turn": -22,
-      "dy": -2.6,
-      "width": 10.2,
-      "forest": 1.9,
-      "rutDepth": 0.62
-    },
-    {
-      "type": "curve",
-      "length": 420,
-      "turn": -46,
-      "dy": 2.2,
-      "width": 10.6,
-      "tightens": true,
-      "camber": 3.4,
-      "valley": 1,
-      "forest": 1.7
-    },
-    {
-      "type": "crest",
-      "length": 310,
-      "turn": 10,
-      "dy": -2.6,
-      "width": 10.8,
-      "crest": 5.0,
-      "crestPos": 0.46,
-      "forest": 1.8
-    },
-    {
       "type": "compound",
-      "length": 510,
-      "dy": -2.2,
-      "valley": 1,
-      "forest": 1.7,
+      "length": 410,
+      "dy": -2.7,
       "parts": [
         {
-          "frac": 0.35,
-          "turn": 30,
-          "width": 10.6
+          "frac": 0.31,
+          "turn": 71,
+          "width": 7.04
         },
         {
-          "frac": 0.35,
-          "turn": -28,
-          "width": 10.2,
+          "frac": 0.32,
+          "turn": -55,
+          "width": 7.66,
           "tightens": true
         },
         {
-          "frac": 0.3,
-          "turn": 24,
-          "width": 10.8,
-          "opens": true
+          "frac": 0.36,
+          "turn": 72,
+          "width": 7.18
         }
-      ]
+      ],
+      "forest": 2.01,
+      "rutDepth": 0.37,
+      "gripVar": 0.95
     },
     {
       "type": "curve",
-      "length": 410,
-      "turn": -16,
-      "dy": -3.0,
-      "width": 11.2,
-      "opens": true,
-      "forest": 1.6
+      "length": 153,
+      "turn": -71,
+      "dy": 3.5,
+      "width": 7.87,
+      "entry": 0.2,
+      "exit": 0.18,
+      "forest": 2.21,
+      "rutDepth": 0.39
+    },
+    {
+      "type": "straight",
+      "length": 146,
+      "turn": 0,
+      "dy": 1.1,
+      "wander": 0.9,
+      "width": 7.35,
+      "forest": 1.84,
+      "rutDepth": 0.49,
+      "gripVar": 0.91
+    },
+    {
+      "type": "real_hairpin",
+      "length": 172,
+      "angle": 167,
+      "side": 1,
+      "dy": 6.7,
+      "width": 7.13,
+      "apexPos": 0.45,
+      "apexWiden": 1.28,
+      "camber": 1.6,
+      "forest": 1.68,
+      "rutDepth": 0.38,
+      "gripVar": 0.94,
+      "rockCut": -1
+    },
+    {
+      "type": "curve",
+      "length": 124,
+      "turn": -14,
+      "dy": 3.2,
+      "width": 7.06,
+      "wander": 0,
+      "forest": 1.94,
+      "rutDepth": 0.34
+    },
+    {
+      "type": "real_hairpin",
+      "length": 153,
+      "angle": 173,
+      "side": -1,
+      "dy": 6.4,
+      "width": 7.65,
+      "apexPos": 0.56,
+      "apexWiden": 1.33,
+      "camber": -1.9,
+      "forest": 2.09,
+      "rutDepth": 0.48,
+      "gripVar": 0.91
+    },
+    {
+      "type": "crest",
+      "length": 260,
+      "turn": 28,
+      "dy": 2.5,
+      "crest": 4.0,
+      "crestPos": 0.44,
+      "width": 7.27,
+      "forest": 1.87,
+      "rutDepth": 0.38
+    },
+    {
+      "type": "s_bends",
+      "length": 334,
+      "amp": 36,
+      "cycles": 2,
+      "turn": 20,
+      "dy": -0.7,
+      "width": 7.42,
+      "forest": 1.79,
+      "rutDepth": 0.46,
+      "gripVar": 0.92
+    },
+    {
+      "type": "straight",
+      "length": 163,
+      "turn": 0,
+      "dy": -0.7,
+      "width": 7.43,
+      "wander": 0.6,
+      "forest": 2.14,
+      "rutDepth": 0.4
     }
   ]
 });

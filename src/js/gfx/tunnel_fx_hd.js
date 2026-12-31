@@ -225,8 +225,8 @@
     var isMobTunFx = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
     var wallBounceL = null, wallBounceR = null;
     if (!isMobTunFx) {
-      wallBounceL = new THREE.PointLight(0xfff1d2, 0.0, 22, 1.6);
-      wallBounceR = new THREE.PointLight(0xfff1d2, 0.0, 22, 1.6);
+      wallBounceL = new THREE.PointLight(0xffdfa8, 0.0, 18, 1.85);
+      wallBounceR = new THREE.PointLight(0xffdfa8, 0.0, 18, 1.85);
       wallBounceL.position.set(0, -999, 0);
       wallBounceR.position.set(0, -999, 0);
       wallBounceL.userData.liteOff = true; wallBounceR.userData.liteOff = true;
@@ -261,7 +261,7 @@
 
         var engCtx = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
         var lightsOn = !!(engCtx && engCtx.carVisual && engCtx.carVisual.isLightPodOn && engCtx.carVisual.isLightPodOn());
-        var targetInt = lightsOn ? 0.95 : 0.28;
+        var targetInt = lightsOn ? 0.58 : 0.18;
         wallBounceL.intensity += (targetInt - wallBounceL.intensity) * Math.min(1, dt * 12);
         wallBounceR.intensity += (targetInt - wallBounceR.intensity) * Math.min(1, dt * 12);
       } else {

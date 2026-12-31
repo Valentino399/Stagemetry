@@ -12,7 +12,7 @@
     rally_world: {
       id: "rally_world", name: "MUNDIAL DE RALLY", short: "RALLY",
       category: "wrc", isCircuitSeries: false, laps: null,
-      desc: "Temporada completa oficial en 11 países (tramos de grava, nieve, hielo y asfalto).",
+      desc: "Temporada completa oficial en 13 países (tramos de grava, nieve, hielo y asfalto).",
       calendar: null
     },
     gt3_cup: {
@@ -31,19 +31,19 @@
       id: "street_tour", name: "TOUR STREET / SPORT", short: "STREET",
       category: "street", isCircuitSeries: false, laps: 3,
       desc: "5 fechas mixtas combinando circuitos rápidos y tramos de asfalto de montaña.",
-      calendar: ["cr_c1", "es_ss1", "cr_c3", "de_ss1", "cr_spa"]
+      calendar: ["cr_c1", "es_ss5", "cr_c3", "de_ss2", "cr_spa"]
     },
     classic_legends: {
       id: "classic_legends", name: "COPA CLÁSICOS", short: "CLÁSICOS",
       category: "classic", isCircuitSeries: false, laps: 3,
       desc: "5 pruebas históricas para leyendas de los 70, 80 y 90 en tierra, asfalto y circuito.",
-      calendar: ["mc_ss1", "cr_c3", "fi_ss1", "es_ss2", "cr_c4"]
+      calendar: ["mc_ss4", "cr_c3", "fi_ss5", "ar_ss3", "cr_c4"]
     },
     rally1_modern: {
       id: "rally1_modern", name: "RALLY1 MODERNO", short: "RALLY1",
       category: "rally1", isCircuitSeries: false, laps: null,
       desc: "Serie de 5 grandes rallies de alta velocidad para los Rally1 híbridos de 500 HP.",
-      calendar: ["mc_ss1", "se_ss1", "fi_ss1", "gr_ss1", "jp_ss1"]
+      calendar: ["mc_ss3", "se_ss3", "fi_ss6", "au_ss2", "us_ss1"]
     }
   };
   var SERIES_ORDER = ["rally_world", "gt3_cup", "hyper_endurance", "street_tour", "classic_legends", "rally1_modern"];

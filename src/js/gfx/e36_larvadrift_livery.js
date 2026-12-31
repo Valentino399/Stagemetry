@@ -819,7 +819,7 @@
     // E36 red/smoked horizontal rectangular 3D taillights strictly OUTSIDE trunk patch!
     var tlY = 0.580;
     for (var ts = -1; ts <= 1; ts += 2) {
-      var tp = (CB && CB.evalSculptedFace) ? CB.evalSculptedFace(rearBodyOpts, ts * 0.58 * ws, tlY, 0.018) : [ts * 0.58 * ws, tlY, rz - 0.11];
+      var tp = (CB && CB.evalSculptedFace) ? CB.evalSculptedFace(rearBodyOpts, ts * 0.58 * ws, tlY, 0.024) : [ts * 0.58 * ws, tlY, rz - 0.12];
       var tg = new THREE.Group();
       tg.position.set(tp[0], tp[1], tp[2]);
       tg.rotation.y = ts * -0.07;

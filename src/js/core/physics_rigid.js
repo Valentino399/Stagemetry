@@ -816,7 +816,20 @@
       if (this.landingSettleTimer > 0 && !hbOn) latStiff *= 1.12;
       if (!hbOn) latStiff *= drvFx.latGrip;
 
-      var maxLatAccel = eSurf.muLat * gripBonus * loadGrip * cfg.GRAVITY * 1.18 * downforceGrip * contactFactor;
+      // v6.2.33 — Calibración realista de agarre lateral y deslizamiento combinado para autos de rally/calle/offroad
+      // (antes ~2.25G en grava y ~3.0G en asfalto para Rally1). Los autos de circuito y drift conservan su curva original.
+      var isCircuitCar = (spec.category === "circuit");
+      var isLooseSurf = (surf.id === "gravel" || surf.id === "snow" || surf.id === "grass");
+      var latGMult = isCircuitCar ? 1.18 : (isLooseSurf ? 0.74 : 0.78);
+      if (spec.category !== "drift" && !isCircuitCar) {
+        if (!hbOn) latStiff *= isLooseSurf ? 0.88 : 0.94;
+        var steerAbsP = Math.abs(input.steer);
+        if (!hbOn && steerAbsP > 0.22) {
+          if (brake > 0.30) latGMult *= (1.0 - 0.16 * clamp((brake - 0.30) / 0.70, 0, 1));
+          else if (isLooseSurf && throttle > 0.55) latGMult *= (1.0 - 0.10 * clamp((throttle - 0.55) / 0.45, 0, 1));
+        }
+      }
+      var maxLatAccel = eSurf.muLat * gripBonus * loadGrip * cfg.GRAVITY * latGMult * downforceGrip * contactFactor;
 
       // v5.122 — Autos de DRIFT (category === "drift"): la caída de agarre lateral es progresiva (sin el corte
       // seco del resto) y hay una leve asistencia de contraviraje para poder sostener el derrape con teclado.
@@ -854,6 +867,11 @@
         this._driftLatA = aLeft;
       } else {
         aLeft = clamp(rawLatAccel, -maxLatAccel, maxLatAccel) + slopeAccelLeft;
+        // Subviraje progresivo si el jugador entra muy pasado a alta velocidad sin freno de mano
+        if (!isCircuitCar && !hbOn && this.speedKmh > 100 && Math.abs(rawLatAccel) > maxLatAccel * 0.92) {
+          var overLat = clamp((Math.abs(rawLatAccel) - maxLatAccel * 0.92) / Math.max(2.0, maxLatAccel), 0, 1);
+          this.yawRate *= (1.0 - 0.28 * overLat * clamp(dt * 24.0, 0, 1));
+        }
       }
 
       // Al salir de una curva acelerando con AWD en grava/nieve, pequeño empuje de tracción en línea recta

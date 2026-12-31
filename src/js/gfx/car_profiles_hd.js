@@ -357,11 +357,11 @@
       envMap: env, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -1
     });
     var tailLensMat = new THREE.MeshStandardMaterial({
-      color: 0x7a0c12, roughness: 0.06, metalness: 0.14, transparent: true, opacity: 0.42, depthWrite: false,
-      envMap: env, envMapIntensity: 1.3, polygonOffset: true, polygonOffsetFactor: -1
+      color: 0x3a060a, roughness: 0.05, metalness: 0.16, transparent: true, opacity: 0.22, depthWrite: false,
+      envMap: env, envMapIntensity: 1.4, polygonOffset: true, polygonOffsetFactor: -1
     });
     var drlMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe8f4ff, emissiveIntensity: 1.15, roughness: 0.12 });
-    var amberMat = new THREE.MeshStandardMaterial({ color: 0xff9810, emissive: 0xff7b00, emissiveIntensity: 0.55, roughness: 0.22 });
+    var amberMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0xff6a00, emissiveIntensity: 0.12, roughness: 0.16 });
     var trimMat = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.82, metalness: 0.15 });
     var seamMat = new THREE.MeshBasicMaterial({ color: 0x07080a, transparent: true, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2 });
 
@@ -490,6 +490,7 @@
       var tL = buildTailUnit(1);  tL.position.set( tlX, tlY, tlZ); tL.rotation.y = -0.12;
       var tR = buildTailUnit(-1); tR.position.set(-tlX, tlY, tlZ); tR.rotation.y =  0.12;
       parts.rearBumper.add(tL, tR);
+      out.tailFlarePos = [[tlX, tlY, tlZ - 0.055], [-tlX, tlY, tlZ - 0.055]];
 
       if (st.tail === "lightbar_continuous") {
         var bridge = new THREE.Mesh(new THREE.BoxGeometry(tlX * 1.42, 0.020, 0.024), m.brake);

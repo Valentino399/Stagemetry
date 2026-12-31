@@ -438,6 +438,8 @@ html .crp-bar .cr-nav-strip.cr6-nav-5 .cr-nav-tab.active {
   .cr6-play-txt strong { font-size: 18px; }
   .cr6-quick-btn { padding: 7px 10px; }
   .cr6-quick-btn strong { font-size: 13.5px; }
+  .cr6-hub-foot { margin-top: 4px; padding-top: 6px; gap: 6px; }
+  .cr6-hub-foot .sm-soc-lbl { display: none; }
 }
 @media (max-width: 640px) {
   .cr6-hub.clean { grid-template-columns: 1fr; }

@@ -219,7 +219,7 @@
     var isMobIconic = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
     var numFlareLights = isMobIconic ? 2 : (isIconic ? 6 : 3);
     for (var fl = 0; fl < numFlareLights; fl++) {
-      var rLight = new THREE.PointLight(fl % 2 === 0 ? 0xff1c14 : 0xff4418, 0.0, isIconic ? 58 : 42, 1.32);
+      var rLight = new THREE.PointLight(fl % 2 === 0 ? 0xff1c14 : 0xff4418, 0.0, isIconic ? 34 : 26, 1.75);
       rLight.position.set(0, -999, 0);
       rLight.userData.liteOff = (fl >= 1); // nivel Bajo: una sola luz de bengala
       group.add(rLight);
@@ -916,7 +916,7 @@
             fl.sprite.scale.set(bSc + flicker, bSc + flicker, 1);
             if (fl.aura) {
               var aMul = (isNightNow ? 1.25 : 0.65) + flicker * 0.12;
-              fl.aura.scale.set((bSc * 4.0) * aMul, (bSc * 3.1) * aMul, 1);
+              fl.aura.scale.set((bSc * 2.6) * aMul, (bSc * 2.1) * aMul, 1);
             }
             fl.timer += dt;
             var puffInt = (d2f < 9000) ? (isNightNow ? 0.048 : 0.085) : 0.14;
@@ -939,13 +939,13 @@
           }
         }
         nearFlares.sort(function (a, b) { return a.d2 - b.d2; });
-        var baseInt = isNightNow ? 11.2 : ((pwI.time === "sunset") ? 6.5 : 3.2);
+        var baseInt = isNightNow ? 5.6 : ((pwI.time === "sunset") ? 3.2 : 1.4);
         for (var li = 0; li < flareLights.length; li++) {
           if (li < nearFlares.length) {
             var idxL = nearFlares[li].idx;
             flareLights[li].position.copy(redFlares[idxL].pos);
             flareLights[li].position.y += 0.75;
-            flareLights[li].intensity = baseInt + Math.sin(animT * 28 + li * 1.9) * (isNightNow ? 2.4 : 0.9);
+            flareLights[li].intensity = baseInt + Math.sin(animT * 28 + li * 1.9) * (isNightNow ? 1.1 : 0.45);
           } else {
             flareLights[li].intensity = 0.0;
           }

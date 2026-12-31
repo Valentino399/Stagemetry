@@ -31,6 +31,7 @@
   var aiGroup = null;
   var racers = [];
   var activeTrack = null;
+  var activeStageId = null;
   var activePts = null;
   var totalLen = 1;
   var roadHW = 7.4;
@@ -367,6 +368,7 @@
     aiGroup = null;
     racers = [];
     activeTrack = null;
+    activeStageId = null;
     activePts = null;
     barrierData = null;
     playerHasCrossedStart = false;
@@ -504,6 +506,57 @@
     return (pLap - 1) * totalLen + pDistInLap;
   }
 
+  // v6.2.38 — Reenlaza los rivales existentes al nuevo `track` tras reconstruir gráficos en plena carrera
+  // (conserva posiciones, velocidades, vueltas, modelos, colores y daños sin reiniciar a la grilla!)
+  function rebindTrack(track, stageDef) {
+    if (!track || !track.isCircuit || !track.pts || track.pts.length < 24 || !racers.length) return false;
+    var ctx = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+    var oldTotalLen = totalLen;
+    activeTrack = track;
+    activePts = track.pts;
+    var nWrap = activePts.length - 1;
+    totalLen = (activePts[nWrap] && activePts[nWrap].dist) ? activePts[nWrap].dist : (track.totalLength || oldTotalLen || 5000);
+    roadHW = track.roadHalfWidth || roadHW || 7.4;
+    curvToReal = CURV_UNIT_K / clampN(totalLen / Math.max(1, nWrap), 1.5, 12.0);
+    var sdB = stageDef || track.stageDef || null;
+    if (sdB && sdB.id) activeStageId = sdB.id;
+    barrierData = (sdB && sdB._circuitBarrierOff && sdB._circuitBarrierOff.left && sdB._circuitBarrierOff.right) ? sdB._circuitBarrierOff : null;
+
+    var lenScale = (oldTotalLen > 10 && Math.abs(totalLen - oldTotalLen) > 0.5) ? (totalLen / oldTotalLen) : 1.0;
+    if (ctx && ctx.scene && aiGroup && aiGroup.parent !== ctx.scene) {
+      ctx.scene.add(aiGroup);
+    }
+    if (aiGroup) aiGroup.visible = true;
+
+    var wNow = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrentId)
+      ? window.CMR.WeatherSystem.getCurrentId() : "day";
+    resolveLightMode(wNow);
+
+    for (var i = 0; i < racers.length; i++) {
+      var r = racers[i];
+      if (lenScale !== 1.0) {
+        r.dist *= lenScale;
+        r.startDist *= lenScale;
+      }
+      var cur = sampleNode(activePts, r.dist, _vPos, _vTan, _vRight);
+      r.x = _vPos.x + _vRight.x * r.lat;
+      r.z = _vPos.z + _vRight.z * r.lat;
+      r.y = _vPos.y + 0.05;
+      r.pitch = -Math.asin(Math.max(-0.26, Math.min(0.26, _vTan.y || 0)));
+      r.shadowOn = null;
+      if (r.vis && window.CMR.VisualFX && window.CMR.VisualFX.upgradeCarMaterials) {
+        try { window.CMR.VisualFX.upgradeCarMaterials(r.vis); } catch (eU) {}
+      }
+      syncRacerVisual(r);
+    }
+    shadowTick = 0;
+    if (ctx && ctx.physics) updateShadowLod(ctx.physics);
+    var pEl = ensurePosHud();
+    if (pEl) pEl.style.display = "block";
+    if (typeof lastPlayerPos === "number") setPosText(lastPlayerPos);
+    return true;
+  }
+
   function spawnForTrack(track, stageDef) {
     clear();
     if (!track || !track.isCircuit || !track.pts || track.pts.length < 24) return;
@@ -517,6 +570,7 @@
     roadHW = track.roadHalfWidth || 7.4;
     curvToReal = CURV_UNIT_K / clampN(totalLen / Math.max(1, nWrap), 1.5, 12.0);
     var sdB = stageDef || track.stageDef || null;
+    activeStageId = (sdB && sdB.id) ? sdB.id : ((track && track.id) ? track.id : null);
     barrierData = (sdB && sdB._circuitBarrierOff && sdB._circuitBarrierOff.left && sdB._circuitBarrierOff.right) ? sdB._circuitBarrierOff : null;
 
     var playerSpec = (ctx.physics && ctx.physics.spec)
@@ -631,10 +685,13 @@
     if (window.CMR.TVReplay && window.CMR.TVReplay.isPlaying && window.CMR.TVReplay.isPlaying()) return;
     if (window.CMR.SplitScreen && window.CMR.SplitScreen.isActive && window.CMR.SplitScreen.isActive()) return;
     if (!racers.length || !activePts || !payload || !payload.physics) return;
-    var dt = Math.min(0.05, payload.dt || 0.016);
+    var dt = (typeof payload.simDt === "number" && isFinite(payload.simDt))
+      ? Math.min(0.05, Math.max(0.0, payload.simDt))
+      : Math.min(0.05, payload.dt || 0.016);
     var phys = payload.physics;
     var ctx = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
     var isHold = !!(ctx && ctx.isStartHold && ctx.isStartHold());
+    if (dt <= 0 && !isHold) return;
 
     var tInfo = payload.trackInfo || (activeTrack && activeTrack.query ? activeTrack.query(phys.pos.x, phys.pos.z) : null);
     var playerTotalDist = isHold ? -(10.0 + AI_COUNT * 8.0) : computePlayerTotalDist(phys, tInfo);
@@ -703,13 +760,18 @@
         if (vAllowed < targetSpd) targetSpd = vAllowed;
       }
 
-      // 2. Rubber-banding muy sutil solo después de la largada; nunca supera el tope de la dificultad.
+      // 2. Rubber-banding progresivo (rampas suaves sin escalones bruscos); nunca supera el tope de la dificultad.
       if (r.dist > 50) {
         var gap = r.dist - playerTotalDist;
-        if (gap > 220) targetSpd *= diff.rubberDown;
-        else if (gap > 130) targetSpd *= (1 + diff.rubberDown) * 0.5;
-        else if (gap < -200) targetSpd *= diff.rubberUp;
-        else if (gap < -110) targetSpd *= (1 + diff.rubberUp) * 0.5;
+        if (gap > 110) {
+          var tdR = clampN((gap - 110) / 130, 0, 1);
+          tdR = tdR * tdR * (3 - 2 * tdR);
+          targetSpd *= 1.0 + (diff.rubberDown - 1.0) * tdR;
+        } else if (gap < -90) {
+          var tuR = clampN((-90 - gap) / 130, 0, 1);
+          tuR = tuR * tuR * (3 - 2 * tuR);
+          targetSpd *= 1.0 + (diff.rubberUp - 1.0) * tuR;
+        }
       }
       targetSpd = Math.min(targetSpd, r.speedCap);
       // Ya cruzó la bandera a cuadros: vuelta de enfriamiento.
@@ -795,8 +857,8 @@
         var launchK = startPhase ? (1.0 - r.idx * 0.012) : 1.0;
         r.speed = Math.min(targetSpd, r.speed + r.accel * launchK * dt * (1.0 - 0.34 * (r.speed / Math.max(1, r.topSpeed))));
       } else {
-        // Frenada progresiva: proporcional al exceso de velocidad, hasta el máximo del auto.
-        var brakeNow = Math.min(r.brakeDecel, 5.0 + (-dv) * 3.4);
+        // Frenada progresiva desde 0 (sin escalón brusco de 5 m/s² que genere tirones al igualar velocidad)
+        var brakeNow = Math.min(r.brakeDecel, (-dv) * 3.8 + Math.min(4.0, (-dv) * 1.4));
         r.speed = Math.max(targetSpd, r.speed - brakeNow * dt);
       }
       // Luces de freno con histéresis (no parpadean cuadro a cuadro)
@@ -861,10 +923,10 @@
       }
 
       var latRate = (latStep / Math.max(0.001, dt));
-      // Curvatura filtrada: evita vibraciones de dirección, balanceo y guiñada entre nodos de la spline.
-      r.curvS += (cur.curvature - r.curvS) * Math.min(1, dt * 5.0);
+      // Curvatura filtrada exponencialmente (independiente del framerate)
+      r.curvS += (cur.curvature - r.curvS) * (1 - Math.exp(-5.0 * dt));
       var targetSteer = Math.max(-0.42, Math.min(0.42, -latRate * 0.060 + r.curvS * 1.1 + clampN(r.spinAngle * 0.9, -0.42, 0.42)));
-      r.steer += (targetSteer - r.steer) * Math.min(1, dt * 7.0);
+      r.steer += (targetSteer - r.steer) * (1 - Math.exp(-7.0 * dt));
 
       // 5. Posición 3D inicial
       cur = sampleNode(activePts, r.dist, _vPos, _vTan, _vRight);
@@ -877,15 +939,16 @@
       var dy = targetYaw - r.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
-      // Con trompo activo la guiñada responde rápido; en manejo normal va filtrada para que no vibre.
-      r.yaw += dy * Math.min(1, dt * ((Math.abs(r.spinAngle) > 0.02 || r.recoverTimer > 0) ? 10.0 : 8.0));
+      // Con trompo activo la guiñada responde rápido; en manejo normal va filtrada exponencialmente.
+      var yawK = (Math.abs(r.spinAngle) > 0.02 || r.recoverTimer > 0) ? 10.0 : 8.0;
+      r.yaw += dy * (1 - Math.exp(-yawK * dt));
       var targetRoll = Math.max(-0.09, Math.min(0.09, r.curvS * r.speed * 0.0035 + r.latVel * 0.012 - latRate * 0.004));
-      r.roll += (targetRoll - r.roll) * Math.min(1, dt * 5.0);
+      r.roll += (targetRoll - r.roll) * (1 - Math.exp(-5.0 * dt));
       // Cabeceo según la aceleración longitudinal real filtrada (frenar hunde la trompa, acelerar la levanta)
       var accNow = (r.speed - spdBefore) / Math.max(0.001, dt);
-      r.accS += (accNow - r.accS) * Math.min(1, dt * 4.0);
+      r.accS += (accNow - r.accS) * (1 - Math.exp(-4.0 * dt));
       var targetBodyPitch = clampN(-r.accS * 0.0016, -0.016, 0.028);
-      r.bodyPitch += (targetBodyPitch - r.bodyPitch) * Math.min(1, dt * 5.0);
+      r.bodyPitch += (targetBodyPitch - r.bodyPitch) * (1 - Math.exp(-5.0 * dt));
       r.wheelRot += (r.speed / Math.max(0.25, r.rw)) * dt;
 
       // 6. Colisión de 2 esferas (trompa + cola) contra el jugador — broad-phase evita crear arrays lejos del jugador
@@ -1235,7 +1298,16 @@
     window.CMR.Events.on("stage:loaded", function (data) {
       if (window.CMR.SplitScreen && window.CMR.SplitScreen.isActive && window.CMR.SplitScreen.isActive()) { clear(); return; }
       if (data && data.track && data.track.isCircuit) {
-        if (data.reused && data.preserved && racers.length === AI_COUNT) return;
+        var sameId = !activeStageId || !data.id || activeStageId === data.id;
+        if (data.preserved && racers.length > 0 && sameId) {
+          if (!data.reused || activeTrack !== data.track) {
+            rebindTrack(data.track, data.stageDef);
+          } else {
+            var wRe = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrentId) ? window.CMR.WeatherSystem.getCurrentId() : "day";
+            setWeather(wRe);
+          }
+          return;
+        }
         spawnForTrack(data.track, data.stageDef);
       } else {
         clear();

@@ -11,7 +11,7 @@ if (window.CMR && window.CMR.Registry) {
   "name": "VÄRMLAND SNOWWAY PRO",
   "subtitle": "4.8 km Nieve & Hielo en bosque boreal • Bancos destructibles, 2 puentes helados y Gran Rasante",
   "defaultWeather": "snowfall",
-  "baseHalfWidth": 5.5,
+  "baseHalfWidth": 3.9,
   "fords": [
     {
       "u": 0.301,
@@ -34,70 +34,79 @@ if (window.CMR && window.CMR.Registry) {
     }
   ],
   "targetTimes": {
-    "gold": 164,
-    "silver": 190,
-    "bronze": 220
+    "gold": 187,
+    "silver": 217,
+    "bronze": 251
   },
   "seed": 311,
   "segments": [
     {
       "type": "straight",
-      "length": 205,
-      "turn": 8,
-      "dy": 2.4,
-      "wander": 2.4,
-      "width": 11.2,
-      "rutDepth": 0.56,
-      "forest": 1.8
+      "length": 162,
+      "turn": 0,
+      "dy": -0.8,
+      "wander": 0.8,
+      "width": 8.59,
+      "forest": 1.77,
+      "rutDepth": 0.42
     },
     {
-      "type": "compound",
-      "length": 465,
-      "dy": 3.6,
-      "forest": 1.9,
-      "rutDepth": 0.58,
-      "undulation": 0.52,
-      "parts": [
-        {
-          "frac": 0.34,
-          "turn": 34,
-          "width": 10.6,
-          "tightens": true,
-          "camber": -2.6
-        },
-        {
-          "frac": 0.28,
-          "turn": -24,
-          "width": 11.0
-        },
-        {
-          "frac": 0.38,
-          "turn": 32,
-          "width": 10.2,
-          "tightens": true
-        }
-      ]
+      "type": "curve",
+      "length": 146,
+      "turn": -46,
+      "dy": 5.3,
+      "width": 8.37,
+      "entry": 0.23,
+      "exit": 0.22,
+      "tightens": true,
+      "forest": 1.88,
+      "rutDepth": 0.43
+    },
+    {
+      "type": "jump",
+      "length": 261,
+      "turn": 11,
+      "dy": -1.1,
+      "crest": 6.7,
+      "crestPos": 0.45,
+      "width": 8.7,
+      "forest": 2.1,
+      "rutDepth": 0.41
+    },
+    {
+      "type": "curve",
+      "length": 140,
+      "turn": 81,
+      "dy": 2.7,
+      "width": 8.3,
+      "entry": 0.23,
+      "exit": 0.24,
+      "camber": -0.9,
+      "forest": 1.73,
+      "rutDepth": 0.44
+    },
+    {
+      "type": "curve",
+      "length": 157,
+      "turn": -71,
+      "dy": -1.5,
+      "width": 7.18,
+      "entry": 0.19,
+      "exit": 0.26,
+      "camber": -2.8,
+      "forest": 2.31,
+      "rutDepth": 0.35
     },
     {
       "type": "crest",
-      "length": 295,
-      "turn": -12,
-      "dy": 1.8,
-      "width": 10.8,
-      "crest": 4.4,
-      "crestPos": 0.45,
-      "valley": 1,
-      "forest": 1.7
-    },
-    {
-      "type": "straight",
-      "length": 135,
-      "turn": -4,
-      "dy": -0.8,
-      "wander": 1.6,
-      "width": 10.2,
-      "valley": 1,
-      "forest": 1.7
+      "length": 200,
+      "turn": 32,
+      "dy": 0.8,
+      "crest": 5.2,
+      "crestPos": 0.46,
+      "width": 8.58,
+      "forest": 2.03,
+      "rutDepth": 0.42
     },
     {
       "type": "bridge",
@@ -109,121 +118,167 @@ if (window.CMR && window.CMR.Registry) {
       "accentColor": 9381928
     },
     {
-      "type": "curve",
-      "length": 360,
-      "turn": 46,
-      "dy": 2.4,
-      "width": 10.6,
-      "tightens": true,
-      "dip": 1.8,
-      "dipPos": 0.46,
-      "rutDepth": 0.62,
-      "forest": 2.0
+      "type": "straight",
+      "length": 192,
+      "turn": 0,
+      "dy": 1.9,
+      "wander": 1.2,
+      "width": 8.33,
+      "forest": 1.49,
+      "rutDepth": 0.34,
+      "gripVar": 0.91
     },
     {
-      "type": "straight",
-      "length": 145,
-      "turn": 6,
-      "dy": 1.4,
-      "wander": 1.8,
-      "width": 10.4,
-      "rockCut": -1,
-      "forest": 1.9
+      "type": "compound",
+      "length": 351,
+      "dy": -2.3,
+      "parts": [
+        {
+          "frac": 0.52,
+          "turn": -53,
+          "width": 8.46,
+          "opens": true
+        },
+        {
+          "frac": 0.46,
+          "turn": 67,
+          "width": 7.84,
+          "tightens": true
+        }
+      ],
+      "forest": 1.88,
+      "rutDepth": 0.37,
+      "gripVar": 0.93
     },
     {
       "type": "tunnel",
       "length": 185,
-      "turn": -12,
+      "turn": 0,
       "dy": 1.0,
       "name": "GALERÍA ANTI-ALUDES VÄRMLAND // 185M",
       "style": "avalanche_gallery",
       "openSide": -1
     },
     {
-      "type": "compound",
-      "length": 540,
-      "dy": -3.4,
-      "valley": -1,
-      "forest": 1.9,
-      "rutDepth": 0.6,
-      "parts": [
-        {
-          "frac": 0.3,
-          "turn": -38,
-          "width": 10.4,
-          "tightens": true,
-          "camber": 2.8
-        },
-        {
-          "frac": 0.36,
-          "turn": 30,
-          "width": 10.8,
-          "opens": true
-        },
-        {
-          "frac": 0.34,
-          "turn": -30,
-          "width": 10.2,
-          "tightens": true
-        }
-      ]
+      "type": "crest",
+      "length": 218,
+      "turn": 19,
+      "dy": 2.7,
+      "crest": 4.4,
+      "crestPos": 0.55,
+      "width": 7.52,
+      "forest": 1.75,
+      "rutDepth": 0.46
+    },
+    {
+      "type": "s_bends",
+      "length": 328,
+      "amp": 38,
+      "cycles": 2,
+      "turn": -16,
+      "dy": 2.1,
+      "width": 8.59,
+      "forest": 1.7,
+      "rutDepth": 0.42,
+      "rockCut": -1
+    },
+    {
+      "type": "straight",
+      "length": 142,
+      "turn": 0,
+      "dy": -1.3,
+      "wander": 0.9,
+      "width": 8.05,
+      "forest": 1.63,
+      "rutDepth": 0.35
     },
     {
       "type": "real_hairpin",
-      "length": 255,
-      "angle": 116,
+      "length": 159,
+      "angle": 153,
       "side": -1,
-      "dy": 2.6,
-      "width": 9.8,
-      "apexPos": 0.45,
-      "apexWiden": 1.8,
+      "dy": -4.9,
+      "width": 7.5,
+      "apexPos": 0.58,
+      "apexWiden": 1.05,
       "camber": 3.8,
-      "forest": 1.8
+      "forest": 1.48,
+      "rutDepth": 0.42,
+      "gripVar": 0.9
     },
     {
-      "type": "crest",
-      "length": 325,
-      "turn": 14,
-      "dy": 2.4,
-      "width": 10.8,
-      "crest": 5.0,
-      "crestPos": 0.48,
-      "forest": 1.7
+      "type": "straight",
+      "length": 150,
+      "turn": 0,
+      "dy": -3.7,
+      "width": 7.46,
+      "wander": 0.6,
+      "forest": 1.78,
+      "rutDepth": 0.45
     },
     {
-      "type": "kink",
-      "length": 245,
-      "turn": 22,
-      "dy": -3.2,
-      "width": 10.4,
-      "valley": -1,
-      "rutDepth": 0.58
+      "type": "real_hairpin",
+      "length": 160,
+      "angle": 157,
+      "side": 1,
+      "dy": -5.6,
+      "width": 6.85,
+      "apexPos": 0.43,
+      "apexWiden": 0.96,
+      "camber": -1.7,
+      "forest": 1.77,
+      "rutDepth": 0.41
     },
     {
       "type": "compound",
-      "length": 520,
-      "dy": -3.6,
-      "forest": 1.9,
-      "rutDepth": 0.56,
+      "length": 384,
+      "dy": 1.4,
       "parts": [
         {
-          "frac": 0.36,
-          "turn": -28,
-          "width": 10.6
+          "frac": 0.33,
+          "turn": -74,
+          "width": 7.88,
+          "tightens": true
         },
         {
-          "frac": 0.28,
-          "turn": 24,
-          "width": 11.0,
-          "opens": true
+          "frac": 0.32,
+          "turn": 54,
+          "width": 7.52
         },
         {
-          "frac": 0.36,
-          "turn": -24,
-          "width": 10.2,
+          "frac": 0.29,
+          "turn": -50,
+          "width": 7.1,
           "tightens": true
         }
-      ]
+      ],
+      "forest": 1.99,
+      "rutDepth": 0.49,
+      "gripVar": 0.92
+    },
+    {
+      "type": "straight",
+      "length": 220,
+      "turn": 3,
+      "dy": 1.3,
+      "wander": 1.7,
+      "width": 8.55,
+      "forest": 2.05,
+      "rutDepth": 0.36
+    },
+    {
+      "type": "curve",
+      "length": 124,
+      "turn": 70,
+      "dy": 3.0,
+      "width": 7.69,
+      "entry": 0.19,
+      "exit": 0.19,
+      "tightens": true,
+      "forest": 1.88,
+      "rutDepth": 0.35,
+      "gripVar": 0.91,
+      "rockCut": -1
     },
     {
       "type": "bridge",
@@ -235,23 +290,39 @@ if (window.CMR && window.CMR.Registry) {
       "accentColor": 4994856
     },
     {
-      "type": "crest",
-      "length": 350,
-      "turn": 8,
-      "dy": -1.8,
-      "width": 11.4,
-      "crest": 6.2,
-      "crestPos": 0.44,
-      "forest": 1.8
+      "type": "s_bends",
+      "length": 334,
+      "amp": 34,
+      "cycles": 2,
+      "turn": -16,
+      "dy": 0.2,
+      "width": 7.53,
+      "forest": 1.64,
+      "rutDepth": 0.5,
+      "gripVar": 0.91
     },
     {
-      "type": "curve",
-      "length": 440,
-      "turn": -24,
-      "dy": -2.4,
-      "width": 11.6,
-      "opens": true,
-      "forest": 1.6
+      "type": "jump",
+      "length": 221,
+      "turn": -2,
+      "dy": -1.7,
+      "crest": 5.9,
+      "crestPos": 0.46,
+      "width": 8.79,
+      "forest": 2.39,
+      "rutDepth": 0.36,
+      "valley": 1
+    },
+    {
+      "type": "straight",
+      "length": 234,
+      "turn": -11.0,
+      "dy": -0.6,
+      "width": 8.57,
+      "wander": 0.6,
+      "forest": 1.76,
+      "rutDepth": 0.43,
+      "gripVar": 0.95
     }
   ]
 });

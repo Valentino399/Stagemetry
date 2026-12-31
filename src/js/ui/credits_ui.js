@@ -192,13 +192,112 @@
     ].join("\n");
   }
 
+  // v6.2.34 — Donaciones y apoyo voluntario (solo dentro del juego).
+  // Para activar Ualá en pesos, completá `ualaAlias` (ej. "stagemetry.dev").
+  var SUPPORT_CONFIG = {
+    paypalUrl: "https://www.paypal.com/ncp/payment/AWHKQPKLF7MMY",
+    ualaAlias: "Stagemetry.game",
+    ualaHolder: "Valentino Lorenti"
+  };
+
+  var HEART_SVG = '<svg class="sm-sup-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+  var PAYPAL_SVG = '<svg class="crd-sup-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.08 20.5H4.4a.65.65 0 0 1-.64-.76l2.43-15.4A1 1 0 0 1 7.18 3.5h5.84c2.88 0 4.65 1.38 4.24 4.02-.45 2.91-2.42 4.48-5.48 4.48H9.52l-1.15 7.36a.65.65 0 0 1-.64.56h-.65zm4.1-11.2h1.68c1.58 0 2.54-.72 2.77-2.2.2-1.26-.52-1.88-1.95-1.88H9.88l-.64 4.08h1.94zm5.92 1.38c1.72.44 2.58 1.62 2.24 3.78-.42 2.66-2.24 4.04-5.02 4.04h-1.84l-.72 4.55a.55.55 0 0 1-.54.45H9.1a.45.45 0 0 1-.44-.52l.82-5.18h2.52c2.82 0 4.78-1.48 5.26-4.46.12-.74.08-1.44-.16-2.66z"/></svg>';
+  var BANK_SVG = '<svg class="crd-sup-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6"/><path d="M4 10h16"/><path d="M6 10v8"/><path d="M10 10v8"/><path d="M14 10v8"/><path d="M18 10v8"/><path d="M3 20h18"/></svg>';
+
+  function renderSupportButton(extraClass, labelText, idAttr) {
+    if (!SUPPORT_CONFIG.paypalUrl && !SUPPORT_CONFIG.ualaAlias) return "";
+    var cls = "sm-sup-btn" + (extraClass ? (" " + esc(extraClass)) : "");
+    var idPart = idAttr ? (' id="' + esc(idAttr) + '"') : '';
+    var lbl = labelText ? esc(labelText) : "DONACIONES";
+    return '<button type="button" class="' + cls + '"' + idPart + ' data-go-sec="support" aria-label="Donaciones y apoyo a Stagemetry">' + HEART_SVG + '<span>' + lbl + '</span></button>';
+  }
+
+  function renderAliasChip(extraClass) {
+    if (!SUPPORT_CONFIG.ualaAlias) return "";
+    var cls = "sm-alias-chip" + (extraClass ? (" " + esc(extraClass)) : "");
+    var alias = esc(SUPPORT_CONFIG.ualaAlias);
+    return '<button type="button" class="' + cls + '" data-copy-alias="' + alias + '" title="Copiar alias Ual\u00e1: ' + alias + '" aria-label="Copiar alias Ual\u00e1 ' + alias + '"><span class="sm-alias-k">UAL\u00c1</span><code class="sm-alias-v">' + alias + '</code><span class="sm-alias-act" data-copy-label="1">COPIAR</span></button>';
+  }
+
+  function renderSupportSection(hideRule) {
+    var cards = [];
+    if (SUPPORT_CONFIG.paypalUrl) {
+      cards.push([
+        '<div class="crd-sup-card is-paypal">',
+        '  <div class="crd-sup-head">',
+        '    <span class="crd-sup-icon">' + PAYPAL_SVG + '</span>',
+        '    <div class="crd-sup-meta">',
+        '      <span>INTERNACIONAL · USD</span>',
+        '      <strong>PAYPAL</strong>',
+        '    </div>',
+        '  </div>',
+        '  <p class="crd-sup-desc">Aporte con monto libre y seguro a través de PayPal. Se abre en una pestaña nueva.</p>',
+        '  <div class="crd-sup-act">',
+        '    <a class="crd-sup-cta is-paypal" href="' + esc(SUPPORT_CONFIG.paypalUrl) + '" target="_blank" rel="noopener noreferrer">DONAR CON PAYPAL &#8599;</a>',
+        '  </div>',
+        '</div>'
+      ].join("\n"));
+    }
+    if (SUPPORT_CONFIG.ualaAlias) {
+      cards.push([
+        '<div class="crd-sup-card is-uala">',
+        '  <div class="crd-sup-head">',
+        '    <span class="crd-sup-icon">' + BANK_SVG + '</span>',
+        '    <div class="crd-sup-meta">',
+        '      <span>ARGENTINA · TRANSFERENCIA ARS</span>',
+        '      <strong>UALÁ</strong>',
+        '    </div>',
+        '  </div>',
+        '  <p class="crd-sup-desc">Transferencia directa en pesos desde cualquier banco o billetera.' + (SUPPORT_CONFIG.ualaHolder ? (' Titular: <b>' + esc(SUPPORT_CONFIG.ualaHolder) + '</b>.') : '') + '</p>',
+        '  <div class="crd-alias-box">',
+        '    <div class="crd-alias-meta"><small>ALIAS CVU</small><code>' + esc(SUPPORT_CONFIG.ualaAlias) + '</code></div>',
+        '    <button type="button" class="crd-copy-btn" data-copy-alias="' + esc(SUPPORT_CONFIG.ualaAlias) + '">COPIAR</button>',
+        '  </div>',
+        '</div>'
+      ].join("\n"));
+    }
+    if (!cards.length) return "";
+    var gridCls = "crd-sup-grid" + (cards.length === 1 ? " is-single" : "");
+    return [
+      '<section class="crd-support">',
+      (!hideRule ? '  <div class="crd-section-rule"><span>APOYAR EL PROYECTO · DONACIONES</span></div>' : ''),
+      '  <p class="crd-sup-lead">Stagemetry es un proyecto indie 100 % gratuito y sin descargas. Si te gusta jugarlo, podés dar una mano de forma voluntaria para bancar el dominio, las mejoras y las próximas actualizaciones.</p>',
+      '  <div class="' + gridCls + '">' + cards.join("\n") + '</div>',
+      '  <p class="crd-sup-note">El apoyo es totalmente opcional. Todo el contenido del juego sigue siendo gratuito.</p>',
+      '</section>'
+    ].join("\n");
+  }
+
+  function renderSupportScreen(isInline) {
+    return [
+      '<div class="crd-screen crd-support-screen' + (isInline ? ' inline' : '') + '">',
+      '  <div class="crd-grid-deco" aria-hidden="true"></div>',
+      '  <div class="crd-inner">',
+      '    <header class="crd-hero crd-hero-compact">',
+      '      <div class="crd-badge">APOYO VOLUNTARIO · STAGEMETRY</div>',
+      '      <h1 class="crd-sup-title">DONACIONES</h1>',
+      '      <div class="crd-bar" aria-hidden="true"><i></i><b></b></div>',
+      '    </header>',
+      '    ' + renderSupportSection(true),
+      '    <footer class="crd-foot crd-foot-wrap">',
+      '      <span>GRACIAS POR BANCAR EL PROYECTO</span>',
+      '      <div class="crd-foot-acts">',
+      (!isInline ? '        <button type="button" class="cr6-btn" data-go-sec="credits">VER CRÉDITOS</button>' : ''),
+      (!isInline ? '        <button type="button" class="cr6-btn" data-go-sec="home">&#8592; VOLVER AL HUB</button>' : ''),
+      '      </div>',
+      '    </footer>',
+      '  </div>',
+      '</div>'
+    ].join("\n");
+  }
+
   function renderCreditsScreen(isInline) {
     return [
       '<div class="crd-screen' + (isInline ? ' inline' : '') + '">',
       '  <div class="crd-grid-deco" aria-hidden="true"></div>',
       '  <div class="crd-inner">',
       '    <header class="crd-hero">',
-      '      <div class="crd-badge">OFFICIAL CREDITS · v' + esc((window.CMR && window.CMR.version) || "6.2.26") + '</div>',
+      '      <div class="crd-badge">OFFICIAL CREDITS · v' + esc((window.CMR && window.CMR.version) || "6.2.38") + '</div>',
       '      <h1 class="crd-title"><img class="crd-title-logo" src="assets/logo-wordmark-v3.svg" alt="STAGEMETRY" width="916" height="276" draggable="false" onerror="this.style.display=\x27none\x27;if(this.nextElementSibling)this.nextElementSibling.style.display=\x27inline\x27;" /><span class="crd-title-fb" style="display:none">STAGE<span>METRY</span></span></h1>',
       '      <div class="crd-bar" aria-hidden="true"><i></i><b></b></div>',
       '    </header>',
@@ -210,6 +309,7 @@
       '    </div>',
       '    ' + renderSponsorsSection(),
       '    ' + renderSpecialThanksSection(),
+      '    ' + renderSupportSection(false),
       '    ' + renderSocialSection(),
       '    ' + renderMusicSection(),
       '    <footer class="crd-foot">',
@@ -222,7 +322,12 @@
   }
 
   window.CMR.CreditsUI = {
+    SUPPORT_CONFIG: SUPPORT_CONFIG,
     render: renderCreditsScreen,
+    renderSupportSection: renderSupportSection,
+    renderSupportScreen: renderSupportScreen,
+    renderSupportButton: renderSupportButton,
+    renderAliasChip: renderAliasChip,
     renderSponsorsSection: renderSponsorsSection,
     renderSpecialThanksSection: renderSpecialThanksSection,
     renderSocialSection: renderSocialSection,

@@ -8,43 +8,64 @@ if (window.CMR && window.CMR.Registry) {
   "country": "uk",
   "code": "UK // SS3",
   "name": "CARDIFF CROSSROADS",
-  "subtitle": "4.4 km Gales • Rotonda rural británica hacia pueblo y granjas, bosque húmedo y puente de piedra",
+  "subtitle": "3.1 km Gales • Rotonda rural británica hacia pueblo y granjas, bosque húmedo y puente de piedra",
   "defaultWeather": "overcast",
   "surface": "gravel",
   "biome": "uk_wales_forest",
-  "baseHalfWidth": 5.05,
+  "baseHalfWidth": 4.2,
   "targetTimes": {
-    "gold": 144,
-    "silver": 166,
-    "bronze": 192
+    "gold": 166,
+    "silver": 191,
+    "bronze": 221
   },
   "seed": 6033,
   "segments": [
     {
       "type": "straight",
-      "length": 240,
-      "turn": 4,
-      "dy": 1.2,
-      "wander": 0.7,
-      "width": 10.2,
-      "forest": 0.9
+      "length": 161,
+      "turn": 0,
+      "dy": -1.1,
+      "wander": 0.9,
+      "width": 6.99,
+      "forest": 2.89,
+      "rutDepth": 0.65,
+      "gripVar": 0.89,
+      "valley": 1
     },
     {
       "type": "curve",
-      "length": 230,
-      "turn": -42,
-      "dy": 1.8,
-      "width": 9.8,
-      "forest": 0.85
+      "length": 122,
+      "turn": -46,
+      "dy": -0.7,
+      "width": 6.91,
+      "entry": 0.28,
+      "exit": 0.24,
+      "opens": true,
+      "camber": -2.3,
+      "forest": 2.49,
+      "rutDepth": 0.56
     },
     {
-      "type": "straight",
-      "length": 195,
-      "turn": 0,
-      "dy": 0.4,
-      "wander": 0.4,
-      "width": 10.2,
-      "forest": 0.25
+      "type": "curve",
+      "length": 147,
+      "turn": 81,
+      "dy": -3.2,
+      "width": 7.81,
+      "entry": 0.29,
+      "exit": 0.32,
+      "tightens": true,
+      "forest": 2.26,
+      "rutDepth": 0.65
+    },
+    {
+      "type": "curve",
+      "length": 244,
+      "turn": -29.8,
+      "dy": 0.8,
+      "width": 7.75,
+      "wander": 0,
+      "forest": 2.48,
+      "rutDepth": 0.62
     },
     {
       "type": "roundabout",
@@ -59,12 +80,26 @@ if (window.CMR && window.CMR.Registry) {
     },
     {
       "type": "straight",
-      "length": 260,
-      "turn": 6,
-      "dy": 2.0,
-      "wander": 0.7,
-      "width": 10.0,
-      "forest": 0.7
+      "length": 165,
+      "turn": 0,
+      "dy": -1.9,
+      "wander": 0.8,
+      "width": 7.58,
+      "forest": 2.5,
+      "rutDepth": 0.49,
+      "gripVar": 0.89
+    },
+    {
+      "type": "jump",
+      "length": 198,
+      "turn": 7,
+      "dy": -3.6,
+      "crest": 5.0,
+      "crestPos": 0.46,
+      "width": 6.99,
+      "forest": 2.65,
+      "rutDepth": 0.53,
+      "gripVar": 0.87
     },
     {
       "type": "bridge",
@@ -75,65 +110,102 @@ if (window.CMR && window.CMR.Registry) {
       "style": "stone_arch"
     },
     {
-      "type": "compound",
-      "length": 480,
-      "dy": 3.4,
-      "forest": 1.15,
-      "parts": [
-        {
-          "frac": 0.34,
-          "turn": 48,
-          "width": 9.6,
-          "tightens": true
-        },
-        {
-          "frac": 0.32,
-          "turn": -44,
-          "width": 9.6
-        },
-        {
-          "frac": 0.34,
-          "turn": 34,
-          "width": 9.8
-        }
-      ]
-    },
-    {
-      "type": "straight",
-      "length": 240,
-      "turn": -4,
-      "dy": -1.6,
-      "wander": 0.6,
-      "width": 10.0,
-      "forest": 0.8
-    },
-    {
       "type": "curve",
-      "length": 230,
-      "turn": 56,
-      "dy": 1.2,
-      "width": 9.6,
-      "junction": true,
-      "forest": 0.45
+      "length": 140,
+      "turn": -53,
+      "dy": -6.3,
+      "width": 7.67,
+      "entry": 0.23,
+      "exit": 0.28,
+      "camber": 2.3,
+      "forest": 2.31,
+      "rutDepth": 0.61,
+      "rockCut": 1
     },
     {
       "type": "s_bends",
-      "length": 430,
-      "turn": -14,
-      "amp": 26,
-      "cycles": 2,
-      "dy": 1.4,
-      "width": 9.8,
-      "forest": 0.95
+      "length": 343,
+      "amp": 44,
+      "cycles": 3,
+      "turn": 11,
+      "dy": 3.3,
+      "width": 6.76,
+      "forest": 2.4,
+      "rutDepth": 0.64,
+      "gripVar": 0.84
     },
     {
       "type": "straight",
-      "length": 280,
+      "length": 145,
       "turn": 0,
-      "dy": -0.8,
+      "dy": 2.2,
+      "wander": 0.9,
+      "width": 6.7,
+      "forest": 2.39,
+      "rutDepth": 0.62,
+      "gripVar": 0.86
+    },
+    {
+      "type": "real_hairpin",
+      "length": 147,
+      "angle": 172,
+      "side": 1,
+      "dy": 5.0,
+      "width": 7.05,
+      "apexPos": 0.58,
+      "apexWiden": 1.1,
+      "camber": -0.4,
+      "forest": 2.35,
+      "rutDepth": 0.6,
+      "gripVar": 0.87
+    },
+    {
+      "type": "straight",
+      "length": 132,
+      "turn": 0,
+      "dy": 4.7,
+      "width": 6.92,
+      "wander": 0.9,
+      "forest": 2.53,
+      "rutDepth": 0.49,
+      "rockCut": -1
+    },
+    {
+      "type": "real_hairpin",
+      "length": 157,
+      "angle": 145,
+      "side": -1,
+      "dy": 4.5,
+      "width": 6.98,
+      "apexPos": 0.49,
+      "apexWiden": 1.09,
+      "camber": 2.5,
+      "forest": 2.34,
+      "rutDepth": 0.52,
+      "gripVar": 0.92
+    },
+    {
+      "type": "jump",
+      "length": 239,
+      "turn": 3,
+      "dy": -2.9,
+      "crest": 6.2,
+      "crestPos": 0.48,
+      "width": 7.95,
+      "forest": 2.41,
+      "rutDepth": 0.61,
+      "gripVar": 0.82
+    },
+    {
+      "type": "straight",
+      "length": 244,
+      "turn": 4.2,
+      "dy": -1.1,
+      "width": 7.46,
       "wander": 0.6,
-      "width": 10.2,
-      "forest": 0.6
+      "forest": 2.54,
+      "rutDepth": 0.52,
+      "gripVar": 0.84
     }
   ]
 });

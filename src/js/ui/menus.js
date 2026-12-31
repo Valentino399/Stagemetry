@@ -1004,6 +1004,45 @@
   // ==========================================================
   // PANTALLA DE TÍTULO — STAGEMETRY ("PRESS START")
   // ==========================================================
+  function bindCopyAliasButtons(container) {
+    if (!container) return;
+    var btns = container.querySelectorAll("[data-copy-alias]");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].addEventListener("click", function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var btn = this;
+        var alias = btn.getAttribute("data-copy-alias");
+        if (!alias) return;
+        playUiTick(false);
+        var lblEl = btn.querySelector("[data-copy-label]") || btn;
+        if (!btn._copyOrig) btn._copyOrig = lblEl.textContent || "COPIAR";
+        var onCopied = function () {
+          if (btn._copyTimer) clearTimeout(btn._copyTimer);
+          lblEl.textContent = "COPIADO \u2713";
+          btn.classList.add("copied");
+          if (ctxRef && ctxRef.showToast) ctxRef.showToast("ALIAS COPIADO: " + alias);
+          btn._copyTimer = setTimeout(function () {
+            lblEl.textContent = btn._copyOrig || "COPIAR";
+            btn.classList.remove("copied");
+            btn._copyTimer = null;
+          }, 1800);
+        };
+        var fallbackCopy = function () {
+          var ta = document.createElement("textarea");
+          ta.value = alias; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); onCopied(); } catch (e) {}
+          document.body.removeChild(ta);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(alias).then(onCopied, fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      });
+    }
+  }
+
   function renderTitleScreen() {
     if (!rootEl) return;
     var stages = window.CMR.StageData ? (window.CMR.StageData.getOrderedStages ? window.CMR.StageData.getOrderedStages() : window.CMR.StageData.STAGES) : [];
@@ -1014,8 +1053,11 @@
       '<div class="cr-studio-layer title-mode" id="cr-title-screen">',
       '  <div class="cr-title-plane crp-title">',
       '    <div class="cr-wordmark-wrap">' + buildChronoWordmarkSvg() + '</div>',
-      '    <p class="crp-title-line">' + stages.length + ' tramos y circuitos. ' + cars.length + ' vehículos.</p>',
-      '    <button class="cr-press-start-btn" id="btn-cr-press-start"><span>Empezar</span></button>',
+      '    <div class="crp-title-actions">',
+      '      <button class="cr-press-start-btn" id="btn-cr-press-start"><span>Empezar</span></button>',
+      '      ' + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSupportButton) ? window.CMR.CreditsUI.renderSupportButton("in-title", "DONAR", "btn-cr-title-donate") : ''),
+      '    </div>',
+      '    ' + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderAliasChip) ? window.CMR.CreditsUI.renderAliasChip("in-title") : ''),
       '    <p class="crp-title-hint">Enter o un toque en la pantalla</p>',
       '  </div>',
       '  <div class="crp-title-foot">' +
@@ -1035,6 +1077,15 @@
         }, 220);
       });
     }
+    var donateBtn = document.getElementById("btn-cr-title-donate");
+    if (donateBtn) {
+      donateBtn.addEventListener("click", function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        playUiTick(false);
+        openMain("support");
+      });
+    }
+    bindCopyAliasButtons(rootEl);
     var layer = document.getElementById("cr-title-screen");
     if (layer) {
       layer.addEventListener("click", function (ev) {
@@ -1136,6 +1187,9 @@
     if (activeSection === "credits" && window.CMR.CreditsUI && window.CMR.CreditsUI.render) {
       return window.CMR.CreditsUI.render(false);
     }
+    if (activeSection === "support" && window.CMR.CreditsUI && window.CMR.CreditsUI.renderSupportScreen) {
+      return window.CMR.CreditsUI.renderSupportScreen(false);
+    }
     if (window.CMR.CareerUI && window.CMR.CareerUI.renderSection && window.CMR.Career) {
       var crSecHtml = window.CMR.CareerUI.renderSection(activeSection);
       if (crSecHtml !== null && crSecHtml !== undefined) return crSecHtml;
@@ -1164,6 +1218,7 @@
         '      <button class="cr9-mode-btn" data-go-sec="events"><span class="cr9-m-idx">04</span><div class="cr9-m-txt"><strong>EVENTOS ESPECIALES</strong><small>Desafíos con clima dinámico en plena pasada</small></div><i class="cr9-m-arr">&#8594;</i></button>',
         '      <button class="cr9-mode-btn" data-go-sec="vehicles"><span class="cr9-m-idx">05</span><div class="cr9-m-txt"><strong>GARAJE 360° &amp; TALLER</strong><small>13 autos, puesta a punto y reparación 3D</small></div><i class="cr9-m-arr">&#8594;</i></button>',
         '    </div>',
+        '    <div class="cr6-hub-foot">' + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSocialIcons) ? window.CMR.CreditsUI.renderSocialIcons("in-hub", "SEGUINOS") : '') + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSupportButton) ? window.CMR.CreditsUI.renderSupportButton("in-hub", "DONACIONES") : '') + '</div>',
         '  </div>',
         '  <div class="cr9-home-right">',
         '    <div class="cr9-orbit-hint">ARRASTRÁ PARA GIRAR 360°</div>',
@@ -1360,7 +1415,7 @@
     if (activeSection === "settings") {
       var gCfg = (window.CMR.VisualFX && window.CMR.VisualFX.getSettings)
         ? window.CMR.VisualFX.getSettings()
-        : { quality: "HIGH", vegetationDensity: 100, shadows: true, drawDistance: "HIGH", particlesLevel: 100, sunGlare: true };
+        : { quality: "HIGH", vegetationDensity: 100, shadows: "MEDIUM", drawDistance: "HIGH", particlesLevel: 100, sunGlare: true };
       var curQ = gCfg.quality || "HIGH";
       var vegPct = (gCfg.vegetationDensity !== undefined) ? gCfg.vegetationDensity : 100;
       var vegLabel = vegPct === 100 ? "MÁXIMA"
@@ -1376,6 +1431,7 @@
         '  <button class="cr-subtab' + (activeSettingsTab === "controls" ? " active" : "") + '" data-set-tab="controls">CONTROLES</button>',
         '  <button class="cr-subtab' + (activeSettingsTab === "savedata" ? " active" : "") + '" data-set-tab="savedata">SAVE DATA</button>',
         '  <button class="cr-subtab' + (activeSettingsTab === "credits"  ? " active" : "") + '" data-set-tab="credits">CRÉDITOS</button>',
+        '  <button class="cr-subtab is-support' + (activeSettingsTab === "support"  ? " active" : "") + '" data-set-tab="support">DONACIONES</button>',
         '</div>'
       ].join("");
 
@@ -1460,10 +1516,12 @@
           '      <button class="cr-seg-btn' + (crowdNow >= 0.9 ? " active red" : "") + '" data-set-crowd="1">COMPLETO</button>',
           '    </div>',
           '  </div>',
-          '  <div class="cr-setting-row"><div><strong>SOMBRAS</strong><span>Sombra del auto, los arcos y los árboles</span></div>',
+          '  <div class="cr-setting-row cr-setting-wide"><div><strong>SOMBRAS</strong><span>Sol, auto, rocas, árboles y faros del auto en tiempo real</span></div>',
           '    <div class="cr-seg-group">',
-          '      <button class="cr-seg-btn' + (gCfg.shadows ? " active red" : "") + '" data-set-shadows="1">ON</button>',
-          '      <button class="cr-seg-btn' + (!gCfg.shadows ? " active" : "") + '" data-set-shadows="0">OFF</button>',
+          '      <button class="cr-seg-btn' + ((gCfg.shadows === "OFF" || gCfg.shadows === false) ? " active red" : "") + '" data-set-shadows="OFF">OFF</button>',
+          '      <button class="cr-seg-btn' + (gCfg.shadows === "LOW" ? " active red" : "") + '" data-set-shadows="LOW">BAJAS</button>',
+          '      <button class="cr-seg-btn' + ((gCfg.shadows === "MEDIUM" || gCfg.shadows === true) ? " active red" : "") + '" data-set-shadows="MEDIUM">MEDIAS</button>',
+          '      <button class="cr-seg-btn' + (gCfg.shadows === "HIGH" ? " active red" : "") + '" data-set-shadows="HIGH">ALTAS</button>',
           '    </div>',
           '  </div>',
           '  <div class="cr-setting-row"><div><strong>POLVO Y HUMO</strong><span>Polvo de ripio, nieve levantada y humo</span></div>',
@@ -1699,6 +1757,8 @@
         tabContent = '<div id="cr6-settings-savedata"></div>';
       } else if (activeSettingsTab === "credits") {
         tabContent = (window.CMR.CreditsUI && window.CMR.CreditsUI.render) ? window.CMR.CreditsUI.render(true) : '';
+      } else if (activeSettingsTab === "support") {
+        tabContent = (window.CMR.CreditsUI && window.CMR.CreditsUI.renderSupportScreen) ? window.CMR.CreditsUI.renderSupportScreen(true) : '';
       }
 
       return [
@@ -1813,13 +1873,14 @@
       timetrial:    'contra<strong>rreloj</strong>',
       events:       'eventos <strong>especiales</strong>',
       records:      'planilla de <strong>tiempos</strong>',
-      settings:     'puesta a <strong>punto</strong>'
+      settings:     'puesta a <strong>punto</strong>',
+      support:      'apoyar el <strong>proyecto</strong>'
     };
 
     var raceGroup = ["world_tour", "quick", "world_circuits", "championship", "events", "licenses", "timetrial", "split_screen"];
     var garageGroup = ["dealership", "vehicles", "workshop"];
     var profGroup = ["profile", "records", "savedata"];
-    var setGroup = ["settings", "credits"];
+    var setGroup = ["settings", "credits", "support"];
     if (raceGroup.indexOf(activeSection) >= 0) lastRaceSection = activeSection;
 
     var activeTop = "home";
@@ -1939,6 +2000,7 @@
       if (window.CMR.Events && window.CMR.Events.emit) window.CMR.Events.emit("menu:sectionChanged", { section: sec });
       renderMainMenu();
     });
+    bindCopyAliasButtons(rootEl);
     bindAll("[data-rec-country]", function () {
       playUiTick(false);
       activeRecordsCountry = this.getAttribute("data-rec-country");
@@ -2257,7 +2319,7 @@
     bindAll("[data-set-shadows]", function () {
       playUiTick(false);
       if (window.CMR.VisualFX && window.CMR.VisualFX.updateSettings) {
-        window.CMR.VisualFX.updateSettings({ shadows: this.getAttribute("data-set-shadows") === "1" }, true);
+        window.CMR.VisualFX.updateSettings({ shadows: this.getAttribute("data-set-shadows") }, true);
       }
       renderMainMenu();
     });
@@ -2770,7 +2832,7 @@
         world_tour: 1, quick: 1, world_circuits: 1, championship: 1, events: 1, licenses: 1, timetrial: 1, split_screen: 1,
         dealership: 2,
         profile: 3, records: 3, savedata: 3,
-        settings: 4, credits: 4
+        settings: 4, credits: 4, support: 4
       };
       var curIdx = (groupMap[activeSection] !== undefined) ? groupMap[activeSection] : 0;
 

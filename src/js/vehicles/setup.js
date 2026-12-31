@@ -881,7 +881,10 @@
     if (ctxRef.renderer.shadowMap && ctxRef.renderer.shadowMap.enabled && !ctxRef.renderer.shadowMap.autoUpdate) {
       ctxRef.renderer.shadowMap.needsUpdate = true;
     }
+    var prevStudioExp = ctxRef.renderer.toneMappingExposure;
+    ctxRef.renderer.toneMappingExposure = 0.98;
     ctxRef.renderer.render(studioScene, studioCam);
+    ctxRef.renderer.toneMappingExposure = prevStudioExp;
   }
 
   function startStudioLoop(mode) {

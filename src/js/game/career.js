@@ -33,7 +33,7 @@
     C: { sc: 6000, xp: 500, stages: ["ar_ss3", "ar_ss4", "es_ss2", "es_ss3", "fi_ss2", "fi_ss3", "cr_c2"] },
     B: { sc: 12000, xp: 900, stages: ["se_ss3", "se_ss4", "de_ss1", "de_ss2", "jp_ss1", "cr_c3"] },
     A: { sc: 22000, xp: 1400, stages: ["mc_ss1", "mc_ss2", "gr_ss1", "gr_ss2", "au_ss1", "cr_c4"] },
-    S: { sc: 38000, xp: 2200, stages: ["cr_spa", "mc_ss3", "mc_ss4", "mc_ss5", "gr_ss3", "fi_ss6", "fi_ss7"] }
+    S: { sc: 38000, xp: 2200, stages: ["cr_spa", "mc_ss3", "mc_ss4", "mc_ss5", "gr_ss3", "fi_ss6", "fi_ss7", "pt_ss1", "it_ss1", "uk_ss4"] }
   };
 
   var MEDAL_RANK = { none: 0, finished: 1, bronze: 2, silver: 3, gold: 4 };
@@ -176,22 +176,24 @@
   // ------------------------------------------------------------------
   // ESCUELA DE LICENCIAS (C, B, A, S — 12 PRUEBAS REALES)
   // ------------------------------------------------------------------
+  // v6.2.36 — Cada licencia repite exactamente 1 tramo de la etapa anterior del World Tour
+  // y presenta 2 trazados nuevos (1 especial inédita + 1 circuito) para evitar repetir siempre lo mismo.
   var LICENSE_TESTS = [
-    // LICENCIA C
+    // LICENCIA C (tras Etapa 1: Rally School — repite ar_ss1; nuevos: es_ss6, cr_c1)
     { id: "lic_c1", license: "C", code: "C-1", name: "Control en Grava", skill: "Tierra y estabilidad", stageId: "ar_ss1", carId: "hoshino_kaze_wrc98", laps: null, mult: [1.08, 1.22, 1.40], maxImpacts: 99 },
-    { id: "lic_c2", license: "C", code: "C-2", name: "Frenada y Curvas", skill: "Asfalto limpio", stageId: "es_ss1", carId: "akira_apex_86", laps: null, mult: [1.10, 1.25, 1.44], maxImpacts: 99 },
+    { id: "lic_c2", license: "C", code: "C-2", name: "Frenada y Curvas", skill: "Asfalto técnico en España", stageId: "es_ss6", carId: "akira_apex_86", laps: null, mult: [1.10, 1.25, 1.44], maxImpacts: 99 },
     { id: "lic_c3", license: "C", code: "C-3", name: "Trazada en Circuito", skill: "1 vuelta cronometrada", stageId: "cr_c1", carId: "akira_apex_86", laps: 1, mult: [1.08, 1.22, 1.38], maxImpacts: 99 },
-    // LICENCIA B
-    { id: "lic_b1", license: "B", code: "B-1", name: "Velocidad y Rasantes", skill: "Saltos en Finlandia", stageId: "fi_ss1", carId: "hoshino_kaze_wrc98", laps: null, mult: [1.05, 1.16, 1.30], maxImpacts: 8 },
-    { id: "lic_b2", license: "B", code: "B-2", name: "Control sobre Nieve", skill: "Deslizamiento progresivo", stageId: "se_ss1", carId: "hoshino_kaze_wrc98", laps: null, mult: [1.06, 1.18, 1.34], maxImpacts: 8 },
+    // LICENCIA B (tras Etapa 2: Club Championship — repite se_ss1; nuevos: au_ss1, cr_c2)
+    { id: "lic_b1", license: "B", code: "B-1", name: "Control sobre Nieve", skill: "Deslizamiento progresivo", stageId: "se_ss1", carId: "hoshino_kaze_wrc98", laps: null, mult: [1.06, 1.18, 1.34], maxImpacts: 8 },
+    { id: "lic_b2", license: "B", code: "B-2", name: "Velocidad y Rasantes", skill: "Tierra rápida en Australia", stageId: "au_ss1", carId: "hoshino_kaze_wrc98", laps: null, mult: [1.05, 1.16, 1.30], maxImpacts: 8 },
     { id: "lic_b3", license: "B", code: "B-3", name: "Aceleración y Chicanas", skill: "1 vuelta en velocidad", stageId: "cr_c2", carId: "nordwerk_r32_street", laps: 1, mult: [1.05, 1.16, 1.30], maxImpacts: 8 },
-    // LICENCIA A
+    // LICENCIA A (tras Etapa 3: National Championship — repite de_ss1; nuevos: es_ss7, cr_c3)
     { id: "lic_a1", license: "A", code: "A-1", name: "Asfalto Técnico", skill: "Viñedos de Alemania", stageId: "de_ss1", carId: "hoshino_kaze_22s", laps: null, mult: [1.02, 1.12, 1.25], maxImpacts: 5 },
-    { id: "lic_a2", license: "A", code: "A-2", name: "Derrape Controlado", skill: "Paso de montaña RWD", stageId: "jp_ss1", carId: "akira_a70_kurokaze", laps: null, mult: [1.05, 1.16, 1.30], maxImpacts: 6 },
+    { id: "lic_a2", license: "A", code: "A-2", name: "Derrape Controlado", skill: "Paso de montaña RWD", stageId: "es_ss7", carId: "akira_a70_kurokaze", laps: null, mult: [1.05, 1.16, 1.30], maxImpacts: 6 },
     { id: "lic_a3", license: "A", code: "A-3", name: "Ritmo GT3", skill: "1 vuelta en circuito", stageId: "cr_c3", carId: "zuffen_992_gt3", laps: 1, mult: [1.02, 1.12, 1.25], maxImpacts: 5 },
-    // LICENCIA S
-    { id: "lic_s1", license: "S", code: "S-1", name: "Hielo Alpino", skill: "Col de Turini", stageId: "mc_ss1", carId: "akira_gr_rally1", laps: null, mult: [1.00, 1.09, 1.20], maxImpacts: 4 },
-    { id: "lic_s2", license: "S", code: "S-2", name: "Grupo B en Acrópolis", skill: "Tierra rota al límite", stageId: "gr_ss1", carId: "valois_t16_evo2", laps: null, mult: [1.00, 1.09, 1.20], maxImpacts: 4 },
+    // LICENCIA S (tras Etapa 5: World Rally Championship — repite mc_ss2; nuevos: us_ss3, cr_spa)
+    { id: "lic_s1", license: "S", code: "S-1", name: "Hielo Alpino", skill: "Col de Braus", stageId: "mc_ss2", carId: "akira_gr_rally1", laps: null, mult: [1.00, 1.09, 1.20], maxImpacts: 4 },
+    { id: "lic_s2", license: "S", code: "S-2", name: "Grupo B en Cañón", skill: "Tierra roja y rocas al límite", stageId: "us_ss3", carId: "valois_t16_evo2", laps: null, mult: [1.00, 1.09, 1.20], maxImpacts: 4 },
     { id: "lic_s3", license: "S", code: "S-3", name: "Examen Final en Spa", skill: "1 vuelta con Hypercar LMH", stageId: "cr_spa", carId: "akira_gr10_lmh", laps: 1, mult: [1.00, 1.09, 1.20], maxImpacts: 4 }
   ];
 

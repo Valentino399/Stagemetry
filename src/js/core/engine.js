@@ -19,7 +19,7 @@
   var splitResMode = "hd"; // hd | auto | perf
   var splitDrsPr = 1.0, splitDrsAccum = 0, splitDrsFrames = 0, splitDrsCool = 0, splitDrsHigh = 0;
   var viewW = window.innerWidth || 1280, viewH = Math.max(1, window.innerHeight || 720);
-  var _framePayload = { dt: 0, physics: null, input: null, trackInfo: null };
+  var _framePayload = { dt: 0, simDt: 0, physics: null, input: null, trackInfo: null };
   var _ctxApi = null;
   var accumulator = 0;
   var lastTime = 0;
@@ -214,11 +214,51 @@
     }
   }
 
+  // v6.2.34 — Fuente única de posición del sol con texel-snapping en espacio de luz (elimina shimmering de sombras)
+  var _sunDirTmp = new THREE.Vector3();
+  var _sunUpTmp = new THREE.Vector3(0, 1, 0);
+  var _sunRightTmp = new THREE.Vector3();
+  var _sunUpOrtTmp = new THREE.Vector3();
+  function updateSunShadowTransform(targetPos) {
+    if (!sunLight || !targetPos) return;
+    var sunDist = 110.0;
+    var sDir = (window.CMR.SkyDome && window.CMR.SkyDome.getSunDirection)
+      ? window.CMR.SkyDome.getSunDirection()
+      : null;
+    if (sDir && sDir.lengthSq() > 0.01) {
+      var sy = Math.max(0.20, Math.min(0.96, sDir.y));
+      var hLen = Math.hypot(sDir.x, sDir.z);
+      var horizScale = Math.sqrt(Math.max(0.05, 1.0 - sy * sy)) / Math.max(0.001, hLen);
+      _sunDirTmp.set(sDir.x * horizScale, sy, sDir.z * horizScale).normalize();
+    } else {
+      _sunDirTmp.set(0.76, 0.34, 0.55).normalize();
+    }
+    var tx = targetPos.x, ty = targetPos.y, tz = targetPos.z;
+    if (sunLight.castShadow && sunLight.shadow && sunLight.shadow.camera && sunLight.shadow.mapSize) {
+      var sc = sunLight.shadow.camera;
+      var span = Math.max(10.0, (sc.right - sc.left) || 72.0);
+      var mSz = Math.max(256, sunLight.shadow.mapSize.width || 1024);
+      var texel = span / mSz;
+      _sunRightTmp.crossVectors(_sunUpTmp, _sunDirTmp);
+      if (_sunRightTmp.lengthSq() < 1e-5) _sunRightTmp.set(1, 0, 0);
+      else _sunRightTmp.normalize();
+      _sunUpOrtTmp.crossVectors(_sunDirTmp, _sunRightTmp).normalize();
+      var u = Math.round((tx * _sunRightTmp.x + ty * _sunRightTmp.y + tz * _sunRightTmp.z) / texel) * texel;
+      var v = Math.round((tx * _sunUpOrtTmp.x + ty * _sunUpOrtTmp.y + tz * _sunUpOrtTmp.z) / texel) * texel;
+      var w = tx * _sunDirTmp.x + ty * _sunDirTmp.y + tz * _sunDirTmp.z;
+      tx = _sunRightTmp.x * u + _sunUpOrtTmp.x * v + _sunDirTmp.x * w;
+      ty = _sunRightTmp.y * u + _sunUpOrtTmp.y * v + _sunDirTmp.y * w;
+      tz = _sunRightTmp.z * u + _sunUpOrtTmp.z * v + _sunDirTmp.z * w;
+    }
+    sunLight.target.position.set(tx, ty, tz);
+    sunLight.position.set(tx + _sunDirTmp.x * sunDist, ty + _sunDirTmp.y * sunDist, tz + _sunDirTmp.z * sunDist);
+  }
+
   function setupScene() {
     var container = document.getElementById("game-container");
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x96b8da);
-    scene.fog = new THREE.FogExp2(0x96b8da, 0.0026);
+    scene.background = new THREE.Color(0x9cb9d4);
+    scene.fog = new THREE.FogExp2(0x9cb9d4, 0.0024);
 
     camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.15, 1450);
 
@@ -250,7 +290,7 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.90;
     container.appendChild(renderer.domElement);
     renderer.domElement.addEventListener("webglcontextlost", function (ev) {
       ev.preventDefault();
@@ -261,6 +301,7 @@
       contextLost = false;
       lastTime = 0;
       if (window.CMR.VisualFX && window.CMR.VisualFX.applyQuality) window.CMR.VisualFX.applyQuality(true);
+      if (window.CMR.WeatherSystem && window.CMR.WeatherSystem.apply) window.CMR.WeatherSystem.apply(window.CMR.WeatherSystem.getCurrentId(), true);
       if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
       showToast("Gráficos 3D restaurados");
     }, false);
@@ -268,16 +309,16 @@
       if (!document.hidden) lastTime = 0;
     });
 
-    scene.add(new THREE.HemisphereLight(0xdceeff, 0x5c503e, 0.72));
+    scene.add(new THREE.HemisphereLight(0x8cbce8, 0x3b3126, 0.44));
 
-    sunLight = new THREE.DirectionalLight(0xfff1d4, 1.62);
-    // Ángulo rasante (~27° lateral) para sombras largas y volumen sobre el low-poly
-    sunLight.position.set(98, 56, 52);
+    sunLight = new THREE.DirectionalLight(0xffe8c0, 2.15);
+    // Ángulo lateral natural (~20°) con sombras largas y relleno legible
+    sunLight.position.set(84, 38, 60);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 1024;
     sunLight.shadow.mapSize.height = 1024;
-    sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 260;
+    sunLight.shadow.camera.near = 20;
+    sunLight.shadow.camera.far = 210;
     var d = 38;
     sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
     sunLight.shadow.camera.top = d;  sunLight.shadow.camera.bottom = -d;
@@ -525,19 +566,7 @@
       }
       var fbNeedsRender = !(window.CMR.Flashback && window.CMR.Flashback.needsRender) || window.CMR.Flashback.needsRender();
       if (!fbNeedsRender) return;
-      var sDirFb = (window.CMR.SkyDome && window.CMR.SkyDome.getSunDirection) ? window.CMR.SkyDome.getSunDirection() : null;
-      if (sDirFb && sDirFb.lengthSq() > 0.01) {
-        var syFb = Math.max(0.28, sDirFb.y);
-        var hsFb = Math.sqrt(Math.max(0.05, 1.0 - syFb * syFb)) / Math.max(0.001, Math.hypot(sDirFb.x, sDirFb.z));
-        sunLight.position.set(
-          physics.pos.x + sDirFb.x * hsFb * 128.0,
-          physics.pos.y + syFb * 128.0,
-          physics.pos.z + sDirFb.z * hsFb * 128.0
-        );
-      } else {
-        sunLight.position.set(physics.pos.x + 98, physics.pos.y + 56, physics.pos.z + 52);
-      }
-      sunLight.target.position.copy(physics.pos);
+      updateSunShadowTransform(physics.pos);
       if (window.CMR.SkyDome && window.CMR.SkyDome.updateFollow) window.CMR.SkyDome.updateFollow(camera, 0);
       if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(camera, 0);
       if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.syncLightsForCamera) window.CMR.CircuitDetailsHD.syncLightsForCamera(camera);
@@ -598,6 +627,7 @@
       steps++;
     }
     if (steps >= maxSteps) accumulator = 0;
+    var simDt = steps * fixedDt;
 
     if (startHoldActive) {
       physics.pos.x = startHoldX;
@@ -685,22 +715,7 @@
       }
     }
 
-    var sunDist = 128.0;
-    var sDir = (window.CMR.SkyDome && window.CMR.SkyDome.getSunDirection)
-      ? window.CMR.SkyDome.getSunDirection()
-      : null;
-    if (sDir && sDir.lengthSq() > 0.01) {
-      var sy = Math.max(0.28, sDir.y);
-      var horizScale = Math.sqrt(Math.max(0.05, 1.0 - sy * sy)) / Math.max(0.001, Math.hypot(sDir.x, sDir.z));
-      sunLight.position.set(
-        physics.pos.x + sDir.x * horizScale * sunDist,
-        physics.pos.y + sy * sunDist,
-        physics.pos.z + sDir.z * horizScale * sunDist
-      );
-    } else {
-      sunLight.position.set(physics.pos.x + 98, physics.pos.y + 56, physics.pos.z + 52);
-    }
-    sunLight.target.position.copy(physics.pos);
+    updateSunShadowTransform(physics.pos);
 
     // Polvo base solo si GFX4 (ParticlesHD volumétrico) no está instalado
     if (!window.CMR.ParticlesHD && physics.speedKmh > 16) {
@@ -729,10 +744,34 @@
     }
 
     _framePayload.dt = frameDt;
+    _framePayload.simDt = simDt;
     _framePayload.physics = physics;
     _framePayload.input = input;
     _framePayload.trackInfo = info;
+    var preEmitX = physics.pos.x, preEmitZ = physics.pos.z;
     window.CMR.Events.emit("engine:frame", _framePayload);
+    // v6.2.38 — Si una colisión con IA desplazó phys.pos durante engine:frame, sincronizar visual y cámara en el mismo cuadro
+    if (!startHoldActive && !pitHoldActive && (physics.pos.x !== preEmitX || physics.pos.z !== preEmitZ)) {
+      var dxE = physics.pos.x - preEmitX, dzE = physics.pos.z - preEmitZ;
+      if (dxE * dxE + dzE * dzE < 9.0) {
+        if (carVisual && carVisual.chassisGroup) {
+          carVisual.chassisGroup.position.x += dxE;
+          carVisual.chassisGroup.position.z += dzE;
+        }
+        if (camera && camera.position) {
+          camera.position.x += dxE;
+          camera.position.z += dzE;
+        }
+        if (camRig && camRig.currentPos) {
+          camRig.currentPos.x += dxE;
+          camRig.currentPos.z += dzE;
+        }
+        if (camRig && camRig.currentLook) {
+          camRig.currentLook.x += dxE;
+          camRig.currentLook.z += dzE;
+        }
+      }
+    }
 
     // v5.26 — Cadencia adaptativa de sombras en móvil: 30Hz normal, 20Hz si entra en Tier 2 de estabilidad!
     var perfTierNow = (window.CMR.Perf && window.CMR.Perf.getDynamicTier) ? window.CMR.Perf.getDynamicTier() : 0;

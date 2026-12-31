@@ -8,117 +8,199 @@ if (window.CMR && window.CMR.Registry) {
   "country": "greece",
   "code": "GR // SS2",
   "name": "FOURNA",
-  "subtitle": "4.5 km Grecia • Colinas secas al atardecer, tierra rota pedregosa, barrancos pronunciados y aldeas de piedra",
+  "subtitle": "3.8 km Grecia • Colinas secas al atardecer, tierra rota pedregosa, barrancos pronunciados y aldeas de piedra",
   "defaultWeather": "sunset",
   "surface": "gravel",
   "biome": "greece_arid",
-  "baseHalfWidth": 5.0,
+  "baseHalfWidth": 3.5,
   "targetTimes": {
-    "gold": 158,
-    "silver": 182,
-    "bronze": 212
+    "gold": 185,
+    "silver": 213,
+    "bronze": 248
   },
   "seed": 1012,
   "segments": [
     {
       "type": "straight",
-      "length": 210,
-      "turn": -6,
-      "dy": 3.0,
-      "wander": 2.0,
-      "width": 10.2,
-      "rutDepth": 0.58,
-      "forest": 0.3
+      "length": 140,
+      "turn": 0,
+      "dy": 0.6,
+      "wander": 1.2,
+      "width": 7.58,
+      "forest": 0.43,
+      "rutDepth": 0.5,
+      "gripVar": 0.93,
+      "valley": 1
+    },
+    {
+      "type": "chicane",
+      "length": 176,
+      "side": -1,
+      "turn": 0,
+      "dy": -0.4,
+      "width": 6.64,
+      "forest": 0.53,
+      "rutDepth": 0.47,
+      "rockCut": -1,
+      "valley": 1
     },
     {
       "type": "curve",
-      "length": 305,
-      "turn": -52,
-      "dy": 3.8,
-      "width": 9.6,
-      "tightens": true,
-      "valley": 1,
-      "rockCut": -1,
-      "forest": 0.3
+      "length": 117,
+      "turn": -46,
+      "dy": 2.2,
+      "width": 7.57,
+      "entry": 0.29,
+      "exit": 0.24,
+      "opens": true,
+      "camber": -3.9,
+      "forest": 0.58,
+      "rutDepth": 0.45
     },
     {
-      "type": "compound",
-      "length": 465,
-      "dy": 4.0,
-      "valley": 1,
-      "rockCut": -1,
-      "forest": 0.28,
-      "undulation": 0.56,
-      "parts": [
-        {
-          "frac": 0.34,
-          "turn": 44,
-          "width": 9.6,
-          "tightens": true
-        },
-        {
-          "frac": 0.32,
-          "turn": -42,
-          "width": 9.6
-        },
-        {
-          "frac": 0.34,
-          "turn": 36,
-          "width": 10.0
-        }
-      ]
+      "type": "straight",
+      "length": 132,
+      "turn": 0,
+      "dy": -2.6,
+      "wander": 0.8,
+      "width": 7.08,
+      "forest": 0.26,
+      "rutDepth": 0.5,
+      "valley": 1
     },
     {
       "type": "real_hairpin",
-      "length": 225,
-      "angle": 128,
-      "side": -1,
-      "dy": 4.2,
-      "width": 9.2,
-      "apexPos": 0.5,
-      "apexWiden": 2.2,
-      "valley": 1,
-      "rockCut": -1,
-      "forest": 0.25
+      "length": 160,
+      "angle": 176,
+      "side": 1,
+      "dy": 6.1,
+      "width": 6.63,
+      "apexPos": 0.44,
+      "apexWiden": 1.43,
+      "camber": -3.5,
+      "forest": 0.51,
+      "rutDepth": 0.51,
+      "gripVar": 0.92,
+      "rockCut": -1
     },
     {
       "type": "curve",
-      "length": 305,
-      "turn": 48,
-      "dy": -3.0,
-      "width": 9.8,
-      "valley": -1,
-      "rockCut": 1,
-      "rutDepth": 0.6,
-      "forest": 0.3
+      "length": 131,
+      "turn": -12,
+      "dy": 6.0,
+      "width": 6.35,
+      "wander": 0,
+      "forest": 0.59,
+      "rutDepth": 0.53,
+      "gripVar": 0.96,
+      "rockCut": -1,
+      "valley": -1
     },
     {
-      "type": "compound",
-      "length": 475,
-      "dy": -3.4,
-      "valley": -1,
+      "type": "real_hairpin",
+      "length": 150,
+      "angle": 145,
+      "side": -1,
+      "dy": 8.9,
+      "width": 6.66,
+      "apexPos": 0.5,
+      "apexWiden": 1.24,
+      "camber": 1.2,
+      "forest": 0.23,
+      "rutDepth": 0.45,
       "rockCut": 1,
-      "forest": 0.3,
-      "undulation": 0.58,
-      "parts": [
-        {
-          "frac": 0.35,
-          "turn": -46,
-          "width": 9.6,
-          "tightens": true
-        },
-        {
-          "frac": 0.31,
-          "turn": 40,
-          "width": 9.8
-        },
-        {
-          "frac": 0.34,
-          "turn": -32,
-          "width": 10.2,
-          "opens": true
-        }
-      ]
+      "valley": -1
+    },
+    {
+      "type": "curve",
+      "length": 130,
+      "turn": 73,
+      "dy": -0.0,
+      "width": 6.86,
+      "entry": 0.21,
+      "exit": 0.23,
+      "tightens": true,
+      "camber": -3.5,
+      "forest": 0.32,
+      "rutDepth": 0.57,
+      "gripVar": 0.9
+    },
+    {
+      "type": "curve",
+      "length": 114,
+      "turn": -72,
+      "dy": 9.5,
+      "width": 7.01,
+      "entry": 0.21,
+      "exit": 0.28,
+      "tightens": true,
+      "forest": 0.46,
+      "rutDepth": 0.5,
+      "gripVar": 0.94,
+      "valley": -1
+    },
+    {
+      "type": "crest",
+      "length": 185,
+      "turn": 26,
+      "dy": -5.8,
+      "crest": 3.8,
+      "crestPos": 0.51,
+      "width": 7.22,
+      "forest": 0.58,
+      "rutDepth": 0.58,
+      "gripVar": 0.93,
+      "rockCut": -1
+    },
+    {
+      "type": "chicane",
+      "length": 173,
+      "side": -1,
+      "turn": -7,
+      "dy": 1.2,
+      "width": 6.31,
+      "forest": 0.35,
+      "rutDepth": 0.51,
+      "valley": 1
+    },
+    {
+      "type": "hairpin",
+      "length": 156,
+      "angle": 167,
+      "side": -1,
+      "dy": 7.5,
+      "width": 6.31,
+      "apexPos": 0.51,
+      "apexWiden": 1.35,
+      "camber": 3.7,
+      "forest": 0.48,
+      "rutDepth": 0.53,
+      "rockCut": 1
+    },
+    {
+      "type": "straight",
+      "length": 148,
+      "turn": 0,
+      "dy": 4.6,
+      "width": 6.94,
+      "wander": 0.9,
+      "forest": 0.28,
+      "rutDepth": 0.61,
+      "gripVar": 0.94
+    },
+    {
+      "type": "real_hairpin",
+      "length": 151,
+      "angle": 171,
+      "side": 1,
+      "dy": 5.8,
+      "width": 6.37,
+      "apexPos": 0.44,
+      "apexWiden": 1.01,
+      "camber": 2.3,
+      "forest": 0.56,
+      "rutDepth": 0.62,
+      "rockCut": -1
     },
     {
       "type": "bridge",
@@ -130,71 +212,130 @@ if (window.CMR && window.CMR.Registry) {
       "accentColor": 11049860
     },
     {
-      "type": "real_hairpin",
-      "length": 220,
-      "angle": 124,
-      "side": 1,
-      "dy": -3.2,
-      "width": 9.2,
-      "apexPos": 0.48,
-      "apexWiden": 2.2,
-      "valley": -1,
-      "rockCut": 1,
-      "forest": 0.25
-    },
-    {
-      "type": "curve",
-      "length": 310,
-      "turn": -44,
-      "dy": -2.6,
-      "width": 10.0,
-      "valley": 1,
-      "rutDepth": 0.56,
-      "forest": 0.32
-    },
-    {
       "type": "compound",
-      "length": 460,
-      "dy": -2.8,
-      "valley": 1,
-      "forest": 0.35,
-      "undulation": 0.54,
+      "length": 380,
+      "dy": -9.4,
       "parts": [
         {
-          "frac": 0.34,
-          "turn": 40,
-          "width": 9.8
+          "frac": 0.31,
+          "turn": 49,
+          "width": 7.09,
+          "tightens": true
         },
         {
-          "frac": 0.32,
-          "turn": -38,
-          "width": 9.8
+          "frac": 0.37,
+          "turn": -62,
+          "width": 6.31,
+          "camber": -1.9
         },
         {
-          "frac": 0.34,
-          "turn": 30,
-          "width": 10.2,
-          "opens": true
+          "frac": 0.33,
+          "turn": 58,
+          "width": 7.06,
+          "camber": -3.6
         }
-      ]
+      ],
+      "forest": 0.56,
+      "rutDepth": 0.61
     },
     {
       "type": "curve",
-      "length": 295,
-      "turn": -36,
-      "dy": -1.8,
-      "width": 10.2,
-      "opens": true,
-      "forest": 0.35
+      "length": 125,
+      "turn": -88,
+      "dy": 2.8,
+      "width": 6.58,
+      "entry": 0.18,
+      "exit": 0.23,
+      "camber": -2.0,
+      "forest": 0.46,
+      "rutDepth": 0.56,
+      "gripVar": 0.94,
+      "rockCut": 1
     },
     {
-      "type": "straight",
-      "length": 250,
-      "turn": 0,
-      "dy": -1.0,
-      "wander": 1.6,
-      "width": 10.4,
-      "forest": 0.35
+      "type": "curve",
+      "length": 109,
+      "turn": 92,
+      "dy": -1.1,
+      "width": 6.57,
+      "entry": 0.17,
+      "exit": 0.22,
+      "tightens": true,
+      "camber": -0.4,
+      "forest": 0.43,
+      "rutDepth": 0.59,
+      "valley": 1
+    },
+    {
+      "type": "crest",
+      "length": 243,
+      "turn": -25,
+      "dy": -2.0,
+      "crest": 5.0,
+      "crestPos": 0.46,
+      "width": 6.67,
+      "forest": 0.49,
+      "rutDepth": 0.56,
+      "rockCut": -1
+    },
+    {
+      "type": "curve",
+      "length": 129,
+      "turn": -67,
+      "dy": 2.6,
+      "width": 6.95,
+      "entry": 0.27,
+      "exit": 0.21,
+      "tightens": true,
+      "camber": -2.3,
+      "forest": 0.46,
+      "rutDepth": 0.46,
+      "gripVar": 0.95,
+      "valley": -1
+    },
+    {
+      "type": "curve",
+      "length": 123,
+      "turn": 75,
+      "dy": -8.1,
+      "width": 7.13,
+      "entry": 0.19,
+      "exit": 0.24,
+      "camber": -3.4,
+      "forest": 0.51,
+      "rutDepth": 0.55,
+      "gripVar": 0.95,
+      "rockCut": -1,
+      "valley": 1
+    },
+    {
+      "type": "curve",
+      "length": 147,
+      "turn": -75,
+      "dy": 2.4,
+      "width": 6.89,
+      "entry": 0.18,
+      "exit": 0.2,
+      "opens": true,
+      "camber": 2.9,
+      "forest": 0.22,
+      "rutDepth": 0.44,
+      "gripVar": 0.93,
+      "rockCut": 1,
+      "valley": -1
+    },
+    {
+      "type": "curve",
+      "length": 201,
+      "turn": 39.1,
+      "dy": -1.3,
+      "width": 7.48,
+      "wander": 0,
+      "forest": 0.22,
+      "rutDepth": 0.56,
+      "gripVar": 0.96,
+      "rockCut": 1,
+      "valley": -1
     }
   ]
 });

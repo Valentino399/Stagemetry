@@ -8,43 +8,65 @@ if (window.CMR && window.CMR.Registry) {
   "country": "germany",
   "code": "DE // SS4",
   "name": "MOSEL KREISVERKEHR",
-  "subtitle": "4.7 km Alemania • 2 rotondas rurales de 4 salidas (pueblo, campos de trigo y rutas vecinales)",
+  "subtitle": "3.6 km Alemania • 2 rotondas rurales de 4 salidas (pueblo, campos de trigo y rutas vecinales)",
   "defaultWeather": "day",
   "surface": "tarmac",
   "biome": "germany_mosel",
-  "baseHalfWidth": 5.1,
+  "baseHalfWidth": 4.2,
   "targetTimes": {
-    "gold": 145,
-    "silver": 167,
-    "bronze": 193
+    "gold": 165,
+    "silver": 190,
+    "bronze": 220
   },
   "seed": 1114,
   "segments": [
     {
       "type": "straight",
-      "length": 260,
+      "length": 160,
       "turn": 0,
-      "dy": 1.0,
-      "wander": 0.5,
-      "width": 10.4,
-      "forest": 0.12
+      "dy": 0.3,
+      "wander": 0.9,
+      "width": 7.55,
+      "forest": 1.04,
+      "rutDepth": 0.21,
+      "gripVar": 0.95
+    },
+    {
+      "type": "crest",
+      "length": 224,
+      "turn": -37,
+      "dy": -3.9,
+      "crest": 5.4,
+      "crestPos": 0.49,
+      "width": 7.19,
+      "forest": 0.93,
+      "rutDepth": 0.16,
+      "valley": -1
     },
     {
       "type": "curve",
-      "length": 220,
-      "turn": 36,
-      "dy": 1.4,
-      "width": 10.0,
-      "forest": 0.16
+      "length": 150,
+      "turn": 72,
+      "dy": 2.5,
+      "width": 7.09,
+      "entry": 0.3,
+      "exit": 0.26,
+      "tightens": true,
+      "camber": 1.1,
+      "forest": 0.87,
+      "rutDepth": 0.2,
+      "rockCut": -1
     },
     {
-      "type": "straight",
-      "length": 210,
-      "turn": 0,
-      "dy": 0.4,
-      "wander": 0.3,
-      "width": 10.4,
-      "forest": 0.1
+      "type": "curve",
+      "length": 160,
+      "turn": -29.8,
+      "dy": 1.0,
+      "width": 7.73,
+      "wander": 0,
+      "forest": 1.14,
+      "rutDepth": 0.17,
+      "valley": 1
     },
     {
       "type": "roundabout",
@@ -59,63 +81,120 @@ if (window.CMR && window.CMR.Registry) {
     },
     {
       "type": "straight",
-      "length": 290,
-      "turn": -4,
-      "dy": 1.8,
-      "wander": 0.5,
-      "width": 10.2,
-      "forest": 0.18
+      "length": 160,
+      "turn": 0,
+      "dy": -0.8,
+      "wander": 0.9,
+      "width": 7.96,
+      "forest": 1.53,
+      "rutDepth": 0.13,
+      "gripVar": 0.96
     },
     {
       "type": "compound",
-      "length": 470,
-      "dy": 2.4,
-      "forest": 0.25,
+      "length": 277,
+      "dy": 0.1,
       "parts": [
         {
-          "frac": 0.35,
-          "turn": -52,
-          "width": 9.8,
+          "frac": 0.52,
+          "turn": -46,
+          "width": 7.08,
+          "camber": 1.4
+        },
+        {
+          "frac": 0.52,
+          "turn": 73,
+          "width": 7.42,
           "tightens": true
-        },
-        {
-          "frac": 0.3,
-          "turn": 38,
-          "width": 9.8
-        },
-        {
-          "frac": 0.35,
-          "turn": -30,
-          "width": 10.0
         }
-      ]
-    },
-    {
-      "type": "straight",
-      "length": 260,
-      "turn": 4,
-      "dy": -1.2,
-      "wander": 0.4,
-      "width": 10.2,
-      "forest": 0.22
+      ],
+      "forest": 1.35,
+      "rutDepth": 0.19
     },
     {
       "type": "curve",
-      "length": 220,
-      "turn": 62,
-      "dy": 0.8,
-      "width": 9.6,
-      "junction": true,
-      "forest": 0.18
+      "length": 149,
+      "turn": -73,
+      "dy": -3.7,
+      "width": 7.47,
+      "entry": 0.21,
+      "exit": 0.21,
+      "opens": true,
+      "forest": 0.87,
+      "rutDepth": 0.18,
+      "rockCut": 1,
+      "valley": -1
     },
     {
       "type": "straight",
-      "length": 210,
+      "length": 122,
       "turn": 0,
-      "dy": 0.4,
-      "wander": 0.3,
-      "width": 10.4,
-      "forest": 0.12
+      "dy": 1.5,
+      "wander": 0.8,
+      "width": 7.61,
+      "forest": 1.0,
+      "rutDepth": 0.12
+    },
+    {
+      "type": "real_hairpin",
+      "length": 169,
+      "angle": 167,
+      "side": 1,
+      "dy": 5.7,
+      "width": 7.1,
+      "apexPos": 0.5,
+      "apexWiden": 1.11,
+      "camber": -1.4,
+      "forest": 1.27,
+      "rutDepth": 0.2
+    },
+    {
+      "type": "straight",
+      "length": 154,
+      "turn": 0,
+      "dy": 3.3,
+      "width": 7.83,
+      "wander": 0.9,
+      "forest": 1.01,
+      "rutDepth": 0.12
+    },
+    {
+      "type": "real_hairpin",
+      "length": 149,
+      "angle": 145,
+      "side": -1,
+      "dy": 6.2,
+      "width": 6.94,
+      "apexPos": 0.53,
+      "apexWiden": 1.27,
+      "camber": 3.1,
+      "forest": 1.1,
+      "rutDepth": 0.15,
+      "gripVar": 1.0
+    },
+    {
+      "type": "curve",
+      "length": 122,
+      "turn": 69,
+      "dy": -1.8,
+      "width": 8.01,
+      "entry": 0.22,
+      "exit": 0.29,
+      "tightens": true,
+      "forest": 1.3,
+      "rutDepth": 0.13
+    },
+    {
+      "type": "curve",
+      "length": 154,
+      "turn": -38.2,
+      "dy": -1.4,
+      "width": 7.66,
+      "wander": 0,
+      "forest": 0.95,
+      "rutDepth": 0.14,
+      "gripVar": 0.99,
+      "valley": 1
     },
     {
       "type": "roundabout",
@@ -130,31 +209,58 @@ if (window.CMR && window.CMR.Registry) {
     },
     {
       "type": "straight",
-      "length": 260,
-      "turn": -6,
-      "dy": 1.6,
-      "wander": 0.4,
-      "width": 10.2,
-      "forest": 0.35
+      "length": 159,
+      "turn": 0,
+      "dy": -0.9,
+      "wander": 1.0,
+      "width": 7.35,
+      "forest": 0.96,
+      "rutDepth": 0.15
+    },
+    {
+      "type": "compound",
+      "length": 327,
+      "dy": -3.2,
+      "parts": [
+        {
+          "frac": 0.5,
+          "turn": -46,
+          "width": 7.71,
+          "tightens": true
+        },
+        {
+          "frac": 0.48,
+          "turn": 66,
+          "width": 7.59,
+          "opens": true
+        }
+      ],
+      "forest": 1.41,
+      "rutDepth": 0.12,
+      "gripVar": 0.98
     },
     {
       "type": "s_bends",
-      "length": 440,
-      "turn": 12,
-      "amp": 24,
+      "length": 293,
+      "amp": 39,
       "cycles": 2,
-      "dy": -1.4,
-      "width": 10.0,
-      "forest": 0.3
+      "turn": 22,
+      "dy": 2.0,
+      "width": 7.63,
+      "forest": 1.02,
+      "rutDepth": 0.18,
+      "gripVar": 0.97
     },
     {
-      "type": "straight",
-      "length": 290,
-      "turn": 0,
-      "dy": -0.6,
-      "wander": 0.4,
-      "width": 10.4,
-      "forest": 0.18
+      "type": "curve",
+      "length": 188,
+      "turn": -35.7,
+      "dy": -0.1,
+      "width": 7.63,
+      "wander": 0,
+      "forest": 0.91,
+      "rutDepth": 0.19,
+      "valley": -1
     }
   ]
 });

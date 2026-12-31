@@ -322,6 +322,7 @@
     ensureDeltaBadge();
   });
   window.CMR.Events.on("stage:loaded", function (data) {
+    if (data && data.preserved && activeStageId && data.id === activeStageId) return;
     resetForStage(data ? data.id : null, data);
   });
   window.CMR.Events.on("flashback:applied", function (d) {

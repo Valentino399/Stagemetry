@@ -2191,3 +2191,150 @@ chicas encendidas.
   - HUD (`damage.js`): nuevas barras compactas `TRA` y `RAD`, alertas críticas (`RADIADOR ROTO`, `TRANSMISIÓN CRÍTICA`, `DESPRENDIMIENTO`) y ruedas perdidas punteadas en rojo en el SVG.
   - Parque de Asistencia (`championship.js`, `vehicle_state.js`, `service_zone.js`): integración de **Transmisión**, **Radiador** y reposición de piezas/ruedas desprendidas usando el presupuesto de minutos y la penalización de `10 s/min`.
 - **Versión y caché PWA:** actualizadas a **`6.2.26`** (`stagemetry-pwa-v6226`).
+
+## v6.2.27 — Paso 0: Corrección de vegetación baja y piedras enterradas (`scenery_hd.js`)
+- **`src/js/gfx/scenery_hd.js`:** integrado el arreglo de `TYPE_META` y `computeGroundedMatrix` para evitar que la cobertura baja quede enterrada bajo el terreno en pendientes:
+  - Marcados con `cover: true`: `pajonal`, `grassPatch`, `smallStones`, `bush`, `fern`, `heather` y `sagebrush`.
+  - En `computeGroundedMatrix`, los tipos con `cover: true` ahora se apoyan en `yC - 0.04` (en lugar de `minY - max(0.25, sink)`) y se alinean completamente a la pendiente (`aF = 1.0`, manteniendo el clamp actual de `±0.55 rad`).
+  - Se mantienen intactas las posiciones `x, z`, el consumo del RNG compartido `rand`, los colliders (las `smallStones` ahora coinciden visualmente con su colisión), el conteo de instancias y los draw calls (`+0` / `+0`).
+- **Versión y caché PWA:** actualizadas a **`6.2.27`** (`stagemetry-pwa-v6227`) en `package.json`, `scripts/build.mjs`, `src/index.html`, `src/js/core/loader.js`, `src/js/ui/credits_ui.js` y `src/sw.js`.
+
+## v6.2.28 — Paso 1: Franja densa de borde en `scenery_hd.js`
+- **`src/js/gfx/scenery_hd.js`:** agregada la capa procedural de matas de pasto seco y maleza a ambos lados del camino (sin tocar `rand`, `pickColor` ni las posiciones `x, z` de ningún objeto con colisión):
+  - **Geometría y material (Three.js r128):** planos cruzados con UVs dedicados (`createEdgeGrassGeo`: 3 planos / 6 triángulos en PC, 2 planos / 4 triángulos en móvil y `LOW`, creados por tramo para liberación limpia en `releaseStageGpuResources`), textura `CanvasTexture` 256×256 en escala de grises cacheada con `userData.keepShared = true`, `MeshLambertMaterial`, `alphaTest: 0.5` (sin `transparent`), `DoubleSide`, sin sombras proyectadas y normales ligeramente inclinadas hacia arriba para evitar caras traseras negras.
+  - **Distribución y aislamiento:** desde `halfWidth + 0,4 m` hasta `halfWidth + 9,0 m` a ambos lados (sesgada hacia el borde), claros irregulares con `standNoise`, escala `0,7–1,5` (más baja justo junto al borde), rotación Y aleatoria, alineación a la pendiente del terreno y color por instancia según la paleta del bioma (nieve en Suecia, ocres en Argentina/Grecia/Italia/Portugal, verdes/heather en Finlandia/Gales), integrada en `regWeatherObj(..., "ground")` para lluvia y nieve.
+  - **Sin colliders y exclusiones completas:** omitida en circuitos (`isCircRefs`); respeta `isInRoadOpening`, `isInBridge`, `isInTunnel`, `isInRoundabout`, `isNearRoundabout`, `isInBridgeRiver`, `isDryGround`, `isInClearZone`, `isInWallZone`, `hasTerrainTileAt`, `isClearOfRoad` y `checkRoadClearance`.
+  - **Perfiles, slider y tope suave maratón:** 4 matas/m/lado base en `HIGH` (PC), escalada por `LOW`/`MEDIUM`/`HIGH`/`ULTRA`, el slider de vegetación, móvil (`isMobGpu` / `isLowEndMobile`) y tramos urbanos. En tramos de más de 10 km aplica un tope suave de ~55.000 instancias (24.000 en móvil, 14.000 en móvil de entrada) reduciendo la densidad de forma uniforme a lo largo de todo el recorrido.
+  - **Chunks propios de 80 m y culling:** `makeInstanced` acepta `chunkOpts` opcional sin alterar los chunks de 320 m existentes; la franja de borde usa chunks de 80 m visibles hasta `130 m` en PC, `60 m` en móvil y `85 m` en pantalla dividida.
+- **Versión y caché PWA:** actualizadas a **`6.2.28`** (`stagemetry-pwa-v6228`).
+
+## v6.2.29 — Paso 1 revisado: Franja de borde 3D low-poly nativa (`scenery_hd.js`)
+- **`src/js/gfx/scenery_hd.js`:** corregidos el aspecto visual, el color oscuro y los huecos largos detectados en la prueba de `v6.2.28`:
+  - **Geometría 3D low-poly sin textura ni `alphaTest`:** reemplazados los planos cruzados 2D y `getEdgeGrassTexture` por matas 3D low-poly de briznas piramidales abiertas (`createEdgeGrassGeo`: 5 briznas / 15 triángulos en PC; 3 briznas más anchas / 9 triángulos en móvil y `LOW`, con normales mezcladas un 58 % hacia arriba). Reutiliza `lambWhiteMat` (`FrontSide`, early-Z activo, sin sombras proyectadas) para integrarse con `grassPatch`, `pajonal` y `fern`.
+  - **Color integrado al terreno:** eliminada la multiplicación por textura sRGB oscura y los tonos oscuros de `bush`; cada instancia mezcla la paleta del bioma con `country.terrainTint` (42 % en nieve, 45 % en árido, 54 % en bosques) más variación orgánica suave (`0,90–1,16`), manteniendo la adaptación a lluvia y nieve vía `regWeatherObj(..., "ground")`.
+  - **Cobertura continua sin huecos largos:** reemplazado el corte brusco de `standNoise` por `edgePatchNoise` (alta frecuencia, ~15 m + ~6,5 m) que modula la densidad entre 48 % y 100 % con micro-claros de pocos metros, y eliminado el descarte masivo de `isInRoadOpening` (±77 m por acceso/carpa), apoyándose en los límites exactos de `checkRoadClearance`, `isInClearZone`, `isInBridge`, `isInTunnel`, `isInRoundabout`, `isNearRoundabout`, `isInWallZone`, `isInBridgeRiver` y `isDryGround`.
+  - **Densidad y alcance:** `4,5` matas/m/lado base en `HIGH` (PC), concentradas entre `halfWidth + 0,35 m` y `~4,5 m` (degradando hasta `9,0 m`, más bajas junto al borde). Alcance de los chunks de 80 m ampliado a `180 m` en PC, `75 m` en móvil y `105 m` en pantalla dividida (`ckSafeR = 28 m`). Se mantiene el RNG propio aislado, cero colliders y el tope suave en tramos maratón de más de 10 km (`55.000` PC / `24.000` móvil / `14.000` móvil de entrada).
+- **Versión y caché PWA:** actualizadas a **`6.2.29`** (`stagemetry-pwa-v6229`).
+
+## v6.2.30 — Paso 2: Terreno, rocas y siluetas lejanas (`stage_builder.js`, `biome_presets.js`, `scenery_hd.js`)
+- **`src/js/stages/stage_builder.js`:** roto el borde recto y la banquina pareja mediante ruido multifrecuencia en los *vertex colors* (sin modificar físicas, colisiones ni geometría de la calzada):
+  - **Banquina (`shMesh`) y transición (`vgMesh`):** habilitado `vertexColors: true` con `pushShoulderVertexCol` y `pushVergeVertexCol` para mezclar tierra, grava y pasto amarillento en rally (tonos fríos en Suecia, neutros en circuitos y roca en taludes pronunciados), manteniendo la multiplicación con `material.color` para lluvia y nieve en `applyWeatherSurface`. Leve variación por ruido en los bordes izquierdo/derecho de `roadCols`.
+  - **Terreno (`tileGeo`):** perturbada la distancia `nearF` con `fbm2D` (`edgeJit`) para disolver la franja recta de banquina; agregada variación de tierra/grava/pasto seco cerca del camino y exposición de roca viva en pendientes fuertes con transiciones irregulares por región (incluidos perfiles dedicados para Grecia/Italia, Portugal/Australia y bosques templados/nórdicos).
+  - **Corrección menor de banquina y parches:** agregadas las entradas faltantes de `portugal` e `italy` en `GROUND_PATCHES` y `shOrigCol` (antes caían al blanco de nieve en `shOrigCol` y al perfil de Finlandia en `GROUND_PATCHES`).
+- **`src/js/gfx/biome_presets.js` y `src/js/gfx/scenery_hd.js` (rocas y matas en la base):**
+  - Oscurecidas las paletas base de rocas (`rockWallStack`, `rockOutcrop`, `boulder`, `rock`, `snowRock`, `smallStones`) para eliminar el aspecto blanquecino/tiza bajo ACES Filmic en Three.js r128.
+  - Agregada variación tonal extra por instancia con RNG propio (sin tocar `rand` compartido ni mover colliders), incluyendo sutil tinte musgoso ocasional en Finlandia, Gales y Japón.
+  - Generadas matas 3D low-poly alrededor de la base de las rocas a `<= 46 m` del camino (reutilizando `createEdgeGrassGeo`, `lambWhiteMat` y los mismos chunks de 80 m de la franja de borde, con tope de `12.000` en PC / `4.500` móvil / `2.500` móvil de entrada y leve oclusión ambiental del ~7 %).
+- **`src/js/gfx/scenery_hd.js` (árboles en crestas y laderas lejanas):**
+  - Nueva capa de siluetas a `> 40 m` del camino (42–178 m, **sin colisión**, sin sombras, RNG propio, omitida en circuitos y tramos urbanos, chunks de 320 m).
+  - En **Finlandia, Suecia y Gales** (además de EE. UU. y Mónaco), paredes de pinos altos y estrechos con geometría liviana dedicada (`createTallPineGeo`: ~60 tris PC / ~36 tris móvil, con capa de nieve opcional en Suecia). En el resto de países se reutilizan los arquetipos regionales (`tabaquillo`, `cypress`, `eucalyptus`, `medPine`, `spruce`), priorizando crestas y laderas elevadas.
+- **Versión y caché PWA:** actualizadas a **`6.2.30`** (`stagemetry-pwa-v6230`).
+
+## v6.2.31 — Paso 3: Luz y atmósfera (`place_light.js`, `weather.js`, `engine.js`)
+- **`src/js/stages/weather.js`:** reemplazado el bloque `HD_LIGHT_OVERRIDES` sin uso por `ATMOSPHERE_EXACT` + `applyAtmosphereGrade(hd, w)`, aplicado antes de `PlaceLight.resolveLight` en `applyWeather`:
+  - **Mayor contraste sol/hemisférica y menor exposición:** en `day` sube `sunIntensity` (`1,62` -> `1,98`), baja `hemiIntensity` (`0,56` -> `0,42`, relación `~4,7:1` frente a `~2,9:1`), enriquece `hemiSky` (`0x9fc5ec`) y oscurece `hemiGround` (`0x423526`), y baja `exposure` (`1,04` -> `0,94`) para eliminar el aspecto lavado bajo ACES Filmic.
+  - **Separación de planos con `FogExp2`:** `day` pasa de `0,0019` a `0,0022` (primer plano a 40 m en `~0,8–1,1 %` de niebla, nítido; lomas a 250–500 m más separadas). No se altera `fogColor` en `overcast`, `fog`, `rain`, `storm`, `snowfall`, `day_snowy` ni `night` para mantener la unión exacta con el horizonte de `SkyDome`.
+  - **Climas secundarios preservados:** ajustados `sunset`, `overcast`, `rain`, `snowfall`, `day_snowy`, `night` (mantiene `exposure = 0,96` sin oscurecer la conducción nocturna) y las combinaciones compuestas (`time × cond`).
+- **`src/js/stages/place_light.js`:**
+  - Profundizados `zenith`, `mid`, `horizon` y `ground` de los presets diurnos de los 12 países existentes para reducir el cielo pálido y mejorar el contraste de bruma.
+  - Sol diurno más bajo y cálido (~19°–29° según latitud, manteniéndolo claramente de día; Suecia ~14° y Mónaco ~16°), con `hemiMult` opcional en `resolveLight` (guardado para llamadas sin `hemiIntensity`, como `horizon_world.js`) y `exposureMult` calibrado.
+  - Agregados los presets faltantes de **`portugal`** (Fafe) e **`italy`** (Cerdeña / Monte Lerno) en `PLACES`.
+- **`src/js/core/engine.js`:** alineados los valores iniciales de exposición (`0,94`), hemisférica (`0x9fc5ec` / `0x423526`, `0,42`), sol (`0xffe9c2`, `1,98`), posición fallback lateral baja (`106, 46, 56`) y niebla inicial (`0x9cb8d4`, `0,0022`). Bajado el límite mínimo vertical del sol de `0,28` a `0,22` (~12,7°) para que las sombras de Suecia y atardecer coincidan con la altura real del disco en `SkyDome`. En `webglcontextrestored` se reaplica `WeatherSystem.apply` para no perder la exposición calibrada.
+- **Sin cambios en instancias, draw calls, físicas, colisiones ni datos de pistas/autos.**
+- **Versión y caché PWA:** actualizadas a **`6.2.31`** (`stagemetry-pwa-v6231`).
+
+## v6.2.32 — Fix de exposición, contraste diurno, texturas estilo Spa, sombras de faros y luces traseras
+- **Corrección del overwrite de exposición (`visual_fx.js`, `weather.js`):** `applyQualitySettings` ya no pisa `renderer.toneMappingExposure` a `1,06` al cerrar menús, garaje o redimensionar la ventana; ahora lee `WeatherSystem.getCurrentExposure()`.
+- **Balance diurno más marcado y sol bajo (`weather.js`, `place_light.js`, `engine.js`):**
+  - Día despejado calibrado a `sunIntensity: 2,35`, `hemiIntensity: 0,26` (`hemiSky: 0x6fa6e8`, `hemiGround: 0x282018`), `exposure: 0,82` y `fogDensity: 0,0029` (más `fogMult` por país).
+  - Sol diurno bajado a ~16°–19° (Suecia ~12,7°, Mónaco ~14,5°), clamp vertical `sy` en `0,20` en `engine.js`, cielos más profundos y luz cálida diurna sin convertir el día en atardecer.
+- **Atmósfera nocturna y micro-relieve estilo Spa en todos los tramos (`stage_builder.js`, `visual_fx.js`, `weather.js`, `sky_dome.js`, `horizon_world.js`):**
+  - El micro-relieve `bumpMap` (reutilizando `roughnessMap` o textura albedo sin VRAM extra) y el `envMap` sutil de Spa se aplican a **todos los tramos** (asfalto, grava, nieve y barro) en seco, noche, lluvia y nieve en PC (`quality !== "LOW"`), protegidos con `userData.isRoadSurface`.
+  - La noche global de rally adopta el equilibrio de Spa-Francorchamps (`#03060f -> #050b1a -> #0a1428`, niebla `0x060b16`, `sunIntensity: 0,24`, `hemiIntensity: 0,22`, `exposure: 0,98`, conservando estrellas en rally) y ajusta `night_rain`, `night_snow`, `night_storm` y `night_fog`.
+  - Agregados los tintes de calzada faltantes para `portugal` (`0xdcb892`) e `italy` (`0xe2cfb0`).
+- **Sombras en tiempo real de los faros del auto y selector de calidad (`cars_hd.js`, `scenery_hd.js`, `visual_fx.js`, `quality_profiles.js`, `menus.js`, `weather.js`):**
+  - El ajuste **SOMBRAS** en Configuración pasa de ON/OFF a **OFF / BAJAS / MEDIAS / ALTAS** (retrocompatible con guardados booleanos previos).
+  - Controla las sombras del sol y de los **faros del auto (`mainSpot`)** en tiempo real en rally y circuitos (solo P1; desactivadas en IA, P2, estudio y pantalla dividida): `BAJAS` (512/512 px), `MEDIAS` (1024/512 px), `ALTAS` (2048/1024 px con `PCFSoftShadowMap`, con topes seguros en móvil).
+  - En PC las rocas grandes (`rockWallStack`, `rockOutcrop`, `boulder`, `rock`, `snowRockBase`) proyectan sombra para responder a los faros y al sol bajo.
+- **Rediseño de luces traseras en los 32 autos (`cars_hd.js`, `car_profiles_hd.js`, `c3_rossi_livery.js`, `e36_larvadrift_livery.js`):**
+  - Reemplazada `getTailLightTexture()` (antes tenía un bloque ámbar y blanco asimétrico pintado a la derecha que se repetía en cada segmento LED, aro y barra de `brakeMat`) por una lente óptica rubí Fresnel/LED **100 % simétrica** con material carmesí brillante (`0xff0c14`) que no vira a naranja bajo ACES Filmic.
+  - Eliminado el punto especular naranja/violeta/rojo en el centro del baúl y paragolpes: `brakeGlow` se movió más abajo y atrás (`rz - 2,55`, distancia `5,2`, decay `2,2`) para iluminar suavemente la calzada detrás del auto (~6× menos impacto sobre la tapa del baúl).
+  - Nueva textura `getTailFlareTexture()` de halo horizontal carmesí puro, alineada con la posición real de las ópticas en `CarProfilesHD`, C3 Rally2, E36 LarvaDrift y A70.
+  - Bajado `amberMat.emissiveIntensity` de `0,55` a `0,12` (giros apagados realistas en lugar de bloques encendidos fijos) y `tailLensMat` ajustado a vidrio ahumado fino (`opacity: 0,22`) para mayor profundidad 3D.
+  - Despeje frontal de ópticas en C3 Rally2 (`0,020 -> 0,028`) y E36 (`0,018 -> 0,024`) para evitar recortes diagonales del bisel trasero, y tercera luz de freno del C3 conectada a `brakeMat`.
+- **Versión y caché PWA:** actualizadas a **`6.2.32`** (`stagemetry-pwa-v6232`).
+
+## v6.2.33 — Rediseño técnico completo de los 54 tramos de rally, pacenotes y física lateral
+- **54 tramos de rally rediseñados (`src/data/stages/<13 países>/`):** geometrías mucho más cerradas, técnicas y variadas conservando los 5 circuitos intactos, todos los IDs, nombres, biomas, puentes, túneles, rotondas, vados, placas de hielo y longitudes dentro de ±0.98 % (0 autointersecciones). Horquillas totales: **122 → 194**; curvas técnicas: **119 → 1090**; ancho medio: **10.2 m → 7.4 m**. Tiempos objetivo (`targetTimes`) escalados moderadamente según la dificultad de cada país.
+- **Discretización más suave (`src/js/stages/stage_data.js`):** `stepTarget` reducido (`24→18` en horquillas/chicanas, `30→22` en curvas/compuestas/rasantes) y `real_hairpin` con `hStep >= 16` y `hn >= 7`.
+- **Pacenotes precisos (`src/js/stages/stage_builder.js`, `src/js/audio/codriver.js`):** ventana calibrada en metros (~17 m/lado), `minGap` de 44 m en curvas severas, detección real de `tightens`, `opens`, `crest` y `narrow`, y anticipación extra de frenada (`+28 m` en horquillas, `+14 m` en severidad 2).
+- **Física lateral realista (`src/js/core/physics_rigid.js`, `src/js/core/config.js`):** recalibración del multiplicador de agarre lateral (`1,18 → 0,74` suelto / `0,78` asfalto) para autos que no son de categoría `circuit` ni `drift`, reducción por deslizamiento combinado al frenar o acelerar doblando, subviraje progresivo por encima de 100 km/h y leve ajuste fuera de pista (`grass.muLat: 0,86 → 0,74`, `rollingResistance: 0,048 → 0,060`).
+- **Informe técnico:** agregado `docs/rally_stage_rework_v6_2_33.md`.
+- **Versión y caché PWA:** actualizadas a **`6.2.33`** (`stagemetry-pwa-v6233`).
+
+## v6.2.34 — Global Lighting Overhaul, Donaciones (PayPal) y Portada Móvil
+- **Arquitectura de sol y sombras (`engine.js`, `visual_fx.js`):** eliminada la sobrescritura duplicada de `sunLight.position` en `visual_fx.js`; centralizado en `updateSunShadowTransform()` con *texel-snapping* en espacio de luz, `sunDist = 110`, frustum `near = 20 / far = 210` y `bias`/`normalBias` por nivel de sombra.
+- **Balance lumínico y perfiles por país (`weather.js`, `place_light.js`, `sky_dome.js`, `horizon_world.js`):** relación sol/hemisférica equilibrada (`~4.9:1` día, `exposure: 0.90`, `fogDensity: 0.0024`), atardecer natural sin filtro naranja excesivo, bosques con relleno legible (`hemiMult: 1.12–1.18`), nieve fría sin sobreexposición (`0.84–0.85`), noche nivel Spa y sincronización de `HorizonWorld` tras `SkyDome.apply`.
+- **Túneles y showroom (`weather.js`, `stage_builder.js`, `tunnel_fx_hd.js`, `setup.js`):** adaptación ocular suave de exposición en túneles (hasta `1.04`), hormigón más oscuro (`0x7e858f`), `bumpMap` en paredes de túnel, atenuación suave en `updateTunnelLights`, rebote cálido controlado (`0.58`) y exposición aislada (`0.98`) en el showroom.
+- **Control de halos/bloom y PBR (`iconic_rally_fx.js`, `circuit_details_hd.js`, `visual_fx.js`, `cars_hd.js`, `stage_builder.js`):** bengalas nocturnas calibradas (`5.6`, 34 m, aura `2.6×`), `sunGlare` reducido (`0.46`/`0.34`), pintura/vidrios/neumáticos PBR más naturales, `envMapIntensity` atenuado en climas oscuros y sombra de contacto AO reforzada (`0.84`).
+- **Sección de Donaciones (`credits_ui.js`, `menus.js`, `career_ui.js`, `credits-save.css`):** `CreditsUI.SUPPORT_CONFIG` con el enlace directo de PayPal (`https://www.paypal.com/ncp/payment/AWHKQPKLF7MMY`) y soporte listo para activar el alias de Ualá con botón de copiado rápido. Accesible desde la portada (**DONAR**), el Hub (**DONACIONES**), Ajustes (sub-pestaña **DONACIONES**) y Créditos.
+- **Portada e interfaz móvil (`menus.js`, `credits-save.css`, `mobile.css`, `career.css`):** eliminada la línea `59 tramos y circuitos. 32 vehículos.` de la pantalla de título; botón **DONAR** alineado a la par de **EMPEZAR**; reescalado del logo y botones en PC (`min(390px, 34vw)`), celular horizontal (`min(215px, 27vw)`, botones de `36px`, sin tapar el auto) y vertical (`min(270px, 70vw)`, pie centrado); scroll táctil fluido y `scroll-snap` en sub-pestañas de Ajustes.
+- **Informe:** agregado `docs/global_lighting_overhaul_v6_2_34.md`.
+- **Versión y caché PWA:** actualizadas a **`6.2.34`** (`stagemetry-pwa-v6234`).
+
+## v6.2.35 — Fix crítico de colisiones en túneles y alias Ualá activo (`Stagemetry.game`)
+- **Fix de colisiones (`src/js/stages/stage_builder.js`):**
+  - Corregido `ReferenceError: isMobStage is not defined` dentro de `buildTunnels3D` (introducido en `v6.2.34` al agregar `bumpMap` a `wallMat`). Al intentar cargar cualquier tramo con túnel, `buildStage3D` vaciaba `CollisionWorld` y fallaba antes de reconstruir o reenganchar `setColliderQuery`, dejando el tramo sin colisionadores (el auto traspasaba todos los objetos). Ahora `buildTunnels3D` usa su propia variable local `isMobTun` (reutilizada en `nTunLights`) y su llamada quedó envuelta en `try/catch`.
+  - Blindaje en `loadStage`: si la caché de reutilización detecta `CollisionWorld` vacío, fuerza la reconstrucción completa; además vuelve a enlazar `setColliderQuery` para P1 y P2 al reutilizar un tramo. En `catch`, restaura `currentStageDef` e invalida `currentLoadedId` y `builtStageKey` para que un fallo de carga nunca deje colisiones vacías o desfasadas.
+- **Alias Ualá activo (`src/js/ui/credits_ui.js`, `src/js/ui/menus.js`, `src/styles/credits-save.css`):**
+  - Configurado `SUPPORT_CONFIG.ualaAlias = "Stagemetry.game"`, activando automáticamente la tarjeta de Ualá con botón **COPIAR** en la pantalla de Donaciones, en Ajustes → Donaciones y en Créditos.
+  - Agregado un chip compacto y tocable (`UALÁ · Stagemetry.game · COPIAR`) directamente en la pantalla de inicio (*EMPEZAR*) debajo de los botones **EMPEZAR** y **DONAR**, con estilos responsivos para PC, celular horizontal y vertical, y copiado rápido unificado (`bindCopyAliasButtons`) sin disparar el inicio del juego ni pisar la etiqueta al hacer doble clic.
+- **Versión y caché PWA:** actualizadas a **`6.2.35`** (`stagemetry-pwa-v6235`).
+
+## v6.2.36 — Mejora integral de túneles (cero terreno adentro) y variedad de tramos en Licencias y Copas
+- **Corrección de terreno/montaña dentro de túneles (`src/js/stages/stage_builder.js`):**
+  - El recorte de triángulos de terreno en bocas y galerías ahora verifica si **cualquiera de los 3 vértices** (`vertInTun`, calculado sin consultas extra) penetra el volumen del túnel, eliminando las cuñas diagonales de montaña que atravesaban la pared lateral (como en la galería `es_ss1`).
+  - En `avalanche_gallery` se amplió la base plana bajo la calzada (`tunnelHW + 1,85`), se retrasó el arranque del talud (`tunnelHW + 2,45`) y se ensanchó el respaldo exterior hacia la montaña (`+5,6 m` en PC / `+7,8 m` en móvil) junto con los estribos de boca. En túneles cerrados `outHW` subió a `tunnelHW + 8,6`.
+- **Mejora visual y arquitectónica de los 3 tipos de túneles (`src/js/stages/stage_builder.js`, `src/js/stages/weather.js`):**
+  - `getGalleryConcreteTexture()` mejorada a `512×512` (paneles de encofrado, orificios de tensores, humedad, grano fino y AO en bordes) y aplicada también como `bumpMap` en PC y sobre las columnas. `getTunnelWallTexture()` suma una banda lateral clara de contraste tipo túnel alpino.
+  - **Galerías (`avalanche_gallery`):** cordones continuos de hormigón en ambos lados, pedestales bajo cada columna, vigas transversales de techo cada 2 columnas, guardarrail en acero galvanizado oscuro (`0x727b86`) con postes metálicos, carcasas oscuras en luminarias, balizas reflectantes laterales (blancas/ámbar), moldura frontal en bocas y sombras reales proyectadas por techo y columnas en PC.
+  - **Túneles cerrados (`stone_portal_amber`) y de roca (`raw_rock`):** cordones laterales continuos cerrando la junta asfalto-pared, carcasas de luminarias, halos pareados más limpios, vigas de arco superiores cada 6 segmentos, balizas reflectantes laterales y `bumpMap` en roca viva (PC). Intensidad de luz puntual dinámica ajustada a `1,05` (`rango 25`).
+  - En `weather.js`, las galerías abiertas (`inOpenGallery`) atenúan solo `35 %` de la luz exterior para conservar la entrada de sol y las sombras rítmicas de las columnas sobre el asfalto; los túneles cerrados mantienen su oscurecimiento completo.
+- **Variedad en Licencias, Carrera y Copas (`src/js/game/career.js`, `src/js/game/championship.js`):**
+  - Cada licencia (`C`, `B`, `A`, `S`) mantiene sus IDs (`lic_c1..lic_s3`, 100 % compatible con partidas guardadas) y ahora incluye **exactamente 1 tramo conocido** de la etapa anterior del World Tour más **2 trazados distintos** (1 especial no usada en el World Tour + 1 circuito):
+    - **Licencia C:** `ar_ss1` (de Etapa 1) + `es_ss6`, `cr_c1`.
+    - **Licencia B:** `se_ss1` (de Etapa 2) + `au_ss1`, `cr_c2`.
+    - **Licencia A:** `de_ss1` (de Etapa 3) + `es_ss7`, `cr_c3`.
+    - **Licencia S:** `mc_ss2` (de Etapa 5) + `us_ss3`, `cr_spa`.
+  - Se agregaron las 3 maratones que no figuraban en ningún desbloqueo (`pt_ss1`, `it_ss1`, `uk_ss4`) a `LICENSE_REWARDS.S.stages`.
+  - En `championship.js`, las copas `street_tour`, `classic_legends` y `rally1_modern` ahora usan especiales de rally distintas entre sí y sin repetir los tramos del World Tour ni las licencias; además `rally_world` refleja **13 países**.
+- **Versión y caché PWA:** actualizadas a **`6.2.36`** (`stagemetry-pwa-v6236`).
+
+## v6.2.37 — Carteles sin atravesar muros y guardarraíles selectivos en curvas
+- **Cero carteles ni vallas atravesando muros (`stage_builder.js`, `world_hd.js`, `scenery_hd.js`, `stage_props_hd.js`):**
+  - En `world_hd.js`, `regWallZone` de los muros de contención de piedra aumentó su radio a `2,55 m` y registra además un círculo intermedio entre cada par de nodos consecutivos para eliminar huecos (especialmente en maratones). Se agregó chequeo `inWallZone` en `placeJunctionChevrons` y `addTriangleSignAt`.
+  - En `stage_builder.js`, los carteles chevron amarillos ahora se colocan **después** de `buildLowStoneWalls` / `buildDetailedGuardrails` / `buildRallyStakes` y verifican `isInWallZone(sxCh, szCh, 1,35)` junto con `ndCh.halfWidth`. Las estacas (`buildRallyStakes`) también respetan `isInWallZone`.
+  - En `scenery_hd.js`, `buildBrakingBoards` (300/200/100/50 m) recibe `scOpts`, usa `nd.halfWidth` real y descarta carteles dentro de `isInWallZone`, rotondas, aberturas o fuera de tile. Los hitos kilométricos también respetan `isInWallFn` y `halfWidth`.
+  - En `stage_props_hd.js`, las vallas publicitarias de largada/meta, banderas y cintas de seguridad ahora excluyen `inWallZone`.
+- **Guardarraíles selectivos y continuos (`src/js/gfx/scenery_hd.js`, `stage_builder.js`):**
+  - `buildDetailedGuardrails` ahora respeta `isInWallZone`, `isInRoundabout` y `isInRoadOpening`, y agrupa los tramos en corridas contiguas (descartando muñones aislados de 1 solo nodo) con escala longitudinal ajustada para unir mejor los paños.
+  - En curvas sin precipicio, ya no se colocan guardarraíles metálicos contra laderas ascendentes (`outY > edgeY + 1,05`), se subieron los umbrales de curvatura a la nueva geometría (`0,22` en asfalto de montaña, `0,30` en tierra/nieve) y se aplica una selección determinista por semilla (`~55 %` asfalto, `~38 %` tierra/nieve, algo mayor en horquillas `> 0,42`) para que no aparezcan en todas las curvas.
+  - En lados de valle/barranco (`vSide`), se mantienen siempre en asfalto de montaña y en tierra/nieve solo donde hay caída real (`outY <= edgeY - 0,70`) o curva marcada (`>= 0,16`).
+- **Versión y caché PWA:** actualizadas a **`6.2.37`** (`stagemetry-pwa-v6237`).
+
+## v6.2.38 — Sincronización `simDt` (helicóptero, IA y cronómetro sin vaivén) y preservación de IA al cambiar gráficos
+- **Sincronización de reloj físico (`src/js/core/engine.js`):**
+  - El bucle principal ahora calcula `simDt = steps * fixedDt` y lo expone en `_framePayload.simDt`, conservando `_framePayload.dt = frameDt` para HUD, audio, clima y partículas. Esto elimina el desfase relativo de ±1 paso fijo entre la cámara/auto del jugador y las entidades que antes avanzaban con `frameDt`.
+  - Si una colisión jugador vs IA desplaza `physics.pos` durante `engine:frame`, el motor traslada en el mismo cuadro `carVisual.chassisGroup`, `camera.position`, `camRig.currentPos` y `camRig.currentLook` para evitar el salto de 1 frame.
+- **Vuelo suave del helicóptero TV (`src/js/gfx/tv_helicopter.js`):**
+  - Posición, velocidad, máquina de vuelo y orientación ahora usan `simDt` (mientras rotores, estrobo y *downwash* siguen con `rawDt`).
+  - Se suavizaron exponencialmente la dirección y velocidad de referencia del auto (elimina sacudidas por contravolante), el resorte pasó a **amortiguamiento crítico** sobre la velocidad relativa (`heliVel - refVel`), `maxHeliSpd` escala con `carSpdMs` en todos los modos, `snapNearCar` iguala la velocidad del auto, `lead_film` redujo su oscilación longitudinal (`5,0 → 1,5`) y `yaw`/`pitch`/`roll` usan suavizado exponencial.
+  - En `stage:loaded`, se omite `snapNearCar` cuando `data.preserved` es `true`.
+- **Autos IA sin vaivén y preservados al cambiar gráficos (`src/js/game/circuit_ai.js`):**
+  - `update()` usa `payload.simDt` (con respaldo `payload.dt` para `replay.js` y retorno temprano si `dt <= 0` fuera de `isHold`).
+  - El *rubber-banding* reemplazó los 4 escalones bruscos (`110/130/200/220 m`) por rampas suaves (`smoothstep`), `brakeNow` arranca desde `0` sin el salto inicial de `5,0 m/s²`, y `curvS`, `steer`, `yaw`, `roll`, `accS` y `bodyPitch` usan filtrado exponencial.
+  - **Fix al cambiar gráficos y reanudar:** `stage:loaded` ahora conserva los rivales en cualquier recarga con `data.preserved` del mismo circuito (incluso con `forceRebuild: true`, donde `data.reused` no se emitía), mediante el nuevo `rebindTrack()` que reenlaza `activeTrack`/`activePts`/`barrierData`, reescala `dist` si cambió levemente `totalLen`, actualiza materiales/sombras/clima y mantiene posiciones, velocidades, modelos y daños intactos.
+- **Cronómetro, fantasma y estadísticas (`stage_builder.js`, `ghost.js`, `drive_stats.js`):**
+  - `stageTime` y `circuitLapTime` ahora acumulan `simDt` para mantener sincronizado el cronómetro y el auto fantasma (`GhostSystem`) al tiempo físico real.
+  - `ghost.js` y `drive_stats.js` conservan la grabación del fantasma y las estadísticas de la pasada en curso cuando `stage:loaded` llega con `data.preserved`.
+- **Versión y caché PWA:** actualizadas a **`6.2.38`** (`stagemetry-pwa-v6238`).

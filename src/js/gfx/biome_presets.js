@@ -35,9 +35,9 @@
         grassPatch:    [0x295420, 0x386927, 0x48792e, 0x22471a],
         bush:          [0x22471c, 0x2f5a24, 0x3b692a, 0x1b3a16],
         fern:          [0x24521e, 0x366a26, 0x497d2e, 0x1c4216],
-        smallStones:   [0x676c72, 0x767b82, 0x585d63],
-        rockWallStack: [0x60656c, 0x6d7279, 0x555a60],
-        rock:          [0x656a70, 0x74787e, 0x585d63],
+        smallStones:   [0x3f4349, 0x575859, 0x42474d],
+        rockWallStack: [0x3b3f45, 0x515252, 0x40444b],
+        rock:          [0x3e4248, 0x565656, 0x42474d],
         moss:          [0x2c5a22, 0x3b6c2b]
       },
       layers: [
@@ -72,10 +72,10 @@
       roadsideRefs: { posts: true, milestones: true, pircas: true, pircaColor: 0x8f8575 },
       palettes: {
         sierraTree:    [0x475c2a, 0x596b34, 0x3c4d24, 0x66723b],
-        rockWallStack: [0xa1917d, 0x8e8170, 0xb09f8b, 0x807465, 0xb4a08e],
-        rockOutcrop:   [0xa59581, 0x918372, 0xb2a18d, 0x857968, 0xb8a391],
-        boulder:       [0xa89885, 0x948776, 0xb3a492, 0x877b6c],
-        smallStones:   [0x988b79, 0x857a6b, 0xa89a87],
+        rockWallStack: [0x695e51, 0x6d604d, 0x8c7e6e, 0x5a4e3e, 0x827466],
+        rockOutcrop:   [0x6c6153, 0x6f614e, 0x8e806f, 0x5d5240, 0x857668],
+        boulder:       [0x6e6356, 0x716451, 0x8f8273, 0x5e5342],
+        smallStones:   [0x635a4e, 0x675b49, 0x867a6a],
         pajonal:       [0xcba952, 0xba9540, 0xd7bb67, 0xa48d40, 0xb8a24e],
         grassPatch:    [0xa59146, 0x8b833b, 0xb8a04d, 0x767436],
         bush:          [0x5c662e, 0x707238, 0x4b5426, 0x7e7a3e]
@@ -118,10 +118,10 @@
         snowPine:    [0x1c3527, 0x172d21, 0x243f30],
         bareTree:    [0x211b18, 0x2b231f, 0x191513, 0x352c26],
         snowDrift:   [0xddeaf5, 0xe8f2fb, 0xcfdff0, 0xd6e4f2],
-        snowRock:    [0x657382, 0x738292, 0x586573],
+        snowRock:    [0x414e5e, 0x5a6672, 0x465466],
         grassPatch:  [0xb8ccde, 0x9ab0c2, 0x67776f],
         bush:        [0xc9daea, 0xbad0e2, 0x6b7c74],
-        smallStones: [0x7b8b9c, 0x8d9dae, 0x697786]
+        smallStones: [0x515f71, 0x6e7b87, 0x546476]
       },
       layers: [
         { type: "snowPine",    band: "near", targetCount: 980, minN: 5, maxN: 9,  radius: 10.2, scaleMin: 0.88, scaleMax: 1.74, collide: true  },
@@ -154,11 +154,11 @@
         medPine:       [0x294d21, 0x345d28, 0x21421b],
         cypress:       [0x18361b, 0x214423, 0x142d17],
         olive:         [0x637a4e, 0x738a5b, 0x576d44, 0x809468],
-        rockWallStack: [0x998c78, 0x897d6a, 0xa89b86],
+        rockWallStack: [0x645b4d, 0x6a5d49, 0x867b6a],
         grassPatch:    [0x6e7834, 0x84823e, 0x56642b],
         bush:          [0x476428, 0x587430, 0x3c5622, 0x6b7936],
-        smallStones:   [0x9a8d78, 0x8a7e6b, 0xa89b86],
-        rock:          [0x9a8d78, 0x8a7e6b, 0xa89b86],
+        smallStones:   [0x655c4d, 0x6a5e49, 0x867b6a],
+        rock:          [0x655c4d, 0x6a5e49, 0x867b6a],
         vineyardRow:   [0x3c6b24, 0x4b7d2c, 0x6c8528, 0x325a1e],
         hayBale:       [0xd6b65c, 0xc8a44b, 0xdec26d]
       },
@@ -201,10 +201,10 @@
       palettes: {
         snowPine:    [0x192b24, 0x20362c, 0x14241e],
         bareTree:    [0x242120, 0x302b29, 0x1c1a19, 0x3a322d],
-        snowRock:    [0x5c636e, 0x6a727e, 0x4f5560],
+        snowRock:    [0x3b4350, 0x535962, 0x3e4655],
         snowDrift:   [0xd6e4f2, 0xc7d8ea, 0xe4eff9],
         grassPatch:  [0x56645e, 0x6d7c78, 0x8ea2b2],
-        smallStones: [0x666d78, 0x767d88, 0x585e68],
+        smallStones: [0x424a57, 0x5d626a, 0x464e5c],
         bush:        [0x46544e, 0x5a6864, 0x8ea2b2]
       },
       layers: [
@@ -266,8 +266,8 @@
         grassPatch:    [0x244d1e, 0x336324, 0x42742b, 0x1e4018],
         bush:          [0x1e4219, 0x2c5622, 0x376628, 0x173514],
         fern:          [0x204d1b, 0x326624, 0x44782c, 0x183d14],
-        smallStones:   [0x61686e, 0x70777d, 0x52585e],
-        rock:          [0x5e646a, 0x6d747a, 0x50565c],
+        smallStones:   [0x3b4146, 0x535555, 0x3d4349],
+        rock:          [0x393e44, 0x515353, 0x3c4148],
         moss:          [0x26541e, 0x366a28]
       },
       layers: [
@@ -298,10 +298,10 @@
         snowPine:    [0x193124, 0x152a1e, 0x213c2c],
         bareTree:    [0x211b18, 0x2b231f, 0x191513, 0x352c26],
         snowDrift:   [0xddeaf5, 0xe8f2fb, 0xcfdff0, 0xd6e4f2],
-        snowRock:    [0x657382, 0x738292, 0x586573],
+        snowRock:    [0x414e5e, 0x5a6672, 0x465466],
         grassPatch:  [0xb8ccde, 0x9ab0c2, 0x67776f],
         bush:        [0xc9daea, 0xbad0e2, 0x6b7c74],
-        smallStones: [0x7b8b9c, 0x8d9dae, 0x697786]
+        smallStones: [0x515f71, 0x6e7b87, 0x546476]
       },
       layers: [
         { type: "snowPine",    band: "near", targetCount: 1080, minN: 6, maxN: 10, radius: 10.0, scaleMin: 0.90, scaleMax: 1.82, collide: true  },
@@ -330,11 +330,11 @@
         medPine:       [0x1e441c, 0x285422, 0x163815],
         spruce:        [0x163a1a, 0x1f4a23, 0x112d14],
         cypress:       [0x16341a, 0x1e4222, 0x122b16],
-        rockWallStack: [0x8b8172, 0x7b7264, 0x998e7e],
+        rockWallStack: [0x565049, 0x5a5244, 0x746d62],
         fern:          [0x2b5a22, 0x3b6f2a, 0x224a1b],
         bush:          [0x3a5b24, 0x4b6a2c, 0x2f4d1e],
         grassPatch:    [0x4f682b, 0x627734, 0x3f5823],
-        smallStones:   [0x8f8574, 0x7e7566, 0x9c9180],
+        smallStones:   [0x58534a, 0x5d5445, 0x766f64],
         vineyardRow:   [0x3c6b24, 0x4c7e2c, 0x698229]
       },
       layers: [
@@ -371,8 +371,8 @@
         fern:        [0x26521e, 0x3a6926, 0x5e7029, 0x1d4117],
         bush:        [0x1e4319, 0x2d5622, 0x3d6628],
         grassPatch:  [0x264b1d, 0x355e24, 0x456b2a],
-        rock:        [0x535a5e, 0x61696d, 0x464d52],
-        smallStones: [0x585f64, 0x676f74, 0x4b5156],
+        rock:        [0x33383c, 0x484b4a, 0x343a40],
+        smallStones: [0x363b40, 0x4c504f, 0x383e43],
         moss:        [0x20521c, 0x2e6624],
         hayBale:     [0xc9aa54, 0xb89946]
       },
@@ -410,8 +410,8 @@
         fern:        [0x1f5924, 0x2d6e2e, 0x3b8036, 0x18481c],
         bush:        [0x1b4c20, 0x265e28, 0x326f30, 0x143c18],
         grassPatch:  [0x215224, 0x2e642c, 0x1a441c],
-        rock:        [0x4d5459, 0x5b6368, 0x41474c],
-        smallStones: [0x545b60, 0x626a70, 0x474e53],
+        rock:        [0x2f3439, 0x444746, 0x30363c],
+        smallStones: [0x33393d, 0x494c4c, 0x353b41],
         moss:        [0x1f5c20, 0x2c7029]
       },
       layers: [
@@ -447,8 +447,8 @@
         fern:        [0x3a6424, 0x4d762c, 0x2e521d],
         bush:        [0x466328, 0x5c7230, 0x385220],
         grassPatch:  [0x5c722e, 0x788438, 0x4b6126],
-        boulder:     [0x8f6f58, 0x7e614d, 0x9e7d65],
-        smallStones: [0x8a6d58, 0x785e4b, 0x997c66],
+        boulder:     [0x584538, 0x5d4634, 0x785f4f],
+        smallStones: [0x554438, 0x584432, 0x745f50],
         moss:        [0x2b5820, 0x3a6a28]
       },
       layers: [
@@ -484,8 +484,8 @@
         bush:        [0x6b6c34, 0x7d7638, 0x575b2c, 0x8a753e],
         pajonal:     [0xc49c4b, 0xb5863a, 0xd1ad5e, 0x9e7738],
         grassPatch:  [0x9c7b3c, 0x8a6a34, 0xb08b46],
-        boulder:     [0xa85d3c, 0x964f32, 0xb86d49],
-        smallStones: [0x9e5638, 0x8c4a2e, 0xb26644]
+        boulder:     [0x784229, 0x7d4123, 0xa05e3e],
+        smallStones: [0x713d26, 0x753d1f, 0x9b5839]
       },
       layers: [
         { type: "eucalyptus",  band: "near", targetCount: 300, minN: 2, maxN: 5, radius: 11.5, scaleMin: 0.90, scaleMax: 1.68, collide: true  },
@@ -516,10 +516,10 @@
       palettes: {
         olive:         [0x5c6e44, 0x6b7c50, 0x4f613b],
         cypress:       [0x1d381d, 0x244224, 0x162e18],
-        rockWallStack: [0xb8ac96, 0xa69b86, 0xc7bba6, 0x968b78],
-        rockOutcrop:   [0xb5a892, 0xa29782, 0xc4b8a2],
-        boulder:       [0xb3a792, 0xa09480, 0xc2b6a0],
-        smallStones:   [0xae9f88, 0x9c8e78, 0xbfaf98],
+        rockWallStack: [0x787061, 0x7e735d, 0x9e9483, 0x685d4a],
+        rockOutcrop:   [0x766d5e, 0x7c705a, 0x9c9280],
+        boulder:       [0x756d5e, 0x7a6e58, 0x9a907e],
+        smallStones:   [0x726758, 0x776953, 0x988b78],
         bush:          [0x6e723a, 0x7f7d42, 0x5c6232],
         pajonal:       [0xc7ad5e, 0xb89b4c, 0xd4be70],
         grassPatch:    [0x9c8d4c, 0x8a7e42, 0xae9c58]
@@ -557,7 +557,7 @@
         fern:        [0x2a5a22, 0x3c6f2a, 0x214a1b],
         grassPatch:  [0x3c6a28, 0x517e30, 0x2e5820],
         hayBale:     [0xd6b65c, 0xc9a54a, 0xdfc46e],
-        smallStones: [0x6c7076, 0x7b7f85, 0x5c6066]
+        smallStones: [0x42464b, 0x5a5b5b, 0x454950]
       },
       layers: [
         // Terrazas tupidas de viñedos del Mosela abrazando las pendientes a ambos lados!

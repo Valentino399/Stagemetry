@@ -664,15 +664,148 @@
     return glowTexCache;
   }
 
+  // v6.2.29 — Paso 1 revisado: matas 3D low-poly livianas para la franja densa de borde.
+  // Sin textura ni alphaTest: reutiliza `lambWhiteMat` (early-Z activo y mismo lenguaje visual que `grassPatch` y `pajonal`).
+  // Se crea nueva por tramo (15 triángulos en PC / 9 en móvil y LOW) para que `releaseStageGpuResources` la libere al cambiar de tramo.
+  function createEdgeGrassGeo(isLite) {
+    // [cx, cz, rBase, height, lean, rotY]
+    var blades = isLite ? [
+      [ 0.00,  0.00, 0.145, 0.46, 0.05, 0.20],
+      [ 0.11,  0.08, 0.130, 0.39, 0.14, 2.30],
+      [-0.10,  0.07, 0.130, 0.41, 0.13, 4.40]
+    ] : [
+      [ 0.00,  0.00, 0.130, 0.50, 0.04, 0.10],
+      [ 0.13,  0.04, 0.115, 0.44, 0.15, 1.35],
+      [ 0.05,  0.13, 0.110, 0.40, 0.16, 2.65],
+      [-0.12,  0.07, 0.115, 0.43, 0.15, 3.90],
+      [-0.07, -0.11, 0.110, 0.38, 0.16, 5.15]
+    ];
+
+    var triCount = blades.length * 3;
+    var pos = new Float32Array(triCount * 3 * 3);
+    var nrm = new Float32Array(triCount * 3 * 3);
+    var ptr = 0;
+    var TAU = Math.PI * 2.0;
+
+    for (var b = 0; b < blades.length; b++) {
+      var bl = blades[b];
+      var cx = bl[0], cz = bl[1], r = bl[2], h = bl[3], lean = bl[4], rot = bl[5];
+      var ax = cx + Math.cos(rot) * lean;
+      var ay = h;
+      var az = cz - Math.sin(rot) * lean;
+
+      for (var k = 0; k < 3; k++) {
+        var a0 = rot + (k / 3.0) * TAU;
+        var a1 = rot + ((k + 1) / 3.0) * TAU;
+        var v0x = cx + Math.cos(a0) * r, v0y = -0.02, v0z = cz - Math.sin(a0) * r;
+        var v1x = cx + Math.cos(a1) * r, v1y = -0.02, v1z = cz - Math.sin(a1) * r;
+
+        var e1x = v1x - v0x, e1y = v1y - v0y, e1z = v1z - v0z;
+        var e2x = ax - v0x,  e2y = ay - v0y,  e2z = az - v0z;
+        var nx = e1y * e2z - e1z * e2y;
+        var ny = e1z * e2x - e1x * e2z;
+        var nz = e1x * e2y - e1y * e2x;
+        var nl = Math.hypot(nx, ny, nz) || 1.0;
+        nx /= nl; ny /= nl; nz /= nl;
+
+        // Mezclar normal 58% hacia arriba para integrar el sombreado con el terreno sin caras negras
+        nx *= 0.42;
+        ny = ny * 0.42 + 0.58;
+        nz *= 0.42;
+        var nl2 = Math.hypot(nx, ny, nz) || 1.0;
+        nx /= nl2; ny /= nl2; nz /= nl2;
+
+        pos[ptr]     = v0x; pos[ptr + 1] = v0y; pos[ptr + 2] = v0z;
+        pos[ptr + 3] = v1x; pos[ptr + 4] = v1y; pos[ptr + 5] = v1z;
+        pos[ptr + 6] = ax;  pos[ptr + 7] = ay;  pos[ptr + 8] = az;
+
+        nrm[ptr]     = nx; nrm[ptr + 1] = ny; nrm[ptr + 2] = nz;
+        nrm[ptr + 3] = nx; nrm[ptr + 4] = ny; nrm[ptr + 5] = nz;
+        nrm[ptr + 6] = nx; nrm[ptr + 7] = ny; nrm[ptr + 8] = nz;
+        ptr += 9;
+      }
+    }
+
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    return g;
+  }
+
+  function makeEdgeSeededRng(seedVal) {
+    var a = ((Math.floor(seedVal || 77) * 1664525 + 1013904223) | 0) ^ 0x2c1b3c6d;
+    return function () {
+      a = (a + 0x6d2b79f5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Ruido de alta frecuencia (~15 m + ~6,5 m) para modular densidad sin vaciar tramos largos
+  function edgePatchNoise(x, z, seed) {
+    function eh(ix, iz) {
+      var h = Math.sin(ix * 127.1 + iz * 311.7 + seed) * 43758.5453123;
+      return h - Math.floor(h);
+    }
+    var fx = x / 15.0, fz = z / 15.0;
+    var ix = Math.floor(fx), iz = Math.floor(fz);
+    var tx = fx - ix, tz = fz - iz;
+    tx = tx * tx * (3.0 - 2.0 * tx); tz = tz * tz * (3.0 - 2.0 * tz);
+    var a = eh(ix, iz), b = eh(ix + 1, iz), c = eh(ix, iz + 1), d = eh(ix + 1, iz + 1);
+    var n1 = (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz;
+
+    var gx = x / 6.5 + 11.4, gz = z / 6.5 - 5.2;
+    var jx = Math.floor(gx), jz = Math.floor(gz);
+    var ux = gx - jx, uz = gz - jz;
+    ux = ux * ux * (3.0 - 2.0 * ux); uz = uz * uz * (3.0 - 2.0 * uz);
+    var e = eh(jx + 53, jz), f = eh(jx + 54, jz), g = eh(jx + 53, jz + 1), h2 = eh(jx + 54, jz + 1);
+    var n2 = (e + (f - e) * ux) + ((g + (h2 - g) * ux) - (e + (f - e) * ux)) * uz;
+    return n1 * 0.68 + n2 * 0.32;
+  }
+
+  // v6.2.30 — Paso 2: silueta liviana de pino alto y estrecho para crestas y paredes lejanas (> 40 m, sin colisión).
+  // Se crea fresca por tramo (~60 tris PC / ~36 tris móvil) para que `releaseStageGpuResources` la libere al cambiar de tramo.
+  function createTallPineGeo(isLite, withSnowCap) {
+    var segs = isLite ? 4 : 5;
+    var wood = mergeGeos([makeCyl(0.10, 0.28, 7.2, segs, 0, 2.6, 0)]);
+    var folParts = isLite ? [
+      makeCone(1.85, 5.2, segs, 0, 6.2, 0),
+      makeCone(1.38, 4.8, segs, 0, 9.6, 0, 0, 0.7, 0),
+      makeCone(0.86, 4.2, segs, 0, 12.8, 0, 0, 1.4, 0)
+    ] : [
+      makeCone(1.90, 4.6, segs, 0, 5.4, 0),
+      makeCone(1.56, 4.4, segs, 0, 8.2, 0, 0, 0.6, 0),
+      makeCone(1.18, 4.1, segs, 0, 10.9, 0, 0, 1.2, 0),
+      makeCone(0.76, 3.8, segs, 0, 13.5, 0, 0, 1.8, 0)
+    ];
+    var cap = null;
+    if (withSnowCap) {
+      var capParts = isLite ? [
+        makeCone(1.42, 1.7, segs, 0, 7.6, 0),
+        makeCone(1.04, 1.6, segs, 0, 10.9, 0, 0, 0.7, 0),
+        makeCone(0.64, 1.5, segs, 0, 14.0, 0, 0, 1.4, 0)
+      ] : [
+        makeCone(1.45, 1.5, segs, 0, 6.7, 0),
+        makeCone(1.18, 1.4, segs, 0, 9.4, 0, 0, 0.6, 0),
+        makeCone(0.88, 1.35, segs, 0, 12.0, 0, 0, 1.2, 0),
+        makeCone(0.56, 1.3, segs, 0, 14.5, 0, 0, 1.8, 0)
+      ];
+      cap = mergeGeos(capParts);
+    }
+    return { wood: wood, foliage: mergeGeos(folParts), cap: cap };
+  }
+
   // Constructor InstancedMesh con CHUNKING ESPACIAL SEGURO PARA THREE.JS r128:
   // - SIEMPRE mantiene `frustumCulled = false` (en r128 Three.js evalúa `geo.boundingSphere` en (0,0,0), lo que hacía
   //   desaparecer rocas y arbustos al girar la cámara!).
   // - En su lugar registra el `THREE.Sphere` real en coordenadas del mundo (`cx, cy, cz, rad + 35`) para culling exacto sin pop-in!
-  function makeInstanced(geo, mat, matrices, castSh, recvSh, colors, cullRegistry, isGroundLayer, slotMapOut) {
+  function makeInstanced(geo, mat, matrices, castSh, recvSh, colors, cullRegistry, isGroundLayer, slotMapOut, chunkOpts) {
     if (!geo || !mat || !matrices || !matrices.length) return null;
     // v5.23 — Chunks de 320m en móvil reducen draw calls de ~500 a ~55 (8x menos llamadas WebGL!)
-    var CHUNK_THRESHOLD = 360;
-    var CHUNK_SIZE = 320.0;
+    var CHUNK_THRESHOLD = (chunkOpts && chunkOpts.chunkThreshold !== undefined) ? chunkOpts.chunkThreshold : 360;
+    var CHUNK_SIZE = (chunkOpts && chunkOpts.chunkSize) ? chunkOpts.chunkSize : 320.0;
+    var SPHERE_PAD = (chunkOpts && chunkOpts.spherePad !== undefined) ? chunkOpts.spherePad : 35.0;
 
     if (matrices.length <= CHUNK_THRESHOLD || !cullRegistry) {
       var inst = new THREE.InstancedMesh(geo, mat, matrices.length);
@@ -736,11 +869,17 @@
       var cx = (bk2.minX + bk2.maxX) * 0.5;
       var cy = (bk2.minY + bk2.maxY) * 0.5;
       var cz = (bk2.minZ + bk2.maxZ) * 0.5;
-      var rad = Math.hypot((bk2.maxX - bk2.minX) * 0.5, (bk2.maxY - bk2.minY) * 0.5, (bk2.maxZ - bk2.minZ) * 0.5) + 35.0;
+      var rad = Math.hypot((bk2.maxX - bk2.minX) * 0.5, (bk2.maxY - bk2.minY) * 0.5, (bk2.maxZ - bk2.minZ) * 0.5) + SPHERE_PAD;
       var worldSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), rad);
 
       chunkGroup.add(cInst);
-      cullRegistry.push({ mesh: cInst, cx: cx, cz: cz, rad: rad, sphere: worldSphere, isGround: !!isGroundLayer });
+      var ckRec = { mesh: cInst, cx: cx, cz: cz, rad: rad, sphere: worldSphere, isGround: !!isGroundLayer };
+      if (chunkOpts && chunkOpts.customDistPc) {
+        ckRec.customDistPc = chunkOpts.customDistPc;
+        ckRec.customDistMob = chunkOpts.customDistMob || 60.0;
+        ckRec.customDistSplit = chunkOpts.customDistSplit || 85.0;
+      }
+      cullRegistry.push(ckRec);
     }
     return chunkGroup;
   }
@@ -753,41 +892,87 @@
     var railMats = [], postMats = [], studMats = [];
     var dummy = new THREE.Object3D();
     opts = opts || {};
-    var isInTunnelFn = opts.isInTunnel || null;
-    var isInBridgeFn = opts.isInBridge || null;
-    var getValleyFn  = opts.getValleySide || null;
-
-    var curvThresh = (countryId === "spain") ? 0.045 : 0.085;
-
+    var isInTunnelFn  = opts.isInTunnel || null;
+    var isInBridgeFn  = opts.isInBridge || null;
+    var isInRbFn      = opts.isInRoundabout || null;
+    var getValleyFn   = opts.getValleySide || null;
     var isInOpeningFn = opts.isInRoadOpening || null;
-    function addRailSide(nd, side) {
-      if (isInOpeningFn && isInOpeningFn(nd.u, side)) return;
+    var isInWallFn    = opts.isInWallZone || null;
+    var getElevFn     = opts.getElevationAt || null;
+    var hasTileFn     = opts.hasTerrainTileAt || null;
+    var seedG         = (opts.stageDef && opts.stageDef.seed) ? opts.stageDef.seed : 77;
+
+    var isAsphaltMtn = (countryId === "spain" || countryId === "japan" || countryId === "germany");
+    // v6.2.37 — Umbrales calibrados para las curvas más cerradas de v6.2.33+ (sin llenar TODAS las curvas de vallas)
+    var curvThresh = isAsphaltMtn ? 0.22 : 0.30;
+    var curveKeepRatio = isAsphaltMtn ? 0.55 : 0.38;
+
+    function railHash(n) {
+      var x = Math.sin(n * 127.1 + seedG * 311.7 + 19.3) * 43758.5453;
+      return x - Math.floor(x);
+    }
+
+    function nodeEdgeInfo(nd, side) {
       var locHW = nd.halfWidth || (offset - 1.15);
       var locOff = locHW + 1.15;
       var rx = nd.pos.x + nd.right.x * side * locOff;
       var rz = nd.pos.z + nd.right.z * side * locOff;
-      if (!isClearOfRoad(rx, rz, offset - 0.35)) return;
-      var yaw = Math.atan2(nd.tan.x, nd.tan.z);
       var edgeY = nd.pos.y + Math.tan(nd.camber || 0) * (side * locHW);
+      return { locHW: locHW, locOff: locOff, rx: rx, rz: rz, edgeY: edgeY };
+    }
 
-      dummy.position.set(rx, edgeY + 0.72, rz);
-      dummy.rotation.set(0, yaw, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    function canPlaceNode(nd, side, isValley) {
+      if (isInOpeningFn && isInOpeningFn(nd.u, side)) return false;
+      var info = nodeEdgeInfo(nd, side);
+      if (hasTileFn && !hasTileFn(info.rx, info.rz)) return false;
+      if (!isClearOfRoad(info.rx, info.rz, Math.min(offset - 0.35, info.locHW + 0.55))) return false;
+      if (isInWallFn && isInWallFn(info.rx, info.rz, 0.95)) return false;
+      if (getElevFn) {
+        var outX = nd.pos.x + nd.right.x * side * (info.locHW + 3.2);
+        var outZ = nd.pos.z + nd.right.z * side * (info.locHW + 3.2);
+        var outY = getElevFn(outX, outZ);
+        if (!isValley) {
+          // En curvas sin precipicio, no clavar guardarrail metálico contra una ladera que sube!
+          if (outY > info.edgeY + 1.05) return false;
+        } else if (!isAsphaltMtn) {
+          // En tramos de tierra/nieve, conservar valla de valle solo donde realmente hay caída o curva marcada
+          if (outY > info.edgeY - 0.70 && Math.abs(nd.curvature) < 0.16) return false;
+        }
+      }
+      return true;
+    }
+
+    function addRailNode(idx, side, nextIdx) {
+      var nd = pts[idx];
+      var info = nodeEdgeInfo(nd, side);
+      var yaw = Math.atan2(nd.tan.x, nd.tan.z);
+      var segDist = 6.2;
+      if (nextIdx >= 0 && nextIdx < pts.length) {
+        var nInfo = nodeEdgeInfo(pts[nextIdx], side);
+        segDist = Math.hypot(nInfo.rx - info.rx, nInfo.rz - info.rz);
+        if (segDist < 1.5 || segDist > 16.0) segDist = 6.2;
+      }
+      var scaleZ = Math.max(0.85, Math.min(1.55, (segDist + 0.28) / 6.4));
+
+      dummy.position.set(info.rx, info.edgeY + 0.72, info.rz);
+      dummy.rotation.set(0, yaw, 0); dummy.scale.set(1, 1, scaleZ); dummy.updateMatrix();
       railMats.push(dummy.matrix.clone());
 
+      dummy.scale.set(1, 1, 1);
       for (var p = -1; p <= 1; p += 2) {
-        var px = rx + nd.tan.x * (p * 1.45);
-        var pz = rz + nd.tan.z * (p * 1.45);
-        dummy.position.set(px, edgeY, pz); dummy.updateMatrix();
+        var px = info.rx + nd.tan.x * (p * 1.45 * scaleZ);
+        var pz = info.rz + nd.tan.z * (p * 1.45 * scaleZ);
+        dummy.position.set(px, info.edgeY, pz); dummy.updateMatrix();
         postMats.push(dummy.matrix.clone());
       }
 
-      dummy.position.set(rx, edgeY + 0.94, rz); dummy.updateMatrix();
+      dummy.position.set(info.rx, info.edgeY + 0.94, info.rz); dummy.updateMatrix();
       studMats.push(dummy.matrix.clone());
 
       if (colWorld) {
-        var halfL = 3.1;
-        var crx = nd.pos.x + nd.right.x * side * (locOff - 0.18);
-        var crz = nd.pos.z + nd.right.z * side * (locOff - 0.18);
+        var halfL = 3.1 * scaleZ;
+        var crx = nd.pos.x + nd.right.x * side * (info.locOff - 0.18);
+        var crz = nd.pos.z + nd.right.z * side * (info.locOff - 0.18);
         colWorld.addSegment(
           crx - nd.tan.x * halfL, crz - nd.tan.z * halfL,
           crx + nd.tan.x * halfL, crz + nd.tan.z * halfL,
@@ -796,21 +981,57 @@
       }
     }
 
-    for (var i = 4; i < pts.length - 5; i += 2) {
-      var nd = pts[i];
-      if (isInTunnelFn && isInTunnelFn(nd.u, 0.010)) continue;
-      if (isInBridgeFn && isInBridgeFn(nd.u, 0.008)) continue;
+    // Construir corridas contiguas por lado (sin muñones sueltos de 1 solo tramo ni vallas en todas las curvas)
+    var sides = [-1, 1];
+    for (var si = 0; si < 2; si++) {
+      var side = sides[si];
+      var runId = 0;
+      var curRun = [];
+      var curHasValley = false;
+      var curMaxCurv = 0;
 
-      var vSide = getValleyFn ? getValleyFn(nd.u) : 0;
-      var placedL = false, placedR = false;
-      if (vSide !== 0) {
-        addRailSide(nd, vSide);
-        if (vSide < 0) placedL = true; else placedR = true;
+      var flushRun = function () {
+        if (curRun.length >= 2) {
+          var keep = curHasValley;
+          if (!keep) {
+            // Horquillas muy cerradas (> 0.42) tienen algo más de chance; el resto se filtra de forma determinista
+            var effRatio = (curMaxCurv > 0.42) ? Math.min(0.68, curveKeepRatio + 0.18) : curveKeepRatio;
+            keep = (railHash(runId * 7 + (side > 0 ? 1 : 2)) < effRatio);
+          }
+          if (keep) {
+            for (var r = 0; r < curRun.length; r++) {
+              var nxt = (r + 1 < curRun.length) ? curRun[r + 1] : ((r > 0) ? curRun[r - 1] : -1);
+              addRailNode(curRun[r], side, nxt);
+            }
+          }
+          runId++;
+        }
+        curRun = [];
+        curHasValley = false;
+        curMaxCurv = 0;
+      };
+
+      for (var i = 4; i < pts.length - 5; i += 2) {
+        var nd = pts[i];
+        var skipGlobal = (isInTunnelFn && isInTunnelFn(nd.u, 0.012)) ||
+                         (isInBridgeFn && isInBridgeFn(nd.u, 0.010)) ||
+                         (isInRbFn && isInRbFn(nd.u, 0.025));
+        if (skipGlobal) { flushRun(); continue; }
+
+        var vSide = getValleyFn ? getValleyFn(nd.u) : 0;
+        var isValley = (vSide === side);
+        var absC = Math.abs(nd.curvature || 0);
+        var isOuterCurve = (absC > curvThresh) && ((nd.curvature > 0 ? -1 : 1) === side);
+
+        if ((isValley || isOuterCurve) && canPlaceNode(nd, side, isValley)) {
+          curRun.push(i);
+          if (isValley) curHasValley = true;
+          if (absC > curMaxCurv) curMaxCurv = absC;
+        } else {
+          flushRun();
+        }
       }
-      if (Math.abs(nd.curvature) > curvThresh) {
-        var cSide = nd.curvature > 0 ? -1 : 1;
-        if ((cSide < 0 && !placedL) || (cSide > 0 && !placedR)) addRailSide(nd, cSide);
-      }
+      flushRun();
     }
 
     var env = (window.CMR.SkyDome && window.CMR.SkyDome.getEnvMap) ? window.CMR.SkyDome.getEnvMap() : null;
@@ -891,6 +1112,7 @@
       bush:         { mats: [], cols: [], colliders: [] },
       fallenLog:    { mats: [], cols: [], colliders: [] }
     };
+    var rockAnchors = [];
 
     var TYPE_META = {
       spruce:       { isTree: true,  isRock: false, extraClear: 2.3, colRad: 0.36, footR: 1.4, alignSlope: 0.08, sink: 0.45 },
@@ -909,19 +1131,19 @@
       aspen:        { isTree: true,  isRock: false, extraClear: 1.4, colRad: 0.28, footR: 1.0, alignSlope: 0.06, sink: 0.45 },
       oak:          { isTree: true,  isRock: false, extraClear: 2.0, colRad: 0.50, footR: 1.4, alignSlope: 0.08, sink: 0.45 },
       acacia:       { isTree: true,  isRock: false, extraClear: 1.8, colRad: 0.34, footR: 1.2, alignSlope: 0.08, sink: 0.45 },
-      heather:      { isTree: false, isRock: false, extraClear: 0.6, colRad: 0.0,  footR: 0.9, alignSlope: 0.58, sink: 0.26 },
-      sagebrush:    { isTree: false, isRock: false, extraClear: 0.7, colRad: 0.0,  footR: 0.9, alignSlope: 0.52, sink: 0.28 },
+      heather:      { isTree: false, cover: true, isRock: false, extraClear: 0.6, colRad: 0.0,  footR: 0.9, alignSlope: 0.58, sink: 0.26 },
+      sagebrush:    { isTree: false, cover: true, isRock: false, extraClear: 0.7, colRad: 0.0,  footR: 0.9, alignSlope: 0.52, sink: 0.28 },
       rockWallStack:{ isTree: false, isRock: true,  extraClear: 2.3, colRad: 2.15, footR: 2.0, alignSlope: 0.28, sink: 0.62 },
       rockOutcrop:  { isTree: false, isRock: true,  extraClear: 2.1, colRad: 1.78, footR: 1.8, alignSlope: 0.34, sink: 0.56 },
       boulder:      { isTree: false, isRock: true,  extraClear: 1.7, colRad: 1.42, footR: 1.3, alignSlope: 0.36, sink: 0.64 },
       rock:         { isTree: false, isRock: true,  extraClear: 1.4, colRad: 1.12, footR: 1.0, alignSlope: 0.36, sink: 0.46 },
       snowRock:     { isTree: false, isRock: true,  extraClear: 1.9, colRad: 1.55, footR: 1.6, alignSlope: 0.30, sink: 0.54 },
       snowDrift:    { isTree: false, isRock: false, extraClear: 1.8, colRad: 0.0,  footR: 1.8, alignSlope: 0.45, sink: 0.45 },
-      smallStones:  { isTree: false, isRock: true,  extraClear: 0.5, colRad: 0.52, footR: 0.8, alignSlope: 0.65, sink: 0.28, colType: "small_rock" },
-      pajonal:      { isTree: false, isRock: false, extraClear: 0.6, colRad: 0.0,  footR: 1.1, alignSlope: 0.55, sink: 0.30 },
-      grassPatch:   { isTree: false, isRock: false, extraClear: 0.5, colRad: 0.0,  footR: 1.0, alignSlope: 0.60, sink: 0.30 },
-      fern:         { isTree: false, isRock: false, extraClear: 0.5, colRad: 0.0,  footR: 0.8, alignSlope: 0.55, sink: 0.30 },
-      bush:         { isTree: false, isRock: false, extraClear: 0.8, colRad: 0.0,  footR: 0.9, alignSlope: 0.48, sink: 0.30 },
+      smallStones:  { isTree: false, cover: true, isRock: true,  extraClear: 0.5, colRad: 0.52, footR: 0.8, alignSlope: 0.65, sink: 0.28, colType: "small_rock" },
+      pajonal:      { isTree: false, cover: true, isRock: false, extraClear: 0.6, colRad: 0.0,  footR: 1.1, alignSlope: 0.55, sink: 0.30 },
+      grassPatch:   { isTree: false, cover: true, isRock: false, extraClear: 0.5, colRad: 0.0,  footR: 1.0, alignSlope: 0.60, sink: 0.30 },
+      fern:         { isTree: false, cover: true, isRock: false, extraClear: 0.5, colRad: 0.0,  footR: 0.8, alignSlope: 0.55, sink: 0.30 },
+      bush:         { isTree: false, cover: true, isRock: false, extraClear: 0.8, colRad: 0.0,  footR: 0.9, alignSlope: 0.48, sink: 0.30 },
       fallenLog:    { isTree: false, isRock: false, extraClear: 1.6, colRad: 0.72, footR: 1.4, alignSlope: 0.65, sink: 0.30, colType: "small_rock" }
     };
 
@@ -955,9 +1177,10 @@
       if (slopeMag > maxSlope) return false;
 
       var minY = Math.min(yC, yPx, yNx, yPz, yNz);
-      var groundedY = minY - Math.max(0.25, meta.sink || 0.30);
+      // Cobertura baja (pasto, matas, piedritas): apoyada en el centro. El hundido fijo sobre `minY` la enterraba.
+      var groundedY = meta.cover ? (yC - 0.04) : (minY - Math.max(0.25, meta.sink || 0.30));
 
-      var aF = meta.isTree ? 0.04 : (meta.alignSlope || 0.1);
+      var aF = meta.isTree ? 0.04 : (meta.cover ? 1.0 : (meta.alignSlope || 0.1));
       var tiltZ = Math.max(-0.55, Math.min(0.55, Math.atan(dxSlope) * aF));
       var tiltX = Math.max(-0.55, Math.min(0.55, -Math.atan(dzSlope) * aF));
 
@@ -1164,6 +1387,9 @@
             bucket.mats.push(matClone);
             bucket.cols.push(pickedCol);
             addedInLayer++;
+            if (meta.isRock && layer.type !== "smallStones" && latDist < roadHW + 46.0) {
+              rockAnchors.push({ x: ox, z: oz, r: (meta.footR || 1.2) * sc });
+            }
 
             if (meta.isTree && latDist < roadHW + 52.0 && layer.type !== "bareTree") {
               registerTreeSpot(ox, dummy.position.y + 5.6 * sc, oz, pickedCol, layer.type);
@@ -1242,6 +1468,29 @@
       }
     }
 
+    // v6.2.30 — Paso 2: variación de tono extra por instancia en rocas (sin consumir `rand` compartido ni mover colliders)
+    (function () {
+      var p2ColRand = makeEdgeSeededRng(((stageDef && stageDef.seed) || 77) + 4409);
+      var rc = new THREE.Color();
+      var rKeys = ["rockWallStack", "rockOutcrop", "boulder", "rock", "snowRock", "smallStones"];
+      for (var rki = 0; rki < rKeys.length; rki++) {
+        var rkName = rKeys[rki];
+        var rb = buckets[rkName];
+        if (!rb || !rb.cols || !rb.cols.length) continue;
+        var isSnowR = (rkName === "snowRock");
+        for (var ri = 0; ri < rb.cols.length; ri++) {
+          rc.setHex(rb.cols[ri]);
+          var lum = 0.78 + p2ColRand() * 0.42;
+          var shift = (p2ColRand() - 0.5) * 0.09;
+          var moss = (!isSnowR && country && (country.id === "finland" || country.id === "uk" || country.id === "japan") && p2ColRand() < 0.28) ? 0.05 : 0.0;
+          rc.r = Math.max(0.06, Math.min(0.76, rc.r * lum + shift - moss * 0.4));
+          rc.g = Math.max(0.06, Math.min(0.74, rc.g * lum + shift * 0.35 + moss));
+          rc.b = Math.max(0.06, Math.min(0.74, rc.b * lum - (isSnowR ? -shift * 0.4 : shift * 0.55) - moss * 0.3));
+          rb.cols[ri] = rc.getHex();
+        }
+      }
+    })();
+
     var castTreeSh = !isMobGpu();
     function addDualTree(bucket, woodGeo, woodHex, folGeo) {
       if (!bucket.mats.length) return;
@@ -1275,7 +1524,8 @@
     function addWeatherBucket(geo, bucket, kind) {
       if (!bucket.mats.length) return;
       var slots = (kind === "rock" || kind === "bark_bare") ? [] : null;
-      var o = makeInstanced(geo, lambWhiteMat, bucket.mats, false, false, bucket.cols, cullChunks, kind === "ground", slots);
+      var castRockSh = !isMobGpu() && (kind === "rock");
+      var o = makeInstanced(geo, lambWhiteMat, bucket.mats, castRockSh, false, bucket.cols, cullChunks, kind === "ground", slots);
       if (slots) bindSlotsToColliders(bucket, slots);
       if (o) { regWeatherObj(o, kind); group.add(o); }
     }
@@ -1316,7 +1566,7 @@
     }
     if (buckets.snowRock.mats.length) {
       var srBSlots = [], srCSlots = [];
-      var srBase = makeInstanced(arch.snowRockBase, lambWhiteMat, buckets.snowRock.mats, false, false, buckets.snowRock.cols, cullChunks, false, srBSlots);
+      var srBase = makeInstanced(arch.snowRockBase, lambWhiteMat, buckets.snowRock.mats, !isMobGpu(), false, buckets.snowRock.cols, cullChunks, false, srBSlots);
       var srCap  = makeInstanced(arch.snowRockCap, makeSolidMat(0xe6f1fb, "snowcap"), buckets.snowRock.mats, false, false, null, cullChunks, false, srCSlots);
       bindSlotsToColliders(buckets.snowRock, srBSlots);
       bindSlotsToColliders(buckets.snowRock, srCSlots);
@@ -1345,9 +1595,10 @@
         var mnd = pts[idxM];
         var mSide = ((Math.round(dM / 250) % 2) === 0) ? 1 : -1;
         if (getValleyFn(uM) === mSide) mSide = -mSide;
-        var mx = mnd.pos.x + mnd.right.x * mSide * (roadHW + 2.35);
-        var mz = mnd.pos.z + mnd.right.z * mSide * (roadHW + 2.35);
-        if (!hasTileFn(mx, mz) || !isClearOfRoad(mx, mz, roadHW + 1.85) || isInOpenFn(uM, mSide) || isInClearFn(mx, mz, 2.5, false) || !chkRoadClr(mx, mz, 1.2)) continue;
+        var mLocHW = mnd.halfWidth || roadHW;
+        var mx = mnd.pos.x + mnd.right.x * mSide * (mLocHW + 2.35);
+        var mz = mnd.pos.z + mnd.right.z * mSide * (mLocHW + 2.35);
+        if (!hasTileFn(mx, mz) || !isClearOfRoad(mx, mz, Math.min(roadHW, mLocHW) + 1.65) || isInOpenFn(uM, mSide) || isInWallFn(mx, mz, 1.15) || isInClearFn(mx, mz, 2.5, false) || !chkRoadClr(mx, mz, 1.2)) continue;
         var my = getElevationAt(mx, mz);
         dummy.position.set(mx, my - 0.25, mz);
         dummy.rotation.set(0, Math.atan2(mnd.tan.x, mnd.tan.z), 0);
@@ -1534,9 +1785,432 @@
     if (trInst) group.add(trInst);
     if (tbInst) group.add(tbInst);
 
-    var totalProps = mileMats.length + roadPostMats.length + pircaMats.length;
+    // --------------------------------------------------------
+    // 6. v6.2.29 — Paso 1 revisado: Franja densa de borde 3D low-poly
+    //    - Matas 3D low-poly con `lambWhiteMat` (sin textura ni alphaTest).
+    //    - Color mezclado con `country.terrainTint` + paleta del bioma.
+    //    - Cobertura continua con `edgePatchNoise` (sin huecos de 20–100 m ni corte de `isInRoadOpening`).
+    //    - RNG propio con semilla (NO consume `rand` ni `pickColor` compartidos). Sin colliders.
+    //    - Chunks propios de 80 m (180 m PC / 75 m móvil / 105 m split). Tope suave en maratón (> 10 km).
+    // --------------------------------------------------------
+    var edgeMats = [];
+    var edgeCols = [];
+    var edgeChunkCount = 0;
+    var rockTuftCount = 0;
+    var isEdgeLowEndMob = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
+    var isEdgeMob = isMobGpu();
+    var edgeQualId = (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : "HIGH";
+
+    if (!isCircRefs && pts && pts.length >= 4 && vegRatio > 0.001) {
+      var isInRbtFn    = opts.isInRoundabout || function () { return false; };
+      var isNearRbtFn  = opts.isNearRoundabout || function () { return false; };
+      var cIdEdge      = country ? country.id : "";
+      var pIdEdge      = preset ? preset.id : "";
+      var edgePalettes = (preset && preset.palettes) ? preset.palettes : {};
+      var terrainTintE = (country && Array.isArray(country.terrainTint) && country.terrainTint.length >= 3)
+        ? country.terrainTint
+        : null;
+
+      // Paleta de borde según bioma/país (sin cargar de tonos oscuros de `bush`)
+      var edgePal = [];
+      function pushPal(arr, weight) {
+        if (!arr || !arr.length) return;
+        for (var pw = 0; pw < (weight || 1); pw++) {
+          for (var pi2 = 0; pi2 < arr.length; pi2++) edgePal.push(arr[pi2]);
+        }
+      }
+      var isSnowEdge = (cIdEdge === "sweden" || pIdEdge === "winter_snow" || pIdEdge === "deep_boreal_woods" ||
+        pIdEdge === "alpine_night" || (country && country.surface === "snow") || weatherId === "snowfall");
+      var isAridEdge = (cIdEdge === "argentina" || cIdEdge === "greece" || cIdEdge === "italy" ||
+        cIdEdge === "portugal" || cIdEdge === "australia" || pIdEdge === "rocky_sierra" ||
+        pIdEdge === "greece_arid" || pIdEdge === "australia_outback");
+
+      if (isSnowEdge) {
+        pushPal(edgePalettes.snowDrift, 3);
+        pushPal(edgePalettes.grassPatch, 2);
+      } else if (isAridEdge) {
+        pushPal(edgePalettes.pajonal, 3);
+        pushPal(edgePalettes.grassPatch, 2);
+        pushPal(edgePalettes.sagebrush, 1);
+      } else if (cIdEdge === "uk" || pIdEdge === "uk_wales_forest") {
+        pushPal(edgePalettes.grassPatch, 3);
+        pushPal(edgePalettes.fern, 2);
+        pushPal(edgePalettes.heather, 1);
+      } else if (cIdEdge === "usa" || pIdEdge === "usa_pine_forest") {
+        pushPal(edgePalettes.grassPatch, 3);
+        pushPal(edgePalettes.sagebrush, 2);
+        pushPal(edgePalettes.fern, 1);
+      } else {
+        pushPal(edgePalettes.grassPatch, 3);
+        pushPal(edgePalettes.fern, 2);
+      }
+      if (!edgePal.length) edgePal = [0x6e8540, 0x8a9648, 0x5c7838, 0x9c9850];
+
+      // 4,5 matas/m/lado en HIGH (PC), escalado por perfil, slider, móvil y tramos urbanos
+      var edgeQualMult  = (edgeQualId === "ULTRA") ? 1.15 : (edgeQualId === "HIGH" ? 1.0 : (edgeQualId === "MEDIUM" ? 0.85 : 0.70));
+      var edgeMobMult   = isEdgeMob ? (isEdgeLowEndMob ? 0.34 : 0.52) : 1.0;
+      var edgeUrbanMult = (stageDef && stageDef.urban) ? 0.25 : 1.0;
+      var tuftsPerMSide = 4.5 * vegRatio * edgeQualMult * edgeMobMult * edgeUrbanMult;
+
+      // Tope suave en tramos maratón (> 10 km): reduce densidad uniformemente para cubrir el 100% del tramo sin cortar antes de meta
+      var edgeStartDist = totalLen * 0.010;
+      var edgeEndDist   = totalLen * 0.990;
+      var edgeUsableLen = Math.max(0, edgeEndDist - edgeStartDist);
+      var edgeMaxCap    = isEdgeMob ? (isEdgeLowEndMob ? 14000 : 24000) : 55000;
+      if (totalLen > 10000.0 && tuftsPerMSide > 0) {
+        var estPlaced = edgeUsableLen * 2.0 * tuftsPerMSide * 0.80;
+        if (estPlaced > edgeMaxCap) {
+          tuftsPerMSide *= (edgeMaxCap / estPlaced);
+        }
+      }
+
+      if (tuftsPerMSide >= 0.08 && edgeUsableLen > 20.0) {
+        var edgeSeed = (stageDef && stageDef.seed) || 77;
+        var eRand = makeEdgeSeededRng(edgeSeed + 9187);
+        var eNoiseSeed = edgeSeed * 0.731 + 31.4;
+        var eCol = new THREE.Color();
+        var eTintBlend = isSnowEdge ? 0.42 : (isAridEdge ? 0.45 : 0.54);
+        var eDummy = new THREE.Object3D();
+        eDummy.rotation.order = "XZY";
+
+        var stepM = Math.max(0.14, 1.0 / tuftsPerMSide);
+        var maxEdgeSlope = (preset && preset.maxSlopeGround) ? preset.maxSlopeGround : 1.65;
+        var pCursor = 0;
+        var lastPtIdx = pts.length - 1;
+        var hardEdgeCap = (totalLen > 10000.0) ? edgeMaxCap : 120000;
+
+        for (var ed = edgeStartDist; ed < edgeEndDist && edgeMats.length < hardEdgeCap; ed += stepM) {
+          while (pCursor < lastPtIdx - 1 && (pts[pCursor + 1].dist || 0) < ed) {
+            pCursor++;
+          }
+          var pa = pts[pCursor];
+          var pb = pts[pCursor + 1];
+          var dA = pa.dist || 0;
+          var dB = pb.dist || (dA + 1);
+          var segSpan = Math.max(0.001, dB - dA);
+          var fBase = (ed - dA) / segSpan;
+          if (fBase < 0) fBase = 0; else if (fBase > 1) fBase = 1;
+
+          var uBase = pa.u + (pb.u - pa.u) * fBase;
+          if (isInTunnelFn(uBase, 0.006) || isInBridgeFn(uBase, 0.004) || isInRbtFn(uBase, 0.006)) continue;
+
+          var cxR = pa.pos.x + (pb.pos.x - pa.pos.x) * fBase;
+          var czR = pa.pos.z + (pb.pos.z - pa.pos.z) * fBase;
+          var rxR = pa.right.x + (pb.right.x - pa.right.x) * fBase;
+          var rzR = pa.right.z + (pb.right.z - pa.right.z) * fBase;
+          var rLen = Math.hypot(rxR, rzR) || 1.0;
+          rxR /= rLen; rzR /= rLen;
+          var txR = pa.tan.x + (pb.tan.x - pa.tan.x) * fBase;
+          var tzR = pa.tan.z + (pb.tan.z - pa.tan.z) * fBase;
+          var tLen = Math.hypot(txR, tzR) || 1.0;
+          txR /= tLen; tzR /= tLen;
+          var locHW = (pa.halfWidth || roadHW) + ((pb.halfWidth || roadHW) - (pa.halfWidth || roadHW)) * fBase;
+          var safeClrHW = Math.min(locHW, roadHW);
+
+          for (var es = -1; es <= 1; es += 2) {
+            if (edgeMats.length >= hardEdgeCap) break;
+
+            var alongJit = (eRand() - 0.5) * stepM * 0.90;
+            // Concentrado entre halfWidth + 0,35 m y ~4,5 m, degradando suavemente hasta 9,0 m
+            var latOff = 0.35 + Math.pow(eRand(), 1.95) * 8.65;
+            var ox = cxR + txR * alongJit + rxR * es * (locHW + latOff);
+            var oz = czR + tzR * alongJit + rzR * es * (locHW + latOff);
+
+            // Modulación suave de densidad (48%–100%) con micro-claros chicos, sin vaciar tramos largos
+            var patchN = edgePatchNoise(ox, oz, eNoiseSeed);
+            if (patchN < 0.14 || eRand() > (0.48 + 0.52 * patchN)) continue;
+
+            if (!hasTileFn(ox, oz)) continue;
+            if (!isClearOfRoad(ox, oz, safeClrHW + 0.32)) continue;
+            if (!chkRoadClr(ox, oz, 0.35)) continue;
+            if (isNearRbtFn(ox, oz, 1.8)) continue;
+            if (isInClearFn(ox, oz, 0.45, false)) continue;
+            if (isInWallFn(ox, oz, 0.65)) continue;
+            if (isInRiverFn(ox, oz, 0.9)) continue;
+            if (!isDryFn(ox, oz, 0.14)) continue;
+
+            var yC = getElevationAt(ox, oz);
+            var yPx = getElevationAt(ox + 0.5, oz);
+            var yPz = getElevationAt(ox, oz + 0.5);
+            var dxSl = (yPx - yC) * 2.0;
+            var dzSl = (yPz - yC) * 2.0;
+            var slMag = Math.hypot(dxSl, dzSl);
+            if (slMag > maxEdgeSlope) continue;
+
+            var sc = 0.70 + eRand() * 0.80;
+            var edgeH = (latOff < 1.35) ? (0.62 + ((latOff - 0.35) / 1.0) * 0.38) : 1.0;
+            var sy = sc * edgeH * (0.85 + eRand() * 0.30);
+            var sinkE = 0.03 + Math.max(0, slMag - 0.55) * 0.08;
+
+            var tZ = Math.max(-0.62, Math.min(0.62, Math.atan(dxSl)));
+            var tX = Math.max(-0.62, Math.min(0.62, -Math.atan(dzSl)));
+            eDummy.position.set(ox, yC - sinkE, oz);
+            eDummy.rotation.set(tX, eRand() * 6.283185, tZ);
+            eDummy.scale.set(sc, sy, sc);
+            eDummy.updateMatrix();
+            edgeMats.push(eDummy.matrix.clone());
+
+            eCol.setHex(edgePal[Math.floor(eRand() * edgePal.length)]);
+            if (terrainTintE) {
+              var invB = 1.0 - eTintBlend;
+              eCol.r = eCol.r * invB + terrainTintE[0] * eTintBlend;
+              eCol.g = eCol.g * invB + terrainTintE[1] * eTintBlend;
+              eCol.b = eCol.b * invB + terrainTintE[2] * eTintBlend;
+            }
+            var lumE = 0.90 + eRand() * 0.26;
+            var warmE = (eRand() - 0.5) * 0.06;
+            eCol.r = Math.max(0, Math.min(1, eCol.r * lumE + warmE));
+            eCol.g = Math.max(0, Math.min(1, eCol.g * lumE + warmE * 0.35));
+            eCol.b = Math.max(0, Math.min(1, eCol.b * lumE - warmE * 0.45));
+            edgeCols.push(eCol.getHex());
+          }
+        }
+
+        // v6.2.30 — Paso 2B: matas 3D low-poly alrededor de la base de las rocas (<= 46 m del camino, sin colisión)
+        if (rockAnchors.length > 0 && tuftsPerMSide >= 0.08) {
+          var rockTuftCap = isEdgeMob ? (isEdgeLowEndMob ? 2500 : 4500) : 12000;
+          var rtPerRockBase = isEdgeMob ? (isEdgeLowEndMob ? 1.4 : 2.2) : (edgeQualId === "ULTRA" ? 5.2 : (edgeQualId === "HIGH" ? 4.4 : 3.2));
+          rtPerRockBase *= vegRatio;
+          var rtRand = makeEdgeSeededRng(edgeSeed + 14057);
+          for (var rai = 0; rai < rockAnchors.length && rockTuftCount < rockTuftCap; rai++) {
+            var ra = rockAnchors[rai];
+            var nRt = Math.max(1, Math.min(7, Math.round(rtPerRockBase * (0.65 + ra.r * 0.25))));
+            var baseAng = rtRand() * 6.283185;
+            for (var rti = 0; rti < nRt && rockTuftCount < rockTuftCap; rti++) {
+              var angR = baseAng + (rti / nRt) * 6.283185 + (rtRand() - 0.5) * 0.55;
+              var radR = ra.r * (0.76 + rtRand() * 0.48);
+              var rtx = ra.x + Math.cos(angR) * radR;
+              var rtz = ra.z + Math.sin(angR) * radR;
+              if (!hasTileFn(rtx, rtz)) continue;
+              if (!isClearOfRoad(rtx, rtz, roadHW + 0.35)) continue;
+              if (!chkRoadClr(rtx, rtz, 0.35)) continue;
+              if (isInClearFn(rtx, rtz, 0.40, false)) continue;
+              if (isInRiverFn(rtx, rtz, 0.8)) continue;
+              if (!isDryFn(rtx, rtz, 0.14)) continue;
+
+              var ryC = getElevationAt(rtx, rtz);
+              var ryPx = getElevationAt(rtx + 0.5, rtz);
+              var ryPz = getElevationAt(rtx, rtz + 0.5);
+              var rdxSl = (ryPx - ryC) * 2.0;
+              var rdzSl = (ryPz - ryC) * 2.0;
+              var rSl = Math.hypot(rdxSl, rdzSl);
+              if (rSl > maxEdgeSlope) continue;
+
+              var rsc = 0.72 + rtRand() * 0.78;
+              var rsy = rsc * (0.85 + rtRand() * 0.32);
+              eDummy.position.set(rtx, ryC - (0.04 + Math.max(0, rSl - 0.55) * 0.08), rtz);
+              eDummy.rotation.set(
+                Math.max(-0.62, Math.min(0.62, -Math.atan(rdzSl))),
+                rtRand() * 6.283185,
+                Math.max(-0.62, Math.min(0.62, Math.atan(rdxSl)))
+              );
+              eDummy.scale.set(rsc, rsy, rsc);
+              eDummy.updateMatrix();
+              edgeMats.push(eDummy.matrix.clone());
+
+              eCol.setHex(edgePal[Math.floor(rtRand() * edgePal.length)]);
+              if (terrainTintE) {
+                var invBR = 1.0 - eTintBlend;
+                eCol.r = eCol.r * invBR + terrainTintE[0] * eTintBlend;
+                eCol.g = eCol.g * invBR + terrainTintE[1] * eTintBlend;
+                eCol.b = eCol.b * invBR + terrainTintE[2] * eTintBlend;
+              }
+              // Levemente más oscuro (~7%) para oclusión ambiental pegada a la roca
+              var rLum = 0.84 + rtRand() * 0.24;
+              eCol.r = Math.max(0, Math.min(1, eCol.r * rLum));
+              eCol.g = Math.max(0, Math.min(1, eCol.g * rLum));
+              eCol.b = Math.max(0, Math.min(1, eCol.b * rLum));
+              edgeCols.push(eCol.getHex());
+              rockTuftCount++;
+            }
+          }
+        }
+
+        if (edgeMats.length > 0) {
+          var edgeGeo = createEdgeGrassGeo(isEdgeMob || edgeQualId === "LOW");
+          var chunksBeforeEdge = cullChunks.length;
+          var edgeInst = makeInstanced(edgeGeo, lambWhiteMat, edgeMats, false, false, edgeCols, cullChunks, true, null, {
+            chunkSize: 80.0,
+            chunkThreshold: 1,
+            spherePad: 4.0,
+            customDistPc: 180.0,
+            customDistMob: 75.0,
+            customDistSplit: 105.0
+          });
+          edgeChunkCount = cullChunks.length - chunksBeforeEdge;
+          if (edgeInst) {
+            regWeatherObj(edgeInst, "ground");
+            group.add(edgeInst);
+          }
+        }
+      }
+    }
+
+    // --------------------------------------------------------
+    // 7. v6.2.30 — Paso 2C: Árboles en crestas y laderas lejanas (> 40 m, sin colisión)
+    //    - En Finlandia, Suecia y Gales: paredes densas de pinos altos y estrechos.
+    //    - RNG propio con semilla (NO consume `rand` compartido). Chunks de 320 m, sin sombras.
+    // --------------------------------------------------------
+    var ridgeTreeCount = 0;
+    var ridgeChunkCount = 0;
+    if (!isCircRefs && pts && pts.length >= 6 && vegRatio > 0.001 && !(stageDef && stageDef.urban)) {
+      var rCId = country ? country.id : "";
+      var isPineWall = (rCId === "finland" || rCId === "sweden" || rCId === "uk");
+      var isAridRidge = (rCId === "argentina" || rCId === "greece" || rCId === "italy" || rCId === "australia");
+      var rPalettes = (preset && preset.palettes) ? preset.palettes : {};
+
+      var rQualMult = (edgeQualId === "ULTRA") ? 1.20 : (edgeQualId === "HIGH" ? 1.0 : (edgeQualId === "MEDIUM" ? 0.72 : 0.42));
+      var rMobMult  = isEdgeMob ? (isEdgeLowEndMob ? 0.24 : 0.42) : 1.0;
+      var rLenScale = Math.max(1.0, Math.min(isEdgeMob ? 1.50 : 2.10, (totalLen || 4500) / 4800.0));
+      var rBaseTarget = isPineWall ? 1850 : (isAridRidge ? 380 : 920);
+      var rTarget = Math.round(rBaseTarget * vegRatio * rQualMult * rMobMult * rLenScale);
+
+      if (rTarget >= 12) {
+        var rRand = makeEdgeSeededRng(((stageDef && stageDef.seed) || 77) + 27449);
+        var rDummy = new THREE.Object3D();
+        rDummy.rotation.order = "XZY";
+        var rCol = new THREE.Color();
+        var rMats = [];
+        var rCols = [];
+
+        var rFolPal = null;
+        var rWoodHex = 0x3b2c1e;
+        var rUseTallPine = isPineWall || rCId === "usa" || rCId === "monaco";
+        if (rCId === "sweden") {
+          rFolPal = rPalettes.snowPine || [0x1c3527, 0x172d21, 0x243f30];
+          rWoodHex = 0x261d18;
+        } else if (rUseTallPine) {
+          rFolPal = rPalettes.spruce || rPalettes.medPine || rPalettes.snowPine || [0x15361b, 0x1c4422, 0x235229, 0x112d16];
+          rWoodHex = 0x34261a;
+        } else if (rCId === "argentina") {
+          rFolPal = rPalettes.sierraTree || [0x475c2a, 0x596b34, 0x3c4d24];
+          rWoodHex = 0x5e3e28;
+        } else if (rCId === "greece" || rCId === "italy" || rCId === "japan") {
+          rFolPal = rPalettes.cypress || [0x1d381d, 0x244224, 0x162e18];
+          rWoodHex = 0x453123;
+        } else if (rCId === "portugal" || rCId === "australia") {
+          rFolPal = rPalettes.eucalyptus || [0x4c6b48, 0x5d7a52, 0x3e5c3e];
+          rWoodHex = 0xb5ae9f;
+        } else if (rCId === "spain") {
+          rFolPal = rPalettes.medPine || [0x294d21, 0x345d28, 0x21421b];
+          rWoodHex = 0x4f3827;
+        } else {
+          rFolPal = rPalettes.spruce || rPalettes.oak || [0x15361b, 0x235229, 0x285622];
+          rWoodHex = 0x3b2c1e;
+        }
+
+        var rMaxSlope = ((preset && preset.maxSlopeTree) ? preset.maxSlopeTree : 1.22) * 1.18;
+        var rAttempts = Math.round(rTarget * (isAridRidge ? 7.5 : 4.2));
+        var rLastIdx = pts.length - 1;
+
+        for (var rAt = 0; rAt < rAttempts && rMats.length < rTarget; rAt++) {
+          var uR = 0.01 + rRand() * 0.98;
+          var pIdxR = Math.max(1, Math.min(rLastIdx - 1, Math.floor(uR * rLastIdx)));
+          var ndR = pts[pIdxR];
+          var sideR = (rRand() < 0.5) ? -1 : 1;
+          var latR = 42.0 + Math.pow(rRand(), isPineWall ? 1.15 : 0.95) * 136.0;
+          var rx = ndR.pos.x + ndR.right.x * sideR * (roadHW + latR) + ndR.tan.x * ((rRand() - 0.5) * 18.0);
+          var rz = ndR.pos.z + ndR.right.z * sideR * (roadHW + latR) + ndR.tan.z * ((rRand() - 0.5) * 18.0);
+
+          if (!hasTileFn(rx, rz)) continue;
+          if (!isClearOfRoad(rx, rz, roadHW + 40.0)) continue;
+          if (!chkRoadClr(rx, rz, 4.0)) continue;
+          if (isInRiverFn(rx, rz, 4.0)) continue;
+          if (!isDryFn(rx, rz, 0.8)) continue;
+          if (isInClearFn(rx, rz, 4.5, true)) continue;
+
+          var yC = getElevationAt(rx, rz);
+          var yN = getElevationAt(rx, rz - 14.0);
+          var yS = getElevationAt(rx, rz + 14.0);
+          var yE = getElevationAt(rx + 14.0, rz);
+          var yW = getElevationAt(rx - 14.0, rz);
+          var dxR = (yE - yW) / 28.0;
+          var dzR = (yS - yN) / 28.0;
+          var slR = Math.hypot(dxR, dzR);
+          if (slR > rMaxSlope) continue;
+
+          // Preferir crestas (yC > promedio local) y laderas elevadas sobre la ruta
+          var ridgeScore = yC - (yN + yS + yE + yW) * 0.25;
+          var relHR = yC - ndR.pos.y;
+          var keepProb;
+          if (isPineWall) {
+            keepProb = (ridgeScore > 0.15) ? 0.96 : (relHR > 1.0 ? 0.82 : 0.52);
+          } else if (isAridRidge) {
+            if (relHR < 1.5 && ridgeScore < 0.25) continue;
+            keepProb = (ridgeScore > 0.55) ? 0.85 : (ridgeScore > 0.15 ? 0.48 : 0.18);
+          } else {
+            keepProb = (ridgeScore > 0.25) ? 0.90 : (relHR > 1.5 ? 0.65 : 0.30);
+          }
+          if (rRand() > keepProb) continue;
+
+          var snR = standNoise(rx, rz);
+          if (!isPineWall && snR < (isAridRidge ? 0.46 : 0.34) && ridgeScore < 0.6) continue;
+
+          var sxR, syR;
+          if (isPineWall) {
+            sxR = 0.82 + rRand() * 0.52;
+            syR = sxR * (1.08 + rRand() * 0.42) * ((isEdgeMob) ? 1.10 : 1.0);
+          } else {
+            sxR = (isAridRidge ? 0.78 : 0.95) + rRand() * 0.55;
+            syR = sxR * (0.95 + rRand() * 0.25);
+          }
+
+          var sinkR = 0.65 + slR * 0.55;
+          rDummy.position.set(rx, yC - sinkR, rz);
+          rDummy.rotation.set(
+            Math.max(-0.07, Math.min(0.07, -Math.atan(dzR) * 0.08)),
+            rRand() * 6.283185,
+            Math.max(-0.07, Math.min(0.07, Math.atan(dxR) * 0.08))
+          );
+          rDummy.scale.set(sxR, syR, sxR);
+          rDummy.updateMatrix();
+          rMats.push(rDummy.matrix.clone());
+
+          rCol.setHex(rFolPal[Math.floor(rRand() * rFolPal.length)]);
+          var rLumT = 0.86 + rRand() * 0.28;
+          rCol.r = Math.max(0, Math.min(1, rCol.r * rLumT));
+          rCol.g = Math.max(0, Math.min(1, rCol.g * rLumT));
+          rCol.b = Math.max(0, Math.min(1, rCol.b * rLumT));
+          rCols.push(rCol.getHex());
+        }
+
+        if (rMats.length > 0) {
+          ridgeTreeCount = rMats.length;
+          var rChunksBefore = cullChunks.length;
+          var rWoodGeo, rFolGeo, rCapGeo = null;
+          if (rUseTallPine) {
+            var tpPack = createTallPineGeo(isEdgeMob || edgeQualId === "LOW", rCId === "sweden");
+            rWoodGeo = tpPack.wood;
+            rFolGeo = tpPack.foliage;
+            rCapGeo = tpPack.cap;
+          } else if (rCId === "argentina") {
+            rWoodGeo = arch.tabaquilloWood; rFolGeo = arch.tabaquilloFoliage;
+          } else if (rCId === "greece" || rCId === "italy" || rCId === "japan") {
+            rWoodGeo = arch.cypressWood; rFolGeo = arch.cypressFoliage;
+          } else if (rCId === "portugal" || rCId === "australia") {
+            rWoodGeo = arch.eucWood; rFolGeo = arch.eucFoliage;
+          } else if (rCId === "spain") {
+            rWoodGeo = arch.medPineWood; rFolGeo = arch.medPineFoliage;
+          } else {
+            rWoodGeo = arch.spruceWood; rFolGeo = arch.spruceFoliage;
+          }
+
+          var rwInst = makeInstanced(rWoodGeo, makeSolidMat(rWoodHex, "wood"), rMats, false, false, null, cullChunks, false, null);
+          var rfInst = makeInstanced(rFolGeo, lambWhiteMat, rMats, false, false, rCols, cullChunks, false, null);
+          if (rwInst) group.add(rwInst);
+          if (rfInst) { regWeatherObj(rfInst, rCId === "sweden" ? "snowpine_foliage" : "canopy"); group.add(rfInst); }
+          if (rCapGeo) {
+            var rcInst = makeInstanced(rCapGeo, makeSolidMat(0xeaf3fc, "snowcap"), rMats, false, false, null, cullChunks, false, null);
+            if (rcInst) group.add(rcInst);
+          }
+          ridgeChunkCount = cullChunks.length - rChunksBefore;
+        }
+      }
+    }
+
+    var totalProps = mileMats.length + roadPostMats.length + pircaMats.length + edgeMats.length + ridgeTreeCount;
     for (var bk in buckets) totalProps += buckets[bk].mats.length;
-    console.log("[CMR BiomeScenery] Bioma='" + (preset ? preset.id : "fallback") + "' | Instancias=" + totalProps + " | Chunks seguros=" + cullChunks.length);
+    console.log("[CMR BiomeScenery] Bioma='" + (preset ? preset.id : "fallback") + "' | Instancias=" + totalProps + " (borde=" + (edgeMats.length - rockTuftCount) + ", matasRoca=" + rockTuftCount + ", crestas=" + ridgeTreeCount + ") | Chunks seguros=" + cullChunks.length + " (borde80m=" + edgeChunkCount + ", crestas320m=" + ridgeChunkCount + ")");
 
     var cullTick = 0;
     var _cullFrustum = new THREE.Frustum();
@@ -1612,6 +2286,11 @@
     return {
       biomeId: preset ? preset.id : "fallback",
       totalInstances: totalProps,
+      edgeGrassInstances: edgeMats.length - rockTuftCount,
+      rockTuftInstances: rockTuftCount,
+      ridgeTreeInstances: ridgeTreeCount,
+      edgeGrassChunks: edgeChunkCount,
+      ridgeTreeChunks: ridgeChunkCount,
       chunkCount: cullChunks.length,
       setWeather: applySceneryWeather,
       update: function (phys) {
@@ -1657,13 +2336,20 @@
             var d2_2 = ddx2 * ddx2 + ddz2 * ddz2;
             if (d2_2 < d2) d2 = d2_2;
           }
-          var effMaxD = ck.isGround
-            ? (isSplitS ? Math.min(maxDist, 120.0) : (mobNow ? Math.min(maxDist, 165.0) : maxDist))
-            : maxDist;
+          var effMaxD;
+          if (ck.customDistPc) {
+            effMaxD = isSplitS ? Math.min(maxDist, ck.customDistSplit)
+              : (mobNow ? Math.min(maxDist, ck.customDistMob) : Math.min(maxDist, ck.customDistPc));
+          } else if (ck.isGround) {
+            effMaxD = isSplitS ? Math.min(maxDist, 120.0) : (mobNow ? Math.min(maxDist, 165.0) : maxDist);
+          } else {
+            effMaxD = maxDist;
+          }
+          var ckSafeR = ck.customDistPc ? 28.0 : nearSafeR;
           var lim = effMaxD + ck.rad;
           if (d2 >= lim * lim) {
             ck.mesh.visible = false;
-          } else if (useFrustum && d2 > (nearSafeR + ck.rad) * (nearSafeR + ck.rad)) {
+          } else if (useFrustum && d2 > (ckSafeR + ck.rad) * (ckSafeR + ck.rad)) {
             var inF = _cullFrustum.intersectsSphere(ck.sphere);
             if (!inF && isSplitS && cam2) inF = _cullFrustum2.intersectsSphere(ck.sphere);
             ck.mesh.visible = inF;
@@ -1730,8 +2416,14 @@
     return tex;
   }
 
-  function buildBrakingBoards(group, pts, totalLength, paceNotes, roadHW, getElevationAt, isClearOfRoad, isInTunnelFn, isInBridgeFn) {
+  function buildBrakingBoards(group, pts, totalLength, paceNotes, roadHW, getElevationAt, isClearOfRoad, isInTunnelFn, isInBridgeFn, opts) {
     if (!paceNotes || !paceNotes.length) return;
+    opts = opts || {};
+    var isInWallFn = opts.isInWallZone || null;
+    var isInRbFn   = opts.isInRoundabout || null;
+    var isInOpenFn = opts.isInRoadOpening || null;
+    var hasTileFn  = opts.hasTerrainTileAt || null;
+    var chkRoadClr = opts.checkRoadClearance || null;
     var postMatrices = [];
     var boardByDist = { 300: [], 200: [], 100: [], 50: [] };
     var dummy = new THREE.Object3D();
@@ -1753,9 +2445,15 @@
         var idx = Math.max(1, Math.min(pts.length - 2, Math.floor(u * (pts.length - 1))));
         var nd = pts[idx];
         var side = (note.dir === "right") ? -1 : 1;
-        var bx = nd.pos.x + nd.right.x * side * (roadHW + 2.05);
-        var bz = nd.pos.z + nd.right.z * side * (roadHW + 2.05);
-        if (!isClearOfRoad(bx, bz, roadHW + 1.45)) continue;
+        if (isInRbFn && isInRbFn(u, 0.025)) continue;
+        if (isInOpenFn && isInOpenFn(u, side)) continue;
+        var locHWb = nd.halfWidth || roadHW;
+        var bx = nd.pos.x + nd.right.x * side * (locHWb + 2.05);
+        var bz = nd.pos.z + nd.right.z * side * (locHWb + 2.05);
+        if (hasTileFn && !hasTileFn(bx, bz)) continue;
+        if (!isClearOfRoad(bx, bz, Math.min(roadHW, locHWb) + 1.40)) continue;
+        if (isInWallFn && isInWallFn(bx, bz, 1.25)) continue;
+        if (chkRoadClr && !chkRoadClr(bx, bz, 1.2)) continue;
 
         var by = getElevationAt(bx, bz) - 0.22;
         var bYaw = Math.atan2(nd.tan.x, nd.tan.z) + Math.PI;

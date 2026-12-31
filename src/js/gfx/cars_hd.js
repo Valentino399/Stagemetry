@@ -333,26 +333,75 @@
 
   function getTailLightTexture() {
     if (sharedTex.taillight) return sharedTex.taillight;
+    // v6.2.32 — Lente óptica rubí LED 100% simétrica (sin giro ámbar ni reversa pintados dentro,
+    // para que los segmentos 3D, aros, barras C y ópticas dedicadas de los 32 autos se vean limpios y simétricos).
+    var W = 256, H = 128;
     var c = document.createElement("canvas");
-    c.width = 256; c.height = 96;
+    c.width = W; c.height = H;
     var ctx = c.getContext("2d");
-    ctx.fillStyle = "#4d090b";
-    ctx.fillRect(0, 0, 256, 96);
-    // Segmentos LED rojos
-    ctx.fillStyle = "#e61c24";
-    for (var x = 10; x < 176; x += 26) {
-      ctx.fillRect(x, 12, 20, 72);
+
+    // Fondo rubí profundo
+    ctx.fillStyle = "#2b0306";
+    ctx.fillRect(0, 0, W, H);
+
+    // Gradiente radial simétrico de brillo óptico (núcleo carmesí intenso, bordes rubí oscuro)
+    var rg = ctx.createRadialGradient(W * 0.5, H * 0.5, 10, W * 0.5, H * 0.5, W * 0.56);
+    rg.addColorStop(0.00, "#ff222a");
+    rg.addColorStop(0.42, "#dc1018");
+    rg.addColorStop(0.78, "#8c080e");
+    rg.addColorStop(1.00, "#420307");
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Franjas horizontales de reflector Fresnel simétricas
+    for (var y = 0; y < H; y += 8) {
+      ctx.fillStyle = (y % 16 === 0) ? "rgba(255, 120, 120, 0.14)" : "rgba(20, 0, 2, 0.16)";
+      ctx.fillRect(0, y, W, 3);
     }
-    // Bloque giro ámbar y reversa blanco
-    ctx.fillStyle = "#e89212"; ctx.fillRect(184, 12, 32, 34);
-    ctx.fillStyle = "#dce4ee"; ctx.fillRect(184, 50, 32, 34);
-    ctx.fillStyle = "#c81820"; ctx.fillRect(222, 12, 24, 72);
-    ctx.strokeStyle = "#14080a"; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 90);
+
+    // Estriado vertical muy sutil para sensación de acrílico óptico
+    for (var x = 0; x < W; x += 12) {
+      ctx.fillStyle = "rgba(255, 160, 160, 0.08)";
+      ctx.fillRect(x, 0, 3, H);
+    }
+
+    // Banda central luminosa horizontal (efecto firma LED moderna)
+    var cg = ctx.createLinearGradient(0, H * 0.25, 0, H * 0.75);
+    cg.addColorStop(0.0, "rgba(255, 60, 65, 0.0)");
+    cg.addColorStop(0.5, "rgba(255, 95, 95, 0.28)");
+    cg.addColorStop(1.0, "rgba(255, 60, 65, 0.0)");
+    ctx.fillStyle = cg;
+    ctx.fillRect(0, H * 0.25, W, H * 0.5);
+
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     tex.userData = { keepShared: true };
     sharedTex.taillight = tex;
     return tex;
+  }
+
+  function getTailFlareTexture() {
+    if (sharedTex.tailFlare) return sharedTex.tailFlare;
+    var W = 128, H = 64;
+    var c = document.createElement("canvas");
+    c.width = W; c.height = H;
+    var ctx = c.getContext("2d");
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.scale(1.0, 0.55);
+    var g = ctx.createRadialGradient(0, 0, 2, 0, 0, W * 0.48);
+    g.addColorStop(0.00, "rgba(255, 210, 210, 0.92)");
+    g.addColorStop(0.20, "rgba(255, 42, 48, 0.72)");
+    g.addColorStop(0.52, "rgba(215, 12, 20, 0.28)");
+    g.addColorStop(1.00, "rgba(160, 0, 10, 0.0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, W * 0.48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    sharedTex.tailFlare = new THREE.CanvasTexture(c);
+    sharedTex.tailFlare.userData = { keepShared: true };
+    return sharedTex.tailFlare;
   }
 
   function getTireTreadTexture(isRaid, isSlick) {
@@ -1364,9 +1413,9 @@
     var useClearcoat = (!isMobCar && !isLowCar && !isMattePaint && typeof THREE.MeshPhysicalMaterial === "function");
 
     function makeCarPaintMat(baseCfg) {
-      var r = isMattePaint ? 0.78 : (isSatinPaint ? 0.36 : 0.19);
-      var met = isMattePaint ? 0.08 : (isSatinPaint ? 0.34 : 0.56);
-      var eInt = isMattePaint ? 0.20 : (isSatinPaint ? 0.68 : 1.12);
+      var r = isMattePaint ? 0.78 : (isSatinPaint ? 0.38 : 0.18);
+      var met = isMattePaint ? 0.06 : (isSatinPaint ? 0.24 : 0.34);
+      var eInt = isMattePaint ? 0.18 : (isSatinPaint ? 0.56 : 0.88);
       var cfg = Object.assign({ roughness: r, metalness: met, envMap: envMap, envMapIntensity: eInt }, baseCfg);
       var mat;
       if (useClearcoat) {
@@ -1393,37 +1442,37 @@
     });
     var alcantaraMat = new THREE.MeshStandardMaterial({ color: 0x0b0d11, roughness: 0.96, metalness: 0.02 });
     var chromeMat = new THREE.MeshStandardMaterial({
-      color: 0xdbe2ec, roughness: 0.16, metalness: 0.90, envMap: envMap, envMapIntensity: 1.15
+      color: 0xdbe2ec, roughness: 0.16, metalness: 0.90, envMap: envMap, envMapIntensity: 0.94
     });
     var glassMat = isAiCar
       // v5.121 — Vidrio IA: sin cabina detrás, así que es opaco, pero con el mismo pulido y reflejo de
       // cielo que el parabrisas del jugador (tono azulado tintado, no un bloque metálico apagado).
       ? new THREE.MeshStandardMaterial(envMap
-          ? { color: 0x46566c, roughness: 0.08, metalness: 0.86, envMap: envMap, envMapIntensity: 0.88 }
+          ? { color: 0x46566c, roughness: 0.08, metalness: 0.86, envMap: envMap, envMapIntensity: 0.72 }
           : { color: 0x101a28, roughness: 0.08, metalness: 0.45 })
       : ((!isMobCar && !isLowCar && typeof THREE.MeshPhysicalMaterial === "function")
           ? new THREE.MeshPhysicalMaterial({
               color: 0xffffff, map: glassDynTex, roughness: 0.04, metalness: 0.14,
               clearcoat: 1.0, clearcoatRoughness: 0.03,
               transparent: true, opacity: 0.50, depthWrite: false,
-              envMap: envMap, envMapIntensity: 1.45
+              envMap: envMap, envMapIntensity: 0.95
             })
           : new THREE.MeshStandardMaterial({
               color: 0xffffff, map: glassDynTex, roughness: 0.06, metalness: 0.42,
               transparent: true, opacity: 0.42, depthWrite: false,
-              envMap: envMap, envMapIntensity: 1.05
+              envMap: envMap, envMapIntensity: 0.76
             }));
-    if (!isAiCar) glassMat.userData = { targetEnvInt: (!isMobCar && !isLowCar) ? 1.45 : 1.05 };
+    if (!isAiCar) glassMat.userData = { targetEnvInt: (!isMobCar && !isLowCar) ? 0.95 : 0.76 };
     var cageColHex = (bodyDef && bodyDef.cageColor !== undefined) ? bodyDef.cageColor : 0xd8dfe8;
     var cageMat = new THREE.MeshStandardMaterial({ color: (bodyDef && bodyDef.cageColor !== undefined) ? srgbToLin(cageColHex) : cageColHex, roughness: 0.32, metalness: (bodyDef && bodyDef.cageColor !== undefined) ? 0.25 : 0.72 });
     var rimMat  = new THREE.MeshStandardMaterial({
-      color: srgbToLin(spec.colorRim || 0xe8ecf2), roughness: 0.24, metalness: 0.74, envMap: envMap, envMapIntensity: 0.96
+      color: srgbToLin(spec.colorRim || 0xe8ecf2), roughness: 0.24, metalness: 0.74, envMap: envMap, envMapIntensity: 0.82
     });
     var rimInnerMat = new THREE.MeshStandardMaterial({
       color: srgbToLin(spec.colorRim || 0xe8ecf2).multiplyScalar(0.55), roughness: 0.38, metalness: 0.62, envMap: envMap, envMapIntensity: 0.55, side: THREE.DoubleSide
     });
-    var tireMat = new THREE.MeshStandardMaterial({ map: getTireTreadTexture(isRaid, isSlickTire), roughness: 0.88, metalness: 0.04, side: THREE.DoubleSide });
-    var sidewallMat = new THREE.MeshStandardMaterial({ map: getTireSidewallTexture(isRaid, isSlickTire), roughness: 0.84, metalness: 0.05 });
+    var tireMat = new THREE.MeshStandardMaterial({ map: getTireTreadTexture(isRaid, isSlickTire), roughness: 0.93, metalness: 0.02, side: THREE.DoubleSide });
+    var sidewallMat = new THREE.MeshStandardMaterial({ map: getTireSidewallTexture(isRaid, isSlickTire), roughness: 0.90, metalness: 0.02 });
     var discTex = getBrakeDiscTexture();
     var discMatFront = new THREE.MeshStandardMaterial({ map: discTex, color: 0xc2cad6, emissive: 0xff3a00, emissiveIntensity: 0, roughness: 0.30, metalness: 0.84, envMap: envMap });
     var discMatRear  = new THREE.MeshStandardMaterial({ map: discTex, color: 0xc2cad6, emissive: 0xff2b00, emissiveIntensity: 0, roughness: 0.30, metalness: 0.84, envMap: envMap });
@@ -2626,13 +2675,11 @@
       // Posicionado por delante del paragolpes para que la propia carrocería nunca bloquee su sombra!
       mainSpot.position.set(0, podY + 0.22, fz + 0.95);
       mainSpot.castShadow = false;
-      if (!isMobCar) {
-        mainSpot.shadow.mapSize.set(1024, 1024);
-        mainSpot.shadow.camera.near = 1.3;
-        mainSpot.shadow.camera.far = 135;
-        mainSpot.shadow.bias = -0.0005;
-        mainSpot.shadow.normalBias = 0.04;
-      }
+      mainSpot.shadow.mapSize.set(512, 512);
+      mainSpot.shadow.camera.near = 1.3;
+      mainSpot.shadow.camera.far = 115;
+      mainSpot.shadow.bias = -0.0005;
+      mainSpot.shadow.normalBias = 0.04;
       spotTarget = new THREE.Object3D();
       spotTarget.position.set(0, -0.1, fz + 44);
       bodyGroup.add(mainSpot, spotTarget);
@@ -2795,9 +2842,13 @@
 
     var tailTex = getTailLightTexture();
     var brakeMat = new THREE.MeshStandardMaterial({
-      map: tailTex, emissive: 0xff1e1e, emissiveMap: tailTex, emissiveIntensity: 0.45, roughness: 0.20
+      color: 0xcc0c14, map: tailTex, emissive: 0xff0c14, emissiveMap: tailTex,
+      emissiveIntensity: 0.28, roughness: 0.14, metalness: 0.12,
+      envMap: envMap, envMapIntensity: 0.85
     });
-    var revMat = new THREE.MeshStandardMaterial({ color: 0xd0d6de, emissive: 0xffffff, emissiveIntensity: 0.0 });
+    var revMat = new THREE.MeshStandardMaterial({
+      color: 0xc8d0da, emissive: 0xf4f8ff, emissiveIntensity: 0.0, roughness: 0.14, metalness: 0.18
+    });
     var tailFlarePos = [];
     if (spec.chassisType === "hatch_focus") {
       var tlL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.06), brakeMat);
@@ -2822,7 +2873,7 @@
       tailFlarePos.push([0.50 * widthScale, tlY, rz - 0.065], [-0.50 * widthScale, tlY, rz - 0.065]);
     }
     var tailFlareMat = new THREE.SpriteMaterial({
-      map: getLampFlareTexture(), color: 0xff2424, transparent: true, opacity: 0.0,
+      map: getTailFlareTexture(), color: 0xff141c, transparent: true, opacity: 0.0,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     var tailFlares = [];
@@ -2842,9 +2893,10 @@
 
     var brakeGlow = null;
     if (!noCarLights) {
-      brakeGlow = new THREE.PointLight(0xff1e1e, 0.0, 7.5, 2.0);
+      // v6.2.32 — Posicionada más baja y atrás para bañar la calzada de rojo sin generar punto especular en el centro del baúl
+      brakeGlow = new THREE.PointLight(0xff0c14, 0.0, 5.2, 2.2);
       brakeGlow.userData.liteOff = true;
-      brakeGlow.position.set(0, rBumpY + 0.24, rz - 0.92);
+      brakeGlow.position.set(0, Math.max(0.18, rBumpY - 0.08), rz - 2.55);
       parts.rearBumper.add(brakeGlow);
     }
 
@@ -2853,8 +2905,8 @@
       var csc = document.createElement("canvas"); csc.width = 128; csc.height = 128;
       var csx = csc.getContext("2d");
       var csg = csx.createRadialGradient(64, 64, 14, 64, 64, 60);
-      csg.addColorStop(0.0, "rgba(0,0,0,0.78)");
-      csg.addColorStop(0.55, "rgba(0,0,0,0.42)");
+      csg.addColorStop(0.0, "rgba(0,0,0,0.84)");
+      csg.addColorStop(0.55, "rgba(0,0,0,0.48)");
       csg.addColorStop(1.0, "rgba(0,0,0,0.0)");
       csx.fillStyle = csg; csx.fillRect(0, 0, 128, 128);
       window.CMR._carContactShadowTex = new THREE.CanvasTexture(csc);
@@ -3059,6 +3111,22 @@
       if (typeof tlL2 !== "undefined" && tlL2) tlL2.visible = false;
       if (typeof tlR2 !== "undefined" && tlR2) tlR2.visible = false;
       if (typeof revLamp !== "undefined" && revLamp) revLamp.visible = false;
+    }
+    // v6.2.32 — Alinear los halos traseros con las ópticas reales de cada carrocería/livery
+    if (tailFlares.length >= 2) {
+      if (spec.liveryStyle === "c3_rossi") {
+        tailFlares[0].position.set( 0.60 * widthScale, 0.605, rz - 0.148);
+        tailFlares[1].position.set(-0.60 * widthScale, 0.605, rz - 0.148);
+      } else if (spec.liveryStyle === "e36_larvadrift") {
+        tailFlares[0].position.set( 0.58 * widthScale, 0.580, rz - 0.148);
+        tailFlares[1].position.set(-0.58 * widthScale, 0.580, rz - 0.148);
+      } else if (aeroCfg && aeroCfg.tailBar === "a70") {
+        tailFlares[0].position.set( 0.55 * widthScale, 0.515, rz - 0.138);
+        tailFlares[1].position.set(-0.55 * widthScale, 0.515, rz - 0.138);
+      } else if (decRes && decRes.tailFlarePos && decRes.tailFlarePos.length >= 2) {
+        tailFlares[0].position.set(decRes.tailFlarePos[0][0], decRes.tailFlarePos[0][1], decRes.tailFlarePos[0][2]);
+        tailFlares[1].position.set(decRes.tailFlarePos[1][0], decRes.tailFlarePos[1][1], decRes.tailFlarePos[1][2]);
+      }
     }
     var customWing = !!(aeroRes && aeroRes.wingBuilt) || !!(bodyDef && bodyDef.hideDefaultWing);
     if (aeroRes && aeroRes.activeWing !== undefined) activeWingMesh = aeroRes.activeWing;
@@ -3617,13 +3685,31 @@
       var lampScale = 0.28 + 0.72 * avgHl;
       if (mainSpot) {
         mainSpot.intensity = lightPodOn ? (hlProf.spotInt * lampScale) : 0.0;
-        if (!isMobCar) {
-          var ctxSp = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
-          var isCircSp = !!(ctxSp && ctxSp.track && ctxSp.track.isCircuit);
-          var isSplitSp = !!(ctxSp && ctxSp.isSplitScreen && ctxSp.isSplitScreen());
-          var isUltraSp = !!(window.CMR.VisualFX && window.CMR.VisualFX.getQuality && window.CMR.VisualFX.getQuality() === "ULTRA");
-          var wantSpotSh = !!(!isSplitSp && isUltraSp && !isCircSp && lightPodOn && mainSpot.intensity > 0.15);
-          if (mainSpot.castShadow !== wantSpotSh) mainSpot.castShadow = wantSpotSh;
+        var ctxSp = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+        var isP2Sp = !!(ctxSp && ctxSp.carVisual2 && ctxSp.carVisual2.root === root);
+        var isStudioSp = !!(ctxSp && ctxSp.carVisual && ctxSp.carVisual.root !== root && !isP2Sp);
+        var isSplitSp = !!(ctxSp && ctxSp.isSplitScreen && ctxSp.isSplitScreen());
+        var shCfgSp = (window.CMR.VisualFX && window.CMR.VisualFX.getShadowConfig)
+          ? window.CMR.VisualFX.getShadowConfig()
+          : { enabled: false, headlightShadow: false, headlightMapSize: 512, headlightFar: 85, level: "OFF" };
+        var wantSpotSh = !!(!isAiCar && !isP2Sp && !isStudioSp && !isSplitSp && shCfgSp.enabled && shCfgSp.headlightShadow && lightPodOn && mainSpot.intensity > 0.15);
+        if (wantSpotSh) {
+          var tgtSz = shCfgSp.headlightMapSize || 512;
+          if (mainSpot.shadow.mapSize.width !== tgtSz) {
+            if (mainSpot.shadow.map) { mainSpot.shadow.map.dispose(); mainSpot.shadow.map = null; }
+            mainSpot.shadow.mapSize.set(tgtSz, tgtSz);
+          }
+          var tgtFar = shCfgSp.headlightFar || 115;
+          if (mainSpot.shadow.camera.far !== tgtFar) {
+            mainSpot.shadow.camera.far = tgtFar;
+            mainSpot.shadow.camera.updateProjectionMatrix();
+          }
+          mainSpot.shadow.bias = (shCfgSp.level === "HIGH") ? -0.0004 : -0.0005;
+          mainSpot.shadow.normalBias = (shCfgSp.level === "HIGH") ? 0.03 : 0.04;
+        }
+        if (mainSpot.castShadow !== wantSpotSh) {
+          mainSpot.castShadow = wantSpotSh;
+          if (ctxSp && ctxSp.renderer && ctxSp.renderer.shadowMap) ctxSp.renderer.shadowMap.needsUpdate = true;
         }
       }
       if (lowBeamGlow) lowBeamGlow.intensity = lightPodOn ? (hlProf.lowInt * avgHl) : 0.0;
@@ -3656,14 +3742,14 @@
           volBeamMatPod.opacity = auxOnLp ? (0.22 * bAtmo * hlProf.podOp) : 0.0;
         }
       }
-      if (brakeMat) brakeMat.emissiveIntensity = lightPodOn ? 0.90 : 0.35;
-      if (brakeGlow) brakeGlow.intensity = lightPodOn ? 0.28 : 0.0;
+      if (brakeMat) brakeMat.emissiveIntensity = lightPodOn ? 1.15 : 0.28;
+      if (brakeGlow) brakeGlow.intensity = lightPodOn ? 0.22 : 0.0;
       if (tailFlareMat && tailFlares) {
         var tfOn = lightPodOn && !inCockLp;
-        tailFlareMat.opacity = tfOn ? 0.42 : 0.0;
+        tailFlareMat.opacity = tfOn ? 0.44 : 0.0;
         for (var tfi3 = 0; tfi3 < tailFlares.length; tfi3++) {
           tailFlares[tfi3].visible = tfOn;
-          if (tfOn) tailFlares[tfi3].scale.set(0.50, 0.30, 1);
+          if (tfOn) tailFlares[tfi3].scale.set(0.68, 0.34, 1);
         }
       }
     }
@@ -4085,11 +4171,11 @@
         aiBeamPool.visible = lightsOn;
         aiBeamMat.opacity = isNight ? 0.36 : (isDim ? 0.17 : 0.0);
       }
-      brakeMat.emissiveIntensity = braking ? 3.2 : (lightsOn ? 0.90 : 0.35);
+      brakeMat.emissiveIntensity = braking ? 3.2 : (lightsOn ? 1.15 : 0.28);
       if (tailFlareMat && tailFlares) {
         var tfShow = lightsOn || braking;
-        tailFlareMat.opacity = braking ? 0.96 : (lightsOn ? 0.46 : 0.0);
-        var tfW = braking ? 1.25 : 0.60, tfH = braking ? 0.70 : 0.34;
+        tailFlareMat.opacity = braking ? 0.90 : (lightsOn ? 0.46 : 0.0);
+        var tfW = braking ? 1.25 : 0.70, tfH = braking ? 0.62 : 0.34;
         for (var ti = 0; ti < tailFlares.length; ti++) {
           tailFlares[ti].visible = tfShow;
           if (tfShow) tailFlares[ti].scale.set(tfW, tfH, 1);
@@ -4114,6 +4200,7 @@
       },
       setLightPod: setLightPod,
       isLightPodOn: function () { return lightPodOn; },
+      syncHeadlightShadows: function () { updateLightIntensities(); },
       applyDamageVisuals: applyDamageVisuals,
       resetVisualDamage: resetVisualDamage,
       detachPart: detachPart,
@@ -4232,16 +4319,16 @@
         }
 
         var braking = input.brake > 0.1 || input.handbrake > 0.1;
-        brakeMat.emissiveIntensity = braking ? 2.5 : (lightPodOn ? 0.90 : 0.35);
-        if (brakeGlow) brakeGlow.intensity = braking ? 1.45 : (lightPodOn ? 0.28 : 0.0);
+        brakeMat.emissiveIntensity = braking ? 3.0 : (lightPodOn ? 1.15 : 0.28);
+        if (brakeGlow) brakeGlow.intensity = braking ? 1.05 : (lightPodOn ? 0.22 : 0.0);
         var tfShow = (braking || lightPodOn) && !inCockpit;
-        tailFlareMat.opacity = braking ? 0.82 : (lightPodOn ? 0.42 : 0.0);
-        var tfW = braking ? 0.82 : 0.50, tfH = braking ? 0.48 : 0.30;
+        tailFlareMat.opacity = braking ? 0.86 : (lightPodOn ? 0.44 : 0.0);
+        var tfW = braking ? 1.12 : 0.68, tfH = braking ? 0.54 : 0.34;
         for (var tfi2 = 0; tfi2 < tailFlares.length; tfi2++) {
           tailFlares[tfi2].visible = tfShow;
           if (tfShow) tailFlares[tfi2].scale.set(tfW, tfH, 1);
         }
-        revMat.emissiveIntensity = (phys.gear === -1) ? 2.4 : 0.0;
+        revMat.emissiveIntensity = (phys.gear === -1) ? 2.2 : 0.0;
         if (activeWingMesh) {
           var targetWingPitch = (braking && (phys.speedKmh || 0) > 65) ? 0.58 : 0.08;
           activeWingMesh.rotation.x += (targetWingPitch - activeWingMesh.rotation.x) * 0.22;

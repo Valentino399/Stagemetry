@@ -786,7 +786,7 @@
 
     // Rounded-square 3D C3 Rally2 taillights strictly OUTSIDE upper hatch patch!
     for (var ts = -1; ts <= 1; ts += 2) {
-      var tpC = (CB && CB.evalSculptedFace && d.rearProfile) ? CB.evalSculptedFace(rearBodyOpts, ts * 0.60 * ws, 0.605, 0.020) : [ts * 0.60 * ws, 0.605, rz - 0.11];
+      var tpC = (CB && CB.evalSculptedFace && d.rearProfile) ? CB.evalSculptedFace(rearBodyOpts, ts * 0.60 * ws, 0.605, 0.028) : [ts * 0.60 * ws, 0.605, rz - 0.12];
       var tlG = new THREE.Group();
       tlG.position.set(tpC[0], tpC[1], tpC[2]);
       tlG.rotation.y = ts * -0.14;
@@ -795,7 +795,7 @@
       var tlLens = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.165, 0.014), brakeMat);
       tlLens.position.z = -0.010;
       var tlRev = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.048, 0.016), revMat);
-      tlRev.position.set(-ts * 0.05, -0.03, -0.011);
+      tlRev.position.set(-ts * 0.05, -0.03, -0.013);
       tlG.add(tlHouse, tlLens, tlRev);
       parts.rearBumper.add(tlG);
     }
@@ -804,7 +804,7 @@
     var rgAng = Math.atan2(zRearTop - zRearBot, yRearTop - yRearBot);
     var topStrip = new THREE.Mesh(new THREE.BoxGeometry(halfCabTop * 1.88, 0.048, 0.045), purpleMat);
     topStrip.position.set(0, roofY - 0.022, zRearTop - 0.052);
-    var thirdStop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.032), redStopMat);
+    var thirdStop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.032), brakeMat);
     thirdStop.position.set(0, roofY - 0.022, zRearTop - 0.078);
     bodyGroup.add(topStrip, thirdStop);
 

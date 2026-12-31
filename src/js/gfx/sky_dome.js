@@ -13,16 +13,16 @@
 
   var SKY_PRESETS = {
     day: {
-      zenith: "#1c62c4", mid: "#5ea4e8", horizon: "#c5dff5", ground: "#9eb4c8",
-      cloudLight: "rgba(255,255,255,0.92)", cloudShade: "rgba(155,186,220,0.48)",
-      cloud3DColor: 0xf8f6f0, cloud3DOpacity: 0.76,
-      cloudCount: 38, sunDir: [0.78, 0.45, 0.42], sunColor: "#fff6d8", sunGlow: "rgba(255,238,192,0.62)", stars: 0
+      zenith: "#1952a8", mid: "#5292d6", horizon: "#acc6de", ground: "#7f96aa",
+      cloudLight: "rgba(255,255,255,0.90)", cloudShade: "rgba(140,172,208,0.52)",
+      cloud3DColor: 0xf2f0ea, cloud3DOpacity: 0.74,
+      cloudCount: 38, sunDir: [0.76, 0.34, 0.55], sunColor: "#fff3d0", sunGlow: "rgba(255,236,188,0.44)", stars: 0
     },
     sunset: {
-      zenith: "#1b2754", mid: "#9e4b58", horizon: "#d98759", ground: "#6b3e2e",
-      cloudLight: "rgba(255,198,136,0.90)", cloudShade: "rgba(92,46,66,0.56)",
-      cloud3DColor: 0xffc694, cloud3DOpacity: 0.88,
-      cloudCount: 34, sunDir: [0.78, 0.24, 0.58], sunColor: "#ffcf7a", sunGlow: "rgba(255,148,72,0.68)", stars: 0
+      zenith: "#1e325c", mid: "#6c6a84", horizon: "#c89a82", ground: "#5c4238",
+      cloudLight: "rgba(255,212,172,0.84)", cloudShade: "rgba(76,68,92,0.58)",
+      cloud3DColor: 0xf2ccb0, cloud3DOpacity: 0.84,
+      cloudCount: 34, sunDir: [0.78, 0.23, 0.58], sunColor: "#ffdca8", sunGlow: "rgba(255,186,128,0.46)", stars: 0
     },
     overcast: {
       zenith: "#556475", mid: "#808fa0", horizon: "#aab7c4", ground: "#6a747c",
@@ -43,7 +43,7 @@
       cloudCount: 44, sunDir: [0.55, 0.48, 0.68], sunColor: "#ffffff", sunGlow: "rgba(240,248,255,0.52)", stars: 0
     },
     night: {
-      zenith: "#000104", mid: "#02050d", horizon: "#050d1c", ground: "#010308",
+      zenith: "#03060f", mid: "#050b1a", horizon: "#0a1428", ground: "#020408",
       cloudLight: "rgba(0,0,0,0)", cloudShade: "rgba(0,0,0,0)",
       cloud3DColor: 0x1e2d48, cloud3DOpacity: 0.0,
       cloudCount: 0, sunDir: [-0.52, 0.42, -0.74], sunColor: "#eef5ff", sunGlow: "rgba(110,160,240,0.36)", stars: 520
@@ -276,7 +276,7 @@
     var pwSky = (window.CMR.StageData && window.CMR.StageData.parseWeather) ? window.CMR.StageData.parseWeather(presetId) : { time: presetId, cond: "clear" };
     var isNightSky = (pwSky.time === "night");
     var isClearSky = (pwSky.cond === "clear" || pwSky.cond === "snowy");
-    var haloR = isNightSky ? 64 : 165;
+    var haloR = isNightSky ? 56 : 122;
     for (var wrapS = -1; wrapS <= 1; wrapS++) {
       var sxW = sunX + wrapS * W;
       if (sxW + haloR < 0 || sxW - haloR > W) continue;
@@ -565,7 +565,7 @@
       var isArid = (currentPlaceId === "greece" || currentPlaceId === "argentina" || currentPlaceId === "spain" || currentPlaceId === "australia");
       cloudsMat.color.setHex(p.cloud3DColor || 0xf8f6f0);
       cloudsMat.emissive.setHex(isN ? 0x0b1526 : (isSun ? 0x6b3222 : (isArid ? 0x5c5548 : 0x3b4d63)));
-      cloudsMat.emissiveIntensity = isN ? 0.45 : 0.44;
+      cloudsMat.emissiveIntensity = isN ? 0.28 : (isSun ? 0.32 : 0.36);
       if (cloudsInst) cloudsInst.visible = !(isN && isClr);
       cloudsMat.opacity = (pw.time === "day" && isClr && isArid) ? 0.64 : (p.cloud3DOpacity || 0.80);
     }

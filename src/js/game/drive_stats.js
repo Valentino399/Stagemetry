@@ -152,7 +152,7 @@
 
   if (!window.CMR.Events) return;
 
-  window.CMR.Events.on("stage:loaded", function () { run = emptyRun(); lastRun = null; });
+  window.CMR.Events.on("stage:loaded", function (data) { if (data && data.preserved) return; run = emptyRun(); lastRun = null; });
 
   window.CMR.Events.on("engine:frame", function (p) {
     if (!p || !p.physics) return;

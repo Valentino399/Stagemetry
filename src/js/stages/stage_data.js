@@ -491,9 +491,9 @@
       if (type === "bridge") segHW = Math.min(segHW, baseHW * 0.78);
       if (type === "tunnel") segHW = Math.min(segHW, baseHW * 0.94);
 
-      var stepTarget = (type === "real_hairpin" || type === "hairpin" || type === "chicane") ? 24
-        : (type === "curve" || type === "compound" || type === "kink" || type === "crest") ? 30
-        : 44;
+      var stepTarget = (type === "real_hairpin" || type === "hairpin" || type === "chicane") ? 18
+        : (type === "curve" || type === "compound" || type === "kink" || type === "crest") ? 22
+        : 42;
       var n = Math.max(4, Math.round(L / stepTarget));
       var stepL = L / n;
 
@@ -536,7 +536,7 @@
           var pt = parts[pi];
           var pFrac = (pt.frac || 1) / fracSum;
           var pLen = L * pFrac;
-          var pn = Math.max(3, Math.round(pLen / 26));
+          var pn = Math.max(3, Math.round(pLen / 20));
           var pStep = pLen / pn;
           var pTurn = (pt.turn || 0) * (Math.PI / 180);
           var pSkew = pt.tightens ? 0.68 : (pt.opens ? 0.34 : 0.50);
@@ -566,8 +566,8 @@
         var sideH = (seg.side || 1) >= 0 ? 1 : -1;
         var totalA = (seg.angle || (126 + stageHash(segSeed) * 28)) * (Math.PI / 180) * sideH;
         var hSkew = seg.apexPos !== undefined ? seg.apexPos : (0.42 + stageHash(segSeed + 2.1) * 0.16);
-        var hn = Math.max(6, Math.round(L / 26));
-        var hStep = Math.max(24, L / hn);
+        var hn = Math.max(7, Math.round(L / 18));
+        var hStep = Math.max(16, L / hn);
         var hwArr = [], hwSum = 0;
         for (var h = 1; h <= hn; h++) {
           var wh = clothoidWeight((h - 0.5) / hn, 0.18, 0.24, hSkew);

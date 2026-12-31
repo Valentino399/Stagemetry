@@ -11,65 +11,63 @@
   // sunDir: dirección hacia el sol [x, y, z] solo para clima despejado (día).
   // fogMult: aire más húmedo (>1) o más limpio (<1). groundBounce: color que devuelve el suelo.
   var PLACES = {
-    // Verano nórdico: sol bajo y cálido, bruma húmeda de bosque y lagos
+    // v6.2.34 — Identidad lumínica equilibrada por país: bosques con relleno legible, nieve fría sin quemar,
+    // zonas áridas cálidas con separación atmosférica y circuitos profesionales consistentes.
     finland: {
-      day: { zenith: "#2468bd", mid: "#74aee6", horizon: "#cfe1e4", ground: "#93aa9c", sunDir: [0.66, 0.40, 0.63] },
-      sunColor: 0xfff0d0, sunMult: 1.00, fogMult: 1.18, groundBounce: 0x3e4a32, bounceMix: 0.70, exposureMult: 1.00
+      day: { zenith: "#194c9e", mid: "#4d8ad0", horizon: "#aec6ce", ground: "#657d6e", sunDir: [0.70, 0.32, 0.64] },
+      sunColor: 0xffe8c0, sunMult: 1.00, hemiMult: 1.12, fogMult: 1.12, groundBounce: 0x33442a, bounceMix: 0.72, exposureMult: 1.00
     },
-    // Febrero en Värmland: sol rasante, aire frío y muy claro, la nieve devuelve mucha luz
     sweden: {
-      day: { zenith: "#3577c2", mid: "#8dbbe6", horizon: "#d7e3ee", ground: "#b4c6d8", sunDir: [0.72, 0.27, 0.64] },
-      sunColor: 0xffe8c6, sunMult: 0.94, fogMult: 1.10, groundBounce: 0x8fa5bd, bounceMix: 0.75, exposureMult: 0.97
+      day: { zenith: "#235aa6", mid: "#6596cc", horizon: "#baccd8", ground: "#8da4ba", sunDir: [0.74, 0.23, 0.63] },
+      sunColor: 0xffe2ba, sunMult: 0.92, hemiMult: 1.22, fogMult: 1.04, groundBounce: 0x6482a0, bounceMix: 0.75, exposureMult: 0.94
     },
-    // Otoño en la costa catalana: sol alto, calima cálida
     spain: {
-      day: { zenith: "#2764b8", mid: "#7eb0e2", horizon: "#dfd6c4", ground: "#b2a186", sunDir: [0.78, 0.45, 0.42] },
-      sunColor: 0xfff0cc, sunMult: 1.05, fogMult: 1.06, groundBounce: 0x725e42, bounceMix: 0.68, exposureMult: 1.02
+      day: { zenith: "#184b9c", mid: "#528ac8", horizon: "#c4b4a0", ground: "#88765c", sunDir: [0.79, 0.36, 0.49] },
+      sunColor: 0xffe6bc, sunMult: 1.04, hemiMult: 0.95, fogMult: 1.04, groundBounce: 0x56462e, bounceMix: 0.68, exposureMult: 0.99
     },
-    // Enero en los Alpes Marítimos: sol bajo, sombras largas y aire frío
     monaco: {
-      day: { zenith: "#2a66b4", mid: "#7aa9da", horizon: "#c6d5e6", ground: "#8e9fb2", sunDir: [0.70, 0.33, 0.63] },
-      sunColor: 0xffecd0, sunMult: 0.98, fogMult: 1.06, groundBounce: 0x4c5562, bounceMix: 0.60, exposureMult: 0.99
+      day: { zenith: "#1a4c96", mid: "#5284be", horizon: "#a8bcd0", ground: "#6c7e92", sunDir: [0.72, 0.28, 0.64] },
+      sunColor: 0xffe4c2, sunMult: 0.98, hemiMult: 1.06, fogMult: 1.04, groundBounce: 0x3b4656, bounceMix: 0.64, exposureMult: 0.99
     },
-    // Sierras de Córdoba: sol alto y fuerte, aire seco de altura, polvo claro en el horizonte
     argentina: {
-      day: { zenith: "#225eb8", mid: "#79aee4", horizon: "#ded3bd", ground: "#b2a07e", sunDir: [0.78, 0.45, 0.42] },
-      sunColor: 0xffefc6, sunMult: 1.08, fogMult: 1.04, groundBounce: 0x806c48, bounceMix: 0.72, exposureMult: 1.03
+      day: { zenith: "#16489a", mid: "#4f86c4", horizon: "#c2b39a", ground: "#887658", sunDir: [0.79, 0.34, 0.51] },
+      sunColor: 0xffe6ba, sunMult: 1.05, hemiMult: 0.94, fogMult: 1.04, groundBounce: 0x625032, bounceMix: 0.72, exposureMult: 0.99
     },
-    // Gales / Reino Unido: luz atlántica húmeda, neblina gris-verdosa entre abetos oscuros
     uk: {
-      day: { zenith: "#335c85", mid: "#7a98b0", horizon: "#c2ced4", ground: "#5e705c", sunDir: [0.64, 0.36, 0.68] },
-      sunColor: 0xeef3f8, sunMult: 0.90, fogMult: 1.32, groundBounce: 0x2f3e2b, bounceMix: 0.72, exposureMult: 0.96
+      day: { zenith: "#23466a", mid: "#587892", horizon: "#a2b2ba", ground: "#435541", sunDir: [0.67, 0.31, 0.68] },
+      sunColor: 0xe6ecf4, sunMult: 0.92, hemiMult: 1.18, fogMult: 1.22, groundBounce: 0x2a3b26, bounceMix: 0.74, exposureMult: 0.99
     },
-    // Niigata / Japón: bosque húmedo de cedros de montaña, aire neblinoso y rebote verde esmeralda
     japan: {
-      day: { zenith: "#2960a4", mid: "#73a0cc", horizon: "#cad9de", ground: "#55725c", sunDir: [0.58, 0.48, 0.66] },
-      sunColor: 0xf4f6f8, sunMult: 0.94, fogMult: 1.24, groundBounce: 0x2b4530, bounceMix: 0.74, exposureMult: 0.98
+      day: { zenith: "#1c4986", mid: "#5180b2", horizon: "#aabcc4", ground: "#405a46", sunDir: [0.64, 0.36, 0.68] },
+      sunColor: 0xecf0f4, sunMult: 0.95, hemiMult: 1.14, fogMult: 1.16, groundBounce: 0x27402c, bounceMix: 0.74, exposureMult: 0.99
     },
-    // Colorado / EE.UU.: cielo limpio de alta montaña, sol cálido entre pinos ponderosa
     usa: {
-      day: { zenith: "#1e61c2", mid: "#6fa9e6", horizon: "#d5e0db", ground: "#8b9778", sunDir: [0.54, 0.62, 0.57] },
-      sunColor: 0xfff1d2, sunMult: 1.04, fogMult: 0.94, groundBounce: 0x4e5436, bounceMix: 0.68, exposureMult: 1.01
+      day: { zenith: "#1449a2", mid: "#4c86cc", horizon: "#b2c2be", ground: "#657254", sunDir: [0.60, 0.44, 0.67] },
+      sunColor: 0xffeac8, sunMult: 1.03, hemiMult: 0.98, fogMult: 0.90, groundBounce: 0x3c4428, bounceMix: 0.68, exposureMult: 0.99
     },
-    // Australia Outback: sol intenso seco, polvo rojizo cálido en el horizonte y rebote terracota
     australia: {
-      day: { zenith: "#1e58b4", mid: "#74a6dc", horizon: "#e4c7ac", ground: "#b06c48", sunDir: [0.78, 0.45, 0.42] },
-      sunColor: 0xffe6bc, sunMult: 1.10, fogMult: 1.10, groundBounce: 0x924e2e, bounceMix: 0.78, exposureMult: 1.04
+      day: { zenith: "#144496", mid: "#4d82c0", horizon: "#c9a88c", ground: "#864c30", sunDir: [0.79, 0.36, 0.49] },
+      sunColor: 0xffdead, sunMult: 1.07, hemiMult: 0.92, fogMult: 1.08, groundBounce: 0x6c381e, bounceMix: 0.76, exposureMult: 0.98
     },
-    // Grecia Acrópolis: luz mediterránea rasante, calima ocre-dorada cálida separando sierras calizas
     greece: {
-      day: { zenith: "#2460b6", mid: "#7cb0e2", horizon: "#e2d6c0", ground: "#b6a280", sunDir: [0.78, 0.45, 0.42] },
-      sunColor: 0xfff0cc, sunMult: 1.10, fogMult: 1.08, groundBounce: 0x8c7856, bounceMix: 0.74, exposureMult: 1.04
+      day: { zenith: "#174b9a", mid: "#5188c6", horizon: "#c5b8a0", ground: "#8a785a", sunDir: [0.79, 0.35, 0.50] },
+      sunColor: 0xffe6bc, sunMult: 1.06, hemiMult: 0.93, fogMult: 1.06, groundBounce: 0x66563c, bounceMix: 0.72, exposureMult: 0.98
     },
-    // Alemania Mosela: sol templado europeo entre viñedos en pendiente y bosques verdes
+    portugal: {
+      day: { zenith: "#174a9a", mid: "#4f86c4", horizon: "#c4b094", ground: "#80684c", sunDir: [0.78, 0.34, 0.52] },
+      sunColor: 0xffe4b8, sunMult: 1.04, hemiMult: 0.96, fogMult: 1.08, groundBounce: 0x624b30, bounceMix: 0.72, exposureMult: 0.99
+    },
+    italy: {
+      day: { zenith: "#17499a", mid: "#4f86c4", horizon: "#c6b79e", ground: "#887658", sunDir: [0.79, 0.35, 0.50] },
+      sunColor: 0xffe5ba, sunMult: 1.06, hemiMult: 0.93, fogMult: 1.06, groundBounce: 0x66543a, bounceMix: 0.72, exposureMult: 0.98
+    },
     germany: {
-      day: { zenith: "#2466bc", mid: "#76ace4", horizon: "#d0dde4", ground: "#849876", sunDir: [0.60, 0.50, 0.62] },
-      sunColor: 0xfff2d8, sunMult: 1.00, fogMult: 1.08, groundBounce: 0x485a36, bounceMix: 0.68, exposureMult: 1.00
+      day: { zenith: "#194c9e", mid: "#5088c6", horizon: "#aebec6", ground: "#627456", sunDir: [0.66, 0.38, 0.65] },
+      sunColor: 0xffead0, sunMult: 1.00, hemiMult: 1.08, fogMult: 1.04, groundBounce: 0x38482a, bounceMix: 0.68, exposureMult: 1.00
     },
-    // Circuitos internacionales FIA (ej. Spa-Francorchamps): noche de estadio con gradiente #050811 -> #0b1324 y sombras aéreas nítidas
     circuit: {
-      day: { zenith: "#2466bc", mid: "#70a8e2", horizon: "#cddbe6", ground: "#6f826a", sunDir: [0.58, 0.52, 0.62] },
-      sunColor: 0xfff2d8, sunMult: 1.00, fogMult: 0.92, groundBounce: 0x3b4838, bounceMix: 0.55, exposureMult: 1.00,
+      day: { zenith: "#194c9e", mid: "#4e86c2", horizon: "#acbcc8", ground: "#546650", sunDir: [0.65, 0.40, 0.65] },
+      sunColor: 0xffebd0, sunMult: 1.00, hemiMult: 1.08, fogMult: 0.85, groundBounce: 0x303e2e, bounceMix: 0.58, exposureMult: 1.00,
       night: {
         zenith: "#03060f", mid: "#050b1a", horizon: "#0a1428", ground: "#020408",
         sunDir: [-0.36, 0.78, -0.51], sunColor: "#d6e4fa", sunGlow: "rgba(95,140,215,0.12)",
@@ -112,6 +110,9 @@
         out.sunColor = pl.sunColor;
       }
       out.sunIntensity = hd.sunIntensity * pl.sunMult;
+      if (typeof pl.hemiMult === "number" && typeof hd.hemiIntensity === "number") {
+        out.hemiIntensity = hd.hemiIntensity * pl.hemiMult;
+      }
       out.exposure = hd.exposure * pl.exposureMult;
     } else if (isNight && pl.night) {
       if (isClearLike) {

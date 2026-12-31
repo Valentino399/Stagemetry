@@ -254,7 +254,7 @@
       '      <button type="button" class="cr6-quick-btn" data-go-sec="licenses"><strong>LICENCIAS</strong><span>' + esc(licSub) + '</span></button>',
       '      <button type="button" class="cr6-quick-btn' + (affordable > 0 ? ' gold' : '') + '" data-go-sec="dealership"><strong>CONCESIONARIO</strong><span>' + esc(dealerSub) + '</span></button>',
       '    </div>',
-      '    ' + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSocialIcons) ? window.CMR.CreditsUI.renderSocialIcons("in-hub", "SEGUINOS") : ''),
+      '    <div class="cr6-hub-foot">' + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSocialIcons) ? window.CMR.CreditsUI.renderSocialIcons("in-hub", "SEGUINOS") : '') + ((window.CMR.CreditsUI && window.CMR.CreditsUI.renderSupportButton) ? window.CMR.CreditsUI.renderSupportButton("in-hub", "DONACIONES") : '') + '</div>',
       '  </div>',
       '  <div class="cr6-hub-right">',
       '    <div class="cr9-orbit-hint">ARRASTRÁ PARA GIRAR 360°</div>',

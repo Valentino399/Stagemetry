@@ -222,6 +222,14 @@
     ctx.fillRect(0, 108, 512, 3);
     ctx.fillRect(0, 401, 512, 3);
 
+    // Banda lateral revestida más clara (estilo túnel alpino europeo) para mayor legibilidad y contraste
+    ctx.fillStyle = "rgba(126,134,144,0.22)";
+    ctx.fillRect(0, 38, 512, 68);
+    ctx.fillRect(0, 406, 512, 68);
+    ctx.fillStyle = "rgba(210,165,92,0.22)";
+    ctx.fillRect(0, 102, 512, 4);
+    ctx.fillRect(0, 406, 512, 4);
+
     // Zócalo inferior de hormigón macizo (tipo barrera New Jersey oscura)
     ctx.fillStyle = "#252930";
     ctx.fillRect(0, 0, 512, 36);
@@ -328,26 +336,73 @@
   function getGalleryConcreteTexture() {
     if (galleryConcreteTexCache) return galleryConcreteTexCache;
     var c = document.createElement("canvas");
-    c.width = 256; c.height = 256;
+    c.width = 512; c.height = 512;
     var ctx = c.getContext("2d");
-    ctx.fillStyle = "#8d9298";
-    ctx.fillRect(0, 0, 256, 256);
-    for (var gx = 0; gx < 256; gx += 32) {
-      ctx.fillStyle = "rgba(25,28,34,0.24)";
-      ctx.fillRect(gx, 0, 2, 256);
-      ctx.fillStyle = "rgba(255,255,255,0.10)";
-      ctx.fillRect(gx + 2, 0, 2, 256);
+    // Hormigón arquitectónico curtido (512x512) con paneles de encofrado, pernos, humedad y hollín sutil
+    ctx.fillStyle = "#7a8088";
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Variación tonal por panel de encofrado (64x128)
+    for (var py = 0; py < 512; py += 128) {
+      for (var px = 0; px < 512; px += 64) {
+        var h = ((px * 13 + py * 29) % 19) - 9;
+        var base = 122 + h;
+        ctx.fillStyle = "rgb(" + base + "," + (base + 4) + "," + (base + 9) + ")";
+        ctx.fillRect(px + 2, py + 2, 60, 124);
+        // Orificios sutiles de tensores de encofrado
+        ctx.fillStyle = "rgba(28,32,38,0.34)";
+        ctx.beginPath();
+        ctx.arc(px + 14, py + 28, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + 50, py + 28, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + 14, py + 100, 2.2, 0, Math.PI * 2);
+        ctx.arc(px + 50, py + 100, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-    for (var gy = 0; gy < 256; gy += 64) {
-      ctx.fillStyle = "rgba(20,24,30,0.16)";
-      ctx.fillRect(0, gy, 256, 2);
+
+    // Juntas verticales y horizontales con leve bisel
+    for (var gx = 0; gx < 512; gx += 64) {
+      ctx.fillStyle = "rgba(20,24,30,0.42)";
+      ctx.fillRect(gx, 0, 3, 512);
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(gx + 3, 0, 2, 512);
     }
-    for (var gi = 0; gi < 420; gi++) {
-      var rx = (Math.sin(gi * 17.3) * 43758.5) % 1; rx = (rx - Math.floor(rx)) * 256;
-      var ry = (Math.sin(gi * 61.7) * 19341.2) % 1; ry = (ry - Math.floor(ry)) * 256;
-      ctx.fillStyle = (gi % 2 === 0) ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.06)";
-      ctx.fillRect(rx, ry, 5, 10);
+    for (var gy = 0; gy < 512; gy += 128) {
+      ctx.fillStyle = "rgba(18,22,28,0.34)";
+      ctx.fillRect(0, gy, 512, 3);
+      ctx.fillStyle = "rgba(255,255,255,0.08)";
+      ctx.fillRect(0, gy + 3, 512, 2);
     }
+
+    // Escurrimientos verticales de humedad / salitre
+    for (var st = 0; st < 26; st++) {
+      var sx = (st * 53 + 11) % 512;
+      var sw = 4 + (st % 9);
+      var sg = ctx.createLinearGradient(0, 0, 0, 512);
+      sg.addColorStop(0.0, "rgba(26,30,36,0.28)");
+      sg.addColorStop(0.55, "rgba(22,26,30,0.10)");
+      sg.addColorStop(1.0, "rgba(28,30,32,0.26)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(sx, 0, sw, 512);
+    }
+
+    // Grano fino de árido
+    for (var gi = 0; gi < 2200; gi++) {
+      var rx = (Math.sin(gi * 17.3) * 43758.5) % 1; rx = (rx - Math.floor(rx)) * 512;
+      var ry = (Math.sin(gi * 61.7) * 19341.2) % 1; ry = (ry - Math.floor(ry)) * 512;
+      ctx.fillStyle = (gi % 2 === 0) ? "rgba(0,0,0,0.065)" : "rgba(255,255,255,0.055)";
+      ctx.fillRect(rx, ry, 2 + (gi % 3), 2 + (gi % 4));
+    }
+
+    // Suciedad / AO natural sutil en bordes inferior y superior
+    var aoG = ctx.createLinearGradient(0, 0, 0, 512);
+    aoG.addColorStop(0.00, "rgba(12,14,18,0.44)");
+    aoG.addColorStop(0.14, "rgba(12,14,18,0.0)");
+    aoG.addColorStop(0.86, "rgba(12,14,18,0.0)");
+    aoG.addColorStop(1.00, "rgba(12,14,18,0.34)");
+    ctx.fillStyle = aoG;
+    ctx.fillRect(0, 0, 512, 512);
+
     var tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
@@ -700,33 +755,57 @@
   }
 
   function generatePaceNotes(pts, totalLength, stageBumps, roundabouts) {
+    // v6.2.33 — Ventana calibrada en metros (~17 m por lado) + detección real de tightens/opens/crest/narrow
     var notes = [];
-    var minGap = 70;
+    var avgStepM = Math.max(1.5, totalLength / Math.max(1, pts.length - 1));
+    var winIdx = Math.max(2, Math.min(7, Math.round(17.0 / avgStepM)));
     var lastD = -100;
-    for (var i = 10; i < pts.length - 12; i += 3) {
+    for (var i = 10; i < pts.length - 12; i += 2) {
       var dist = pts[i].u * totalLength;
-      if (dist - lastD < minGap) continue;
-      var pPrev = pts[Math.max(0, i - 4)];
-      var pNext = pts[Math.min(pts.length - 1, i + 4)];
+      if (dist - lastD < 42) continue;
+      var pPrev = pts[Math.max(0, i - winIdx)];
+      var pCur  = pts[i];
+      var pNext = pts[Math.min(pts.length - 1, i + winIdx)];
       var crossY = pPrev.tan.x * pNext.tan.z - pPrev.tan.z * pNext.tan.x;
       var dot = pPrev.tan.x * pNext.tan.x + pPrev.tan.z * pNext.tan.z;
       var angleDeg = Math.abs(Math.atan2(crossY, dot) * (180 / Math.PI));
-      var slopeBefore = pts[i].pos.y - pPrev.pos.y;
-      var slopeAfter = pNext.pos.y - pts[i].pos.y;
+      var spanM = Math.max(10.0, (pNext.dist || 0) - (pPrev.dist || 0));
+      var normAng = angleDeg * (34.0 / spanM);
+      var slopeBefore = pCur.pos.y - pPrev.pos.y;
+      var slopeAfter = pNext.pos.y - pCur.pos.y;
       var isJump = (slopeBefore > 0.78 && slopeAfter < -0.32) || (slopeBefore - slopeAfter > 1.45);
+      var isCrest = !isJump && (slopeBefore > 0.42 && slopeAfter < -0.18);
 
-      if (angleDeg >= 16) {
+      if (normAng >= 17) {
         var dir = crossY > 0 ? "right" : "left";
         var sev = 6;
-        if (angleDeg >= 86) sev = 1;
-        else if (angleDeg >= 62) sev = 2;
-        else if (angleDeg >= 44) sev = 3;
-        else if (angleDeg >= 28) sev = 4;
-        else if (angleDeg >= 20) sev = 5;
-        notes.push({ u: pts[i].u, dist: dist, type: sev === 1 ? "hairpin" : "turn", dir: dir, severity: sev, jump: isJump, spoken: false });
+        if (normAng >= 72) sev = 1;
+        else if (normAng >= 52) sev = 2;
+        else if (normAng >= 36) sev = 3;
+        else if (normAng >= 24) sev = 4;
+        else if (normAng >= 19) sev = 5;
+        var reqGap = (sev <= 2) ? 44 : 58;
+        if (dist - lastD < reqGap) continue;
+
+        var cIn = pPrev.tan.x * pCur.tan.z - pPrev.tan.z * pCur.tan.x;
+        var dIn = pPrev.tan.x * pCur.tan.x + pPrev.tan.z * pCur.tan.z;
+        var cOut = pCur.tan.x * pNext.tan.z - pCur.tan.z * pNext.tan.x;
+        var dOut = pCur.tan.x * pNext.tan.x + pCur.tan.z * pNext.tan.z;
+        var aIn = Math.abs(Math.atan2(cIn, dIn) * (180 / Math.PI));
+        var aOut = Math.abs(Math.atan2(cOut, dOut) * (180 / Math.PI));
+        var tightens = (sev >= 2 && sev <= 4 && aOut > aIn * 1.32 && aOut > 10);
+        var opens = (sev >= 2 && sev <= 5 && aIn > aOut * 1.35 && aIn > 10);
+        var narrow = (typeof pCur.halfWidth === "number" && pCur.halfWidth <= 3.55);
+
+        notes.push({
+          u: pCur.u, dist: dist, type: sev === 1 ? "hairpin" : "turn",
+          dir: dir, severity: sev, jump: isJump, crest: isCrest,
+          tightens: tightens, opens: opens, narrow: narrow, spoken: false
+        });
         lastD = dist;
       } else if (isJump) {
-        notes.push({ u: pts[i].u, dist: dist, type: "jump", dir: "center", severity: 0, jump: true, spoken: false });
+        if (dist - lastD < 64) continue;
+        notes.push({ u: pCur.u, dist: dist, type: "jump", dir: "center", severity: 0, jump: true, spoken: false });
         lastD = dist;
       }
     }
@@ -1901,18 +1980,19 @@
           var gBlend = Math.min(gIn, gOut);
           var openS = tun.openSide || -1;
           var latOpen = signedLatE * openS;
-          if (Math.abs(signedLatE) <= tunnelHW + 0.65 && n.u >= tun.uStart && n.u <= tun.uEnd) {
-            return roadY - 0.30;
+          var galPadU = 3.0 * invTotLen;
+          if (Math.abs(signedLatE) <= tunnelHW + 1.85 && n.u >= tun.uStart - galPadU && n.u <= tun.uEnd + galPadU) {
+            return roadY - 0.35;
           }
           if (latOpen > 0) {
-            var dOut = Math.max(0, latOpen - (tunnelHW + 0.65));
+            var dOut = Math.max(0, latOpen - (tunnelHW + 1.15));
             var tDrop = smoothstep(0.0, 24.0, dOut);
-            var galDropY = roadY - 0.30 - tDrop * (16.0 + tunNoise * 9.5);
+            var galDropY = roadY - 0.35 - tDrop * (16.0 + tunNoise * 9.5);
             return baseElev * (1.0 - gBlend) + galDropY * gBlend;
           } else {
-            var dMtn = Math.max(0, (-latOpen) - (tunnelHW + 0.65));
+            var dMtn = Math.max(0, (-latOpen) - (tunnelHW + 2.45));
             var tRise = smoothstep(0.0, 14.0, dMtn);
-            var galRiseY = roadY - 0.30 + tRise * (19.0 + tunNoise * 13.0);
+            var galRiseY = roadY - 0.35 + tRise * (19.0 + tunNoise * 13.0);
             return baseElev * (1.0 - gBlend) + Math.max(baseElev, galRiseY) * gBlend;
           }
         }
@@ -2510,6 +2590,7 @@
       out.inPitLane = inPitLane;
       out.inRoundabout = !!rbAtCar;
       out.inTunnel = inTun;
+      out.inOpenGallery = !!(inTun && tun && tun.style === "avalanche_gallery");
       out.inBridge = inBr;
       out.inFord = inFd;
       out.fordDepth = fordDepth;
@@ -2572,7 +2653,9 @@
       usa:       [[0.74, 0.84, 0.66], [1.16, 1.08, 0.80]],   // pinocha oscura / pradera de montaña
       australia: [[0.84, 0.72, 0.62], [1.18, 0.96, 0.76]],   // tierra roja oscura / ocre seco del outback
       greece:    [[0.82, 0.80, 0.70], [1.18, 1.12, 0.94]],   // roca caliza / tierra árida seca
-      germany:   [[0.74, 0.88, 0.66], [1.16, 1.12, 0.78]]    // viñedo verde / campos dorados de cosecha
+      germany:   [[0.74, 0.88, 0.66], [1.16, 1.12, 0.78]],   // viñedo verde / campos dorados de cosecha
+      portugal:  [[0.82, 0.78, 0.64], [1.16, 1.04, 0.78]],   // tierra ocre / pasto seco de Fafe
+      italy:     [[0.82, 0.78, 0.66], [1.18, 1.10, 0.86]]    // roca caliza / tierra seca de Cerdeña
     };
 
     // Detectar qué tiles (tx, tz) toca el spline (+1 tile de margen alrededor = ~360m por lado)
@@ -2669,6 +2752,8 @@
       var uvAttr  = tileGeo.attributes.uv;
       var vCols   = new Float32Array(posAttr.count * 3);
       var finalHeights = new Float32Array((TILE_SEGS + 1) * (TILE_SEGS + 1));
+      var vertInTun = (tunnels.length > 0) ? new Uint8Array((TILE_SEGS + 1) * (TILE_SEGS + 1)) : null;
+      var vTunPadU = (tunnels.length > 0) ? (Math.max(4.5, CELL_W * 0.80) / Math.max(200, totalLength)) : 0;
 
       var rowStrideT = TILE_SEGS + 1;
       for (var iz = 0; iz <= TILE_SEGS; iz++) {
@@ -2692,6 +2777,7 @@
 
           posAttr.setY(vi, vy);
           finalHeights[vi] = vy;
+          if (vertInTun && n.dist < tunnelHW + 0.65 && isInTunnel(n.u, vTunPadU)) vertInTun[vi] = 1;
 
           // Pendiente geológica exacta en este vértice usando rawGrid con PAD=1 (O(1) sin lecturas extra!)
           var gIx = ix + PAD, gIz = iz + PAD;
@@ -2699,23 +2785,41 @@
           var dhZ = (rawGrid[(gIz + 1) * G_N + gIx] - rawGrid[(gIz - 1) * G_N + gIx]) / (2.0 * CELL_W);
           var slopeMag = Math.hypot(dhX, dhZ);
 
-          var nearF = Math.max(0, 1 - n.dist / 22);
-          var gNoise = fbm2D(vx * 0.012, vz * 0.012, (stageDef.seed || 77) + 21.0, 3);
-          var gStrata = ridged2D(vx * 0.024, vz * 0.024, (stageDef.seed || 77) + 37.0, 2);
+          // v6.2.30 — Paso 2: romper el borde recto y la banquina pareja con ruido multifrecuencia en vertex colors
+          var tSeedV = stageDef.seed || 77;
+          var edgeJit = isCircuitStage ? 0.0
+            : (fbm2D(vx * 0.046 + 7.1, vz * 0.046 - 13.4, tSeedV + 61.0, 2) * 5.8
+              + fbm2D(vx * 0.115 - 5.3, vz * 0.115 + 9.2, tSeedV + 89.0, 1) * 2.5);
+          var nearF = clamp01(1.0 - Math.max(0.0, n.dist + edgeJit - 3.2) / 20.5);
+          var gNoise = fbm2D(vx * 0.012, vz * 0.012, tSeedV + 21.0, 3);
+          var gStrata = ridged2D(vx * 0.024, vz * 0.024, tSeedV + 37.0, 2);
+          var detailN = fbm2D(vx * 0.068 - 11.2, vz * 0.068 + 19.7, tSeedV + 103.0, 2);
           // Bandas horizontales sutiles de estratificación rocosa dependientes de la altura real `vy`
-          var strataBand = 0.92 + 0.14 * Math.sin(vy * 0.85 + gNoise * 2.5);
-          var shade  = 0.84 + gNoise * 0.16 + (gStrata - 0.5) * 0.12;
+          var strataBand = 0.90 + 0.16 * Math.sin(vy * 0.85 + gNoise * 2.5);
+          var shade  = 0.84 + gNoise * 0.16 + (gStrata - 0.5) * 0.12 + detailN * 0.06;
           var meadowWarm = gNoise * 0.08;
 
           var cr = (tTint[0] * (1 - nearF) + sTint[0] * nearF) * (shade + meadowWarm);
           var cg = (tTint[1] * (1 - nearF) + sTint[1] * nearF) * (shade + (gStrata - 0.5) * 0.06);
           var cb = (tTint[2] * (1 - nearF) + sTint[2] * nearF) * (shade - meadowWarm * 0.6);
 
-          // v5.2 — Manchas grandes de suelo por país (musgo/pasto seco, pajonal, tierra, nieve venteada):
-          // rompen el color parejo de las lomas sin tocar la banquina pegada al camino.
-          var patchN = fbm2D(vx * 0.0115 + 31.0, vz * 0.0115 - 17.0, (stageDef.seed || 77) + 53.0, 2);
+          // Mezcla local de tierra, grava y pasto amarillento en la franja cercana al camino (excepto nieve y circuitos)
+          if (!isCircuitStage && country.id !== "sweden" && nearF > 0.02) {
+            var dryT = smoothstep(-0.26, 0.30, detailN + edgeJit * 0.04);
+            var dampT = smoothstep(0.18, 0.55, -detailN);
+            var mixN = nearF * 0.52;
+            var dr = 1.0 + 0.15 * dryT - 0.20 * dampT;
+            var dg = 1.0 + 0.09 * dryT - 0.22 * dampT;
+            var db = 1.0 - 0.24 * dryT - 0.24 * dampT;
+            cr *= 1.0 + (dr - 1.0) * mixN;
+            cg *= 1.0 + (dg - 1.0) * mixN;
+            cb *= 1.0 + (db - 1.0) * mixN;
+          }
+
+          // Manchas grandes de suelo por país (ahora también suavizan la transición cercana al camino)
+          var patchN = fbm2D(vx * 0.0115 + 31.0, vz * 0.0115 - 17.0, tSeedV + 53.0, 2);
           var patchT = smoothstep(-0.22, 0.26, patchN);
-          var patchAmt = (1.0 - nearF) * (0.55 + 0.45 * clamp01(n.dist / 60.0));
+          var patchAmt = (0.28 + 0.72 * (1.0 - nearF)) * (0.55 + 0.45 * clamp01(n.dist / 60.0));
           var pal = GROUND_PATCHES[country.id] || GROUND_PATCHES.finland;
           cr *= 1.0 + ((pal[0][0] + (pal[1][0] - pal[0][0]) * patchT) - 1.0) * patchAmt;
           cg *= 1.0 + ((pal[0][1] + (pal[1][1] - pal[0][1]) * patchT) - 1.0) * patchAmt;
@@ -2723,64 +2827,93 @@
 
           // Sombreado geológico por pendiente + altura + región (expone roca viva en paredones y taludes!)
           var relH = vy - n.cy;
+          var slopeJit = (gStrata - 0.5) * 0.12 + detailN * 0.06;
+          var effSlope = slopeMag + slopeJit;
           if (isInBridgeRiver(vx, vz, 7.5)) {
             // Grava y canto rodado húmedo en lechos y riberas
-            cr = cr * 0.42 + 0.44 * 0.58;
-            cg = cg * 0.42 + 0.41 * 0.58;
-            cb = cb * 0.42 + 0.34 * 0.58;
+            cr = cr * 0.42 + 0.40 * 0.58;
+            cg = cg * 0.42 + 0.37 * 0.58;
+            cb = cb * 0.42 + 0.31 * 0.58;
+          } else if (isCircuitStage) {
+            if (effSlope > 0.52) {
+              var rcC = clamp01((effSlope - 0.52) / 0.45) * 0.50;
+              cr = cr * (1 - rcC) + (0.38 * strataBand) * rcC;
+              cg = cg * (1 - rcC) + (0.39 * strataBand) * rcC;
+              cb = cb * (1 - rcC) + (0.36 * strataBand) * rcC;
+            }
           } else if (country.id === "argentina") {
-            // Córdoba: granito rosado/grisáceo en pendientes fuertes y cortes + pajonal dorado en lomas medias + sombra en quebradas
-            var rockFaceA = clamp01((slopeMag - 0.36) / 0.48);
+            // Córdoba: granito rosado/grisáceo en pendientes fuertes y cortes + sombra en quebradas
+            var rockFaceA = clamp01((effSlope - 0.30) / 0.42);
             var highRockA = clamp01((relH - 4.0) / 14.0) * 0.45;
-            var granMix = Math.min(0.88, Math.max(rockFaceA * 0.86, highRockA));
-            cr = cr * (1 - granMix) + (0.58 * strataBand) * granMix;
-            cg = cg * (1 - granMix) + (0.52 * strataBand) * granMix;
-            cb = cb * (1 - granMix) + (0.44 * strataBand) * granMix;
+            var granMix = Math.min(0.88, Math.max(rockFaceA * 0.88, highRockA));
+            cr = cr * (1 - granMix) + (0.49 * strataBand) * granMix;
+            cg = cg * (1 - granMix) + (0.44 * strataBand) * granMix;
+            cb = cb * (1 - granMix) + (0.37 * strataBand) * granMix;
             if (relH < -5.5) { cr *= 0.80; cg *= 0.84; cb *= 0.78; }
+          } else if (country.id === "greece" || country.id === "italy") {
+            // Mediterráneo árido (Grecia / Cerdeña): caliza curtida ocre-grisácea (sin aspecto tiza/blanco)
+            var rockFaceG = clamp01((effSlope - 0.30) / 0.42);
+            var highRockG = clamp01((relH - 4.5) / 15.0) * 0.38;
+            var gMix = Math.min(0.86, Math.max(rockFaceG * 0.84, highRockG));
+            cr = cr * (1 - gMix) + (0.50 * strataBand) * gMix;
+            cg = cg * (1 - gMix) + (0.46 * strataBand) * gMix;
+            cb = cb * (1 - gMix) + (0.38 * strataBand) * gMix;
+            if (relH < -5.5) { cr *= 0.82; cg *= 0.83; cb *= 0.78; }
+          } else if (country.id === "portugal" || country.id === "australia") {
+            // Granito terroso / pizarra rojiza en taludes
+            var rockFaceP = clamp01((effSlope - 0.32) / 0.44) * 0.82;
+            var isAu = (country.id === "australia");
+            if (rockFaceP > 0.04) {
+              cr = cr * (1 - rockFaceP) + ((isAu ? 0.46 : 0.47) * strataBand) * rockFaceP;
+              cg = cg * (1 - rockFaceP) + ((isAu ? 0.34 : 0.40) * strataBand) * rockFaceP;
+              cb = cb * (1 - rockFaceP) + ((isAu ? 0.25 : 0.32) * strataBand) * rockFaceP;
+            }
           } else if (country.id === "monaco") {
-            // Alpes Marítimos: roca pizarra/caliza oscura en paredones escarpados + parches de nieve en repisas altas!
-            var rockFaceM = clamp01((slopeMag - 0.34) / 0.45);
+            // Alpes Marítimos: roca pizarra/caliza oscura en paredones escarpados + parches de nieve en repisas altas
+            var rockFaceM = clamp01((effSlope - 0.32) / 0.42);
             var snowShelfM = clamp01((relH - 3.5) / 10.0) * (1.0 - rockFaceM * 0.75);
-            if (rockFaceM > 0.05) {
-              var rM = rockFaceM * 0.85;
-              cr = cr * (1 - rM) + (0.36 * strataBand) * rM;
-              cg = cg * (1 - rM) + (0.38 * strataBand) * rM;
-              cb = cb * (1 - rM) + (0.43 * strataBand) * rM;
+            if (rockFaceM > 0.04) {
+              var rM = rockFaceM * 0.86;
+              cr = cr * (1 - rM) + (0.34 * strataBand) * rM;
+              cg = cg * (1 - rM) + (0.36 * strataBand) * rM;
+              cb = cb * (1 - rM) + (0.41 * strataBand) * rM;
             }
             if (snowShelfM > 0.05 && n.dist > roadHW + 5) {
               var sM = snowShelfM * 0.78;
               cr = cr * (1 - sM) + 0.84 * sM; cg = cg * (1 - sM) + 0.89 * sM; cb = cb * (1 - sM) + 0.95 * sM;
             }
           } else if (country.id === "spain") {
-            // España mediterránea: roca caliza pálida en taludes y túneles + tierra rojiza ocre en bancales secos
-            var rockFaceE = clamp01((slopeMag - 0.38) / 0.46);
-            var limeMix = Math.min(0.85, Math.max(rockFaceE * 0.82, isInTunnel(n.u, 0.005) ? 0.65 : 0));
-            cr = cr * (1 - limeMix) + (0.64 * strataBand) * limeMix;
-            cg = cg * (1 - limeMix) + (0.59 * strataBand) * limeMix;
-            cb = cb * (1 - limeMix) + (0.50 * strataBand) * limeMix;
+            // España mediterránea: roca caliza curtida en taludes y túneles + tierra rojiza ocre en bancales secos
+            var rockFaceE = clamp01((effSlope - 0.34) / 0.44);
+            var limeMix = Math.min(0.86, Math.max(rockFaceE * 0.84, isInTunnel(n.u, 0.005) ? 0.65 : 0));
+            cr = cr * (1 - limeMix) + (0.54 * strataBand) * limeMix;
+            cg = cg * (1 - limeMix) + (0.49 * strataBand) * limeMix;
+            cb = cb * (1 - limeMix) + (0.41 * strataBand) * limeMix;
             if (slopeMag < 0.25 && gNoise > 0.15) { cr *= 1.07; cg *= 0.98; cb *= 0.88; }
           } else if (country.id === "sweden") {
             // Suecia: nieve limpia en lomas suaves, roca gris azulada asomando en pendientes muy fuertes
-            var rockFaceS = clamp01((slopeMag - 0.46) / 0.50) * 0.72;
+            var rockFaceS = clamp01((effSlope - 0.42) / 0.46) * 0.76;
             if (rockFaceS > 0.05 && n.dist > roadHW + 6) {
-              cr = cr * (1 - rockFaceS) + (0.34 * strataBand) * rockFaceS;
-              cg = cg * (1 - rockFaceS) + (0.40 * strataBand) * rockFaceS;
-              cb = cb * (1 - rockFaceS) + (0.48 * strataBand) * rockFaceS;
+              cr = cr * (1 - rockFaceS) + (0.32 * strataBand) * rockFaceS;
+              cg = cg * (1 - rockFaceS) + (0.38 * strataBand) * rockFaceS;
+              cb = cb * (1 - rockFaceS) + (0.46 * strataBand) * rockFaceS;
             } else if (relH < -5.0) {
               cr *= 0.82; cg *= 0.88; cb *= 0.96;
             }
           } else {
-            // Finlandia: musgo verde oscuro y turba en hondonadas, granito musgoso en taludes pronunciados
-            var rockFaceF = clamp01((slopeMag - 0.45) / 0.50) * 0.68;
-            if (rockFaceF > 0.05) {
-              cr = cr * (1 - rockFaceF) + (0.42 * strataBand) * rockFaceF;
-              cg = cg * (1 - rockFaceF) + (0.44 * strataBand) * rockFaceF;
-              cb = cb * (1 - rockFaceF) + (0.39 * strataBand) * rockFaceF;
+            // Finlandia / Gales / Japón / EE.UU. / Alemania: granito musgoso oscuro en taludes pronunciados
+            var rockFaceF = clamp01((effSlope - 0.34) / 0.44) * 0.78;
+            if (rockFaceF > 0.04) {
+              cr = cr * (1 - rockFaceF) + (0.35 * strataBand) * rockFaceF;
+              cg = cg * (1 - rockFaceF) + (0.37 * strataBand) * rockFaceF;
+              cb = cb * (1 - rockFaceF) + (0.33 * strataBand) * rockFaceF;
             } else if (relH < -4.5) {
               cr *= 0.78; cg *= 0.88; cb *= 0.82;
             }
           }
-          vCols[vi * 3] = cr; vCols[vi * 3 + 1] = cg; vCols[vi * 3 + 2] = cb;
+          vCols[vi * 3]     = Math.max(0.04, Math.min(1.15, cr));
+          vCols[vi * 3 + 1] = Math.max(0.04, Math.min(1.15, cg));
+          vCols[vi * 3 + 2] = Math.max(0.04, Math.min(1.15, cb));
         }
       }
       smoothedTileHeights[tx + "_" + tz] = finalHeights;
@@ -2802,16 +2935,17 @@
           var maxY = Math.max(posAttr.getY(ia), posAttr.getY(ib), posAttr.getY(ic));
           var minY = Math.min(posAttr.getY(ia), posAttr.getY(ib), posAttr.getY(ic));
           var cutTri = false;
-          if (cn.dist < portalLatMax && isNearPortal(cn.u, portalCutU)) {
-            if (maxY > cn.cy + 0.30 && minY < cn.cy + TUNNEL_HEIGHT + 2.4) cutTri = true;
+          var hasVertInside = !!(vertInTun && (vertInTun[ia] || vertInTun[ib] || vertInTun[ic]));
+          if ((cn.dist < portalLatMax || hasVertInside) && isNearPortal(cn.u, portalCutU)) {
+            if (maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) cutTri = true;
           }
           if (!cutTri) {
             var tunC = getTunnelAt(cn.u, bodyCutPadU);
             if (tunC && tunC.style !== "avalanche_gallery") {
-              if (cn.dist < bodyLatMax && maxY > cn.cy + 0.25 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) cutTri = true;
+              if ((cn.dist < bodyLatMax || hasVertInside) && maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) cutTri = true;
             } else if (tunC && tunC.style === "avalanche_gallery") {
-              // Tope lateral estricto pegado a la galería (evita borrar la montaña lejana del lado abierto!)
-              if (cn.dist < tunnelHW + 1.8 && maxY > cn.cy + 0.35 && minY < cn.cy + TUNNEL_HEIGHT + 1.6) cutTri = true;
+              // Recorta si el centroide o cualquier vértice penetra la galería y sube por encima de la calzada
+              if ((cn.dist < tunnelHW + 2.6 || hasVertInside) && maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.2) cutTri = true;
             }
           }
           if (cutTri) {
@@ -2915,8 +3049,55 @@
 
     // 2. Cinta de Carretera 3-bandas (Borde Izq -> Centro Bombeado -> Borde Der) con Peralte, Ancho Variable y Parches
     var roadPos = [], roadUvs = [], roadCols = [], roadIdx = [], vc = 0;
-    var shPos = [], shUvs = [], shIdx = [], svc = 0;
-    var vgPos = [], vgUvs = [], vgIdx = [], vgc = 0;
+    var shPos = [], shUvs = [], shCols = [], shIdx = [], svc = 0;
+    var vgPos = [], vgUvs = [], vgCols = [], vgIdx = [], vgc = 0;
+    var _edgeSeed = stageDef.seed || 77;
+    var _edgeUseNoise = !isCircuitStage;
+    var _edgeIsSnow = (country.id === "sweden");
+    var _edgeIsUrban = !!isUrbanStage;
+    function pushShoulderVertexCol(arr, x, z, isOuter) {
+      if (!_edgeUseNoise) { arr.push(1.0, 1.0, 1.0); return; }
+      var nA = fbm2D(x * 0.062 + 3.7, z * 0.062 - 8.1, _edgeSeed + 131.0, 2);
+      var nB = fbm2D(x * 0.165 - 14.2, z * 0.165 + 5.9, _edgeSeed + 157.0, 1);
+      var k = isOuter ? 1.0 : 0.48;
+      if (_edgeIsSnow) {
+        var sv = 0.94 + (nA * 0.08 + nB * 0.04) * k;
+        arr.push(sv * 0.98, sv, Math.min(1.08, sv * 1.03));
+      } else if (_edgeIsUrban) {
+        var uv = 0.95 + (nA * 0.07 + nB * 0.04) * k;
+        arr.push(uv, uv, uv);
+      } else {
+        var dry = smoothstep(-0.22, 0.34, nA + nB * 0.35) * k;
+        var dark = smoothstep(0.14, 0.56, -nA) * k;
+        var r = 0.96 + 0.14 * dry - 0.22 * dark + nB * 0.04 * k;
+        var g = 0.95 + 0.10 * dry - 0.23 * dark + nB * 0.03 * k;
+        var b = 0.92 - 0.22 * dry - 0.24 * dark - nB * 0.03 * k;
+        arr.push(Math.max(0.58, Math.min(1.16, r)), Math.max(0.56, Math.min(1.14, g)), Math.max(0.50, Math.min(1.10, b)));
+      }
+    }
+    function pushVergeVertexCol(arr, x, z, isOuter, slopeEst) {
+      if (!_edgeUseNoise) { arr.push(1.0, 1.0, 1.0); return; }
+      var nA = fbm2D(x * 0.062 + 3.7, z * 0.062 - 8.1, _edgeSeed + 131.0, 2);
+      var nB = fbm2D(x * 0.145 + 9.4, z * 0.145 - 6.3, _edgeSeed + 173.0, 1);
+      if (_edgeIsSnow) {
+        var sv = 0.92 + nA * 0.10 + nB * 0.04;
+        var rkS = isOuter ? clamp01((slopeEst - 0.48) / 0.50) * 0.55 : 0.0;
+        arr.push(sv * (1 - rkS) + 0.44 * rkS, sv * (1 - rkS) + 0.48 * rkS, Math.min(1.08, sv * 1.03) * (1 - rkS) + 0.56 * rkS);
+      } else {
+        var dry = smoothstep(-0.20, 0.32, nA + nB * 0.30);
+        var dark = smoothstep(0.16, 0.54, -nA);
+        var r = 0.96 + 0.16 * dry - 0.20 * dark + nB * 0.05;
+        var g = 0.96 + 0.10 * dry - 0.18 * dark + nB * 0.04;
+        var b = 0.90 - 0.22 * dry - 0.20 * dark - nB * 0.03;
+        if (isOuter && slopeEst > 0.38) {
+          var rk = clamp01((slopeEst - 0.38) / 0.45) * 0.62;
+          r = r * (1 - rk) + 0.62 * rk;
+          g = g * (1 - rk) + 0.60 * rk;
+          b = b * (1 - rk) + 0.56 * rk;
+        }
+        arr.push(Math.max(0.55, Math.min(1.18, r)), Math.max(0.55, Math.min(1.16, g)), Math.max(0.48, Math.min(1.12, b)));
+      }
+    }
 
     for (var i = 0; i < pts.length - 1; i++) {
       var a = pts[i], b = pts[i + 1];
@@ -2951,6 +3132,10 @@
         var wearA = (0.91 + 0.09 * fbm2D(a.pos.x * 0.038, a.pos.z * 0.038, (stageDef.seed || 77) + 5.0, 2)) * (1.0 - bVisA.rough * 0.20);
         var wearB = (0.91 + 0.09 * fbm2D(b.pos.x * 0.038, b.pos.z * 0.038, (stageDef.seed || 77) + 5.0, 2)) * (1.0 - bVisB.rough * 0.20);
         var edgeTint = (country.surface === "tarmac") ? 0.94 : (country.surface === "snow" ? 1.03 : 0.96);
+        var eJitAL = (_edgeUseNoise && !_edgeIsUrban) ? (1.0 + 0.08 * fbm2D(alx * 0.11, alz * 0.11, _edgeSeed + 19.0, 1)) : 1.0;
+        var eJitAR = (_edgeUseNoise && !_edgeIsUrban) ? (1.0 + 0.08 * fbm2D(arx * 0.11, arz * 0.11, _edgeSeed + 23.0, 1)) : 1.0;
+        var eJitBL = (_edgeUseNoise && !_edgeIsUrban) ? (1.0 + 0.08 * fbm2D(blx * 0.11, blz * 0.11, _edgeSeed + 19.0, 1)) : 1.0;
+        var eJitBR = (_edgeUseNoise && !_edgeIsUrban) ? (1.0 + 0.08 * fbm2D(brx * 0.11, brz * 0.11, _edgeSeed + 23.0, 1)) : 1.0;
 
         roadPos.push(
           alx, aLy, alz,  a.pos.x, aCy, a.pos.z,  arx, aRy, arz,
@@ -2961,12 +3146,12 @@
           0, (i + 1) * 0.55,  0.5, (i + 1) * 0.55,  1, (i + 1) * 0.55
         );
         roadCols.push(
-          wearA * edgeTint, wearA * edgeTint, wearA * edgeTint,
+          wearA * edgeTint * eJitAL, wearA * edgeTint * eJitAL, wearA * edgeTint * eJitAL,
           wearA, wearA, wearA,
-          wearA * edgeTint, wearA * edgeTint, wearA * edgeTint,
-          wearB * edgeTint, wearB * edgeTint, wearB * edgeTint,
+          wearA * edgeTint * eJitAR, wearA * edgeTint * eJitAR, wearA * edgeTint * eJitAR,
+          wearB * edgeTint * eJitBL, wearB * edgeTint * eJitBL, wearB * edgeTint * eJitBL,
           wearB, wearB, wearB,
-          wearB * edgeTint, wearB * edgeTint, wearB * edgeTint
+          wearB * edgeTint * eJitBR, wearB * edgeTint * eJitBR, wearB * edgeTint * eJitBR
         );
         roadIdx.push(
           vc, vc + 1, vc + 3,   vc + 1, vc + 4, vc + 3,
@@ -2989,11 +3174,19 @@
 
         shPos.push(aslx, aShLy, aslz, alx, aLy - 0.008, alz, bslx, bShLy, bslz, blx, bLy - 0.008, blz);
         shUvs.push(0, i * 0.55, 1, i * 0.55, 0, (i + 1) * 0.55, 1, (i + 1) * 0.55);
+        pushShoulderVertexCol(shCols, aslx, aslz, true);
+        pushShoulderVertexCol(shCols, alx, alz, false);
+        pushShoulderVertexCol(shCols, bslx, bslz, true);
+        pushShoulderVertexCol(shCols, blx, blz, false);
         shIdx.push(svc, svc + 1, svc + 2, svc + 1, svc + 3, svc + 2);
         svc += 4;
 
         shPos.push(arx, aRy - 0.008, arz, asrx, aShRy, asrz, brx, bRy - 0.008, brz, bsrx, bShRy, bsrz);
         shUvs.push(0, i * 0.55, 1, i * 0.55, 0, (i + 1) * 0.55, 1, (i + 1) * 0.55);
+        pushShoulderVertexCol(shCols, arx, arz, false);
+        pushShoulderVertexCol(shCols, asrx, asrz, true);
+        pushShoulderVertexCol(shCols, brx, brz, false);
+        pushShoulderVertexCol(shCols, bsrx, bsrz, true);
         shIdx.push(svc, svc + 1, svc + 2, svc + 1, svc + 3, svc + 2);
         svc += 4;
 
@@ -3008,6 +3201,8 @@
         var aVgRy = Math.min(aShRy - 0.45, getTerrainMeshElevation(avrx, avrz) - 0.85);
         var bVgRy = Math.min(bShRy - 0.45, getTerrainMeshElevation(bvrx, bvrz) - 0.85);
 
+        var slAL = Math.abs(aShLy - aVgLy) / 5.2, slBL = Math.abs(bShLy - bVgLy) / 5.2;
+        var slAR = Math.abs(aShRy - aVgRy) / 5.2, slBR = Math.abs(bShRy - bVgRy) / 5.2;
         vgPos.push(
           avlx, aVgLy, avlz,
           aslx, aShLy, aslz,
@@ -3015,6 +3210,10 @@
           bslx, bShLy, bslz
         );
         vgUvs.push(0, i * 0.25, 1, i * 0.25, 0, (i + 1) * 0.25, 1, (i + 1) * 0.25);
+        pushVergeVertexCol(vgCols, avlx, avlz, true, slAL);
+        pushVergeVertexCol(vgCols, aslx, aslz, false, 0.0);
+        pushVergeVertexCol(vgCols, bvlx, bvlz, true, slBL);
+        pushVergeVertexCol(vgCols, bslx, bslz, false, 0.0);
         vgIdx.push(vgc, vgc + 1, vgc + 2, vgc + 1, vgc + 3, vgc + 2);
         vgc += 4;
 
@@ -3025,6 +3224,10 @@
           bvrx, bVgRy, bvrz
         );
         vgUvs.push(0, i * 0.25, 1, i * 0.25, 0, (i + 1) * 0.25, 1, (i + 1) * 0.25);
+        pushVergeVertexCol(vgCols, asrx, asrz, false, 0.0);
+        pushVergeVertexCol(vgCols, avrx, avrz, true, slAR);
+        pushVergeVertexCol(vgCols, bsrx, bsrz, false, 0.0);
+        pushVergeVertexCol(vgCols, bvrx, bvrz, true, slBR);
         vgIdx.push(vgc, vgc + 1, vgc + 2, vgc + 1, vgc + 3, vgc + 2);
         vgc += 4;
       }
@@ -3049,6 +3252,8 @@
     else if (country.id === "australia") roadTintHex = 0xd9734c; // Tierra rojiza y gravilla suelta del outback!
     else if (country.id === "greece") roadTintHex = 0xebdcc0;    // Tierra rota caliza polvorienta de Grecia
     else if (country.id === "germany") roadTintHex = 0xe2e6ea;   // Asfalto estrecho europeo del Mosela
+    else if (country.id === "portugal") roadTintHex = 0xdcb892;  // Grava ocre compactada de Fafe
+    else if (country.id === "italy") roadTintHex = 0xe2cfb0;     // Tierra seca y grava rocosa de Cerdeña
     else if (country.id === "sweden") roadTintHex = 0xf2f7fc;    // Nieve compactada nórdica
 
     var pbrSetRoad = (textures.pbr && textures.pbr[country.surface]) ? textures.pbr[country.surface] : null;
@@ -3066,10 +3271,18 @@
         roadMatCfg.bumpMap = roadMatCfg.roughnessMap;
         roadMatCfg.bumpScale = 0.018;
       }
-    } else if (pbrSetRoad && pbrSetRoad.normalMap) {
-      roadMatCfg.normalMap = pbrSetRoad.normalMap;
-      var nSc = pbrSetRoad.normalScale || 0.55;
-      roadMatCfg.normalScale = new THREE.Vector2(nSc, nSc);
+    } else if (pbrSetRoad) {
+      if (pbrSetRoad.normalMap) {
+        roadMatCfg.normalMap = pbrSetRoad.normalMap;
+        var nSc = pbrSetRoad.normalScale || 0.55;
+        roadMatCfg.normalScale = new THREE.Vector2(nSc, nSc);
+      }
+      if (pbrSetRoad.roughnessMap) roadMatCfg.roughnessMap = pbrSetRoad.roughnessMap;
+      // v6.2.32 — Micro-relieve estilo Spa en TODOS los tramos (reutiliza roughnessMap o albedo, 0 VRAM extra)
+      if (!isMobStage) {
+        roadMatCfg.bumpMap = pbrSetRoad.roughnessMap || roadMatCfg.map;
+        roadMatCfg.bumpScale = (country.surface === "tarmac") ? 0.016 : ((country.surface === "snow") ? 0.018 : 0.024);
+      }
     }
     var roadOrigMap = roadMatCfg.map;
     var roadOrigNormal = roadMatCfg.normalMap || null;
@@ -3077,7 +3290,9 @@
     var roadOrigBumpMap = roadMatCfg.bumpMap || null;
     var roadOrigRough = roadMatCfg.roughness;
     var roadOrigTint = isCircuitStage ? 0xffffff : roadTintHex;
-    var roadMesh = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial(roadMatCfg));
+    var roadMat = new THREE.MeshStandardMaterial(roadMatCfg);
+    roadMat.userData = { isRoadSurface: true };
+    var roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.receiveShadow = true;
     group.add(roadMesh);
 
@@ -3086,24 +3301,27 @@
       var shGeo = new THREE.BufferGeometry();
       shGeo.setAttribute("position", new THREE.Float32BufferAttribute(shPos, 3));
       shGeo.setAttribute("uv", new THREE.Float32BufferAttribute(shUvs, 2));
+      shGeo.setAttribute("color", new THREE.Float32BufferAttribute(shCols, 3));
       shGeo.setIndex(shIdx);
       shGeo.computeVertexNormals();
       shOrigMap = isCircuitStage ? createCircuitGrassTexture() : (isUrbanStage ? textures.tarmac : ((country.id === "sweden" || country.id === "monaco") ? textures.snow : textures.gravel));
       shOrigCol = isCircuitStage ? 0xffffff
         : (isUrbanStage ? 0x8a909a
-        : (country.id === "spain" ? 0xc2b298
-        : (country.id === "argentina" ? 0xe5cca8
-        : (country.id === "monaco" ? 0xbecad8
-        : (country.id === "uk" ? 0x9b8e78
-        : (country.id === "japan" ? 0x7e8780
-        : (country.id === "usa" ? 0xc2aa88
-        : (country.id === "australia" ? 0xc4603c
-        : (country.id === "greece" ? 0xd8c8a8
-        : (country.id === "germany" ? 0x9ca08e
-        : (country.id === "finland" ? 0xc6b89e : 0xf0f6fc)))))))))));
+        : (country.id === "spain" ? 0xb5a388
+        : (country.id === "argentina" ? 0xd0b48d
+        : (country.id === "monaco" ? 0xb2bfd0
+        : (country.id === "uk" ? 0x8b7e68
+        : (country.id === "japan" ? 0x727b74
+        : (country.id === "usa" ? 0xb09876
+        : (country.id === "australia" ? 0xb45634
+        : (country.id === "portugal" ? 0xc29364
+        : (country.id === "italy" ? 0xc8b28c
+        : (country.id === "greece" ? 0xc4b292
+        : (country.id === "germany" ? 0x8d927e
+        : (country.id === "finland" ? 0xb4a488 : 0xe8f0f8)))))))))))));
       shMesh = new THREE.Mesh(shGeo, isMobStage
-        ? new THREE.MeshLambertMaterial({ map: shOrigMap, color: shOrigCol, side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ map: shOrigMap, color: shOrigCol, roughness: 0.96, side: THREE.DoubleSide }));
+        ? new THREE.MeshLambertMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, side: THREE.DoubleSide })
+        : new THREE.MeshStandardMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, roughness: 0.96, side: THREE.DoubleSide }));
       shMesh.receiveShadow = true;
       group.add(shMesh);
     }
@@ -3113,11 +3331,12 @@
       var vgGeo = new THREE.BufferGeometry();
       vgGeo.setAttribute("position", new THREE.Float32BufferAttribute(vgPos, 3));
       vgGeo.setAttribute("uv", new THREE.Float32BufferAttribute(vgUvs, 2));
+      vgGeo.setAttribute("color", new THREE.Float32BufferAttribute(vgCols, 3));
       vgGeo.setIndex(vgIdx);
       vgGeo.computeVertexNormals();
       vgMesh = new THREE.Mesh(vgGeo, isMobStage
-        ? new THREE.MeshLambertMaterial({ map: textures.grass, color: vgOrigCol.clone(), side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ map: textures.grass, color: vgOrigCol.clone(), roughness: 0.97, side: THREE.DoubleSide }));
+        ? new THREE.MeshLambertMaterial({ map: textures.grass, color: vgOrigCol.clone(), vertexColors: true, side: THREE.DoubleSide })
+        : new THREE.MeshStandardMaterial({ map: textures.grass, color: vgOrigCol.clone(), vertexColors: true, roughness: 0.97, side: THREE.DoubleSide }));
       vgMesh.receiveShadow = true;
       group.add(vgMesh);
     }
@@ -3135,10 +3354,12 @@
     var myTunnelFxCtrl = null;
     var tunnelWeatherCtrl = null;
     if (tunnels.length > 0) {
-      tunnelWeatherCtrl = buildTunnels3D(group, pts, tunnels, tunnelHW, TUNNEL_HEIGHT, colWorld, getTerrainMeshElevation);
-      if (window.CMR.TunnelFXHD && window.CMR.TunnelFXHD.build) {
-        myTunnelFxCtrl = window.CMR.TunnelFXHD.build(group, pts, SAMPLES, tunnels, tunnelHW, TUNNEL_HEIGHT);
-      }
+      try {
+        tunnelWeatherCtrl = buildTunnels3D(group, pts, tunnels, tunnelHW, TUNNEL_HEIGHT, colWorld, getTerrainMeshElevation);
+        if (window.CMR.TunnelFXHD && window.CMR.TunnelFXHD.build) {
+          myTunnelFxCtrl = window.CMR.TunnelFXHD.build(group, pts, SAMPLES, tunnels, tunnelHW, TUNNEL_HEIGHT);
+        }
+      } catch (eTun) { reportStageError(stageDef.id, "Tunnels3D", eTun); }
     }
     activeTunnelFxCtrl = myTunnelFxCtrl;
     if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.resetWaterMaterials) {
@@ -3319,6 +3540,7 @@
       getForestDensity: getForestDensity,
       isTooCloseToTrack: isTooCloseToTrack,
       hasTerrainTileAt: hasTerrainTileAt,
+      getElevationAt: getExactVisualGroundY,
       isClearOfRoad: isClearOfRoad,
       tapeManager: myTapeMgr
     };
@@ -3409,6 +3631,35 @@
     } catch (eRu) { reportStageError(stageDef.id, "RuralLifeHD", eRu); }
     activeRuralCtrl = myRuralCtrl;
 
+    // Fase 2 de CMR2005WorldHD (campos de trigo, torres y chalets) DESPUÉS de RuralLifeHD: 0 solapamiento con caminos de tierra!
+    try {
+      if (myCmrWorldCtrl && myCmrWorldCtrl.populateSecondaryFields) {
+        myCmrWorldCtrl.populateSecondaryFields();
+      }
+    } catch (eCmr2) { reportStageError(stageDef.id, "CMR2005WorldHD.Phase2", eCmr2); }
+
+    if (country.edgeStyle === "stonewall") {
+      stoneWallWeatherCtrl = buildLowStoneWalls(group, pts, roadHW + 0.95, isClearOfRoad, isInTunnel, isInBridge, getValleySide, colWorld, getExactVisualGroundY, hasTerrainTileAt, isInRoadOpening, registerWallZone);
+    } else if (country.edgeStyle === "snowbank") {
+      snowbankWeatherCtrl = buildDestructibleSnowbanks(group, pts, roadHW + 1.55, isClearOfRoad, isInTunnel, isInBridge, getValleySide, getExactVisualGroundY, hasTerrainTileAt, rand, isInRoadOpening);
+      if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
+        window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
+      }
+    } else if (isCircuitStage || country.edgeStyle === "circuit_kerb") {
+      // Bordes y barreras de circuito construidos por buildCircuitInfrastructure!
+    } else if (country.edgeStyle === "urban_curb") {
+      // Bordes urbanos construidos por UrbanCityHD!
+    } else if (country.edgeStyle === "guardrail") {
+      if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
+        window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
+      }
+    } else {
+      buildRallyStakes(group, pts, roadHW + 1.25, isClearOfRoad, isInTunnel, getTerrainHeight, isInRoadOpening, colWorld, isInWallZone);
+      if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
+        window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
+      }
+    }
+
     // Carteles Chevron amarillos en curvas cerradas (excluyendo 100% rotondas, aberturas de cruces y brazos secundarios!)
     var chevBoardMats = [];
     var chevPostMats = [];
@@ -3424,7 +3675,7 @@
         var sxCh = ndCh.pos.x + ndCh.right.x * sideCh * locChevOff;
         var szCh = ndCh.pos.z + ndCh.right.z * sideCh * locChevOff;
         if (getRoundaboutNearXZ(sxCh, szCh, 18.0)) continue;
-        if (!hasTerrainTileAt(sxCh, szCh) || !isClearOfRoad(sxCh, szCh, roadHW + 1.7) || !checkRoadClearance(sxCh, szCh, 1.5)) continue;
+        if (!hasTerrainTileAt(sxCh, szCh) || !isClearOfRoad(sxCh, szCh, Math.min(roadHW, ndCh.halfWidth || roadHW) + 1.55) || isInWallZone(sxCh, szCh, 1.35) || !checkRoadClearance(sxCh, szCh, 1.5)) continue;
         var syCh = getExactVisualGroundY(sxCh, szCh) - 0.25;
         var cYawCh = Math.atan2(ndCh.tan.x, ndCh.tan.z) + (sideCh > 0 ? 0.38 : -0.38);
 
@@ -3455,35 +3706,6 @@
             parts: [{ mesh: cBrdInst, index: ciBr }, { mesh: cPstInst, index: ciBr }]
           });
         }
-      }
-    }
-
-    // Fase 2 de CMR2005WorldHD (campos de trigo, torres y chalets) DESPUÉS de RuralLifeHD: 0 solapamiento con caminos de tierra!
-    try {
-      if (myCmrWorldCtrl && myCmrWorldCtrl.populateSecondaryFields) {
-        myCmrWorldCtrl.populateSecondaryFields();
-      }
-    } catch (eCmr2) { reportStageError(stageDef.id, "CMR2005WorldHD.Phase2", eCmr2); }
-
-    if (country.edgeStyle === "stonewall") {
-      stoneWallWeatherCtrl = buildLowStoneWalls(group, pts, roadHW + 0.95, isClearOfRoad, isInTunnel, isInBridge, getValleySide, colWorld, getExactVisualGroundY, hasTerrainTileAt, isInRoadOpening, registerWallZone);
-    } else if (country.edgeStyle === "snowbank") {
-      snowbankWeatherCtrl = buildDestructibleSnowbanks(group, pts, roadHW + 1.55, isClearOfRoad, isInTunnel, isInBridge, getValleySide, getExactVisualGroundY, hasTerrainTileAt, rand, isInRoadOpening);
-      if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
-        window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
-      }
-    } else if (isCircuitStage || country.edgeStyle === "circuit_kerb") {
-      // Bordes y barreras de circuito construidos por buildCircuitInfrastructure!
-    } else if (country.edgeStyle === "urban_curb") {
-      // Bordes urbanos construidos por UrbanCityHD!
-    } else if (country.edgeStyle === "guardrail") {
-      if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
-        window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
-      }
-    } else {
-      buildRallyStakes(group, pts, roadHW + 1.25, isClearOfRoad, isInTunnel, getTerrainHeight, isInRoadOpening, colWorld);
-      if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
-        window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
       }
     }
 
@@ -3548,7 +3770,7 @@
     try {
       if (!isCircuitStage && window.CMR.SceneryHD) {
         if (window.CMR.SceneryHD.buildBrakingBoards) {
-          window.CMR.SceneryHD.buildBrakingBoards(group, pts, totalLength, paceNotes, roadHW, getExactVisualGroundY, isClearOfRoad, isInTunnel, isInBridge);
+          window.CMR.SceneryHD.buildBrakingBoards(group, pts, totalLength, paceNotes, roadHW, getExactVisualGroundY, isClearOfRoad, isInTunnel, isInBridge, scOpts);
         }
         if (window.CMR.SceneryHD.populateStageHD) {
           mySceneryCtrl = window.CMR.SceneryHD.populateStageHD(group, pts, country, roadHW, getExactVisualGroundY, isClearOfRoad, colWorld, rand, scOpts);
@@ -3576,62 +3798,85 @@
         : null;
       var isSnow = wObj ? (wObj.surfaceMode === "snow") : (activeWeatherMode === "snowfall");
       var isRain = wObj ? (wObj.surfaceMode === "rain") : (activeWeatherMode === "rain");
+      var isNightSurf = !!(wObj && wObj.time === "night");
       var surfKey = isSnow ? "snowfall" : (isRain ? "rain" : "day");
       var envMap = (window.CMR.SkyDome && window.CMR.SkyDome.getEnvMap) ? window.CMR.SkyDome.getEnvMap() : null;
       var pbr = textures.pbr || {};
 
-      // 1) Calzada principal: 100% nieve limpia en Tormenta de Nieve; barro brillante en grava/nieve y asfalto negro húmedo en Lluvia!
+      // 1) Calzada principal — v6.2.32: micro-relieve bumpMap y envMap estilo Spa en TODOS los tramos (seco, noche, lluvia y nieve)
       if (roadMesh && roadMesh.material) {
         var rMat = roadMesh.material;
+        rMat.userData = rMat.userData || {};
+        rMat.userData.isRoadSurface = true;
         if (isSnow) {
           rMat.map = textures.snow || roadOrigMap;
           rMat.vertexColors = false;
           rMat.normalMap = (pbr.snow && pbr.snow.normalMap) ? pbr.snow.normalMap : roadOrigNormal;
           rMat.roughnessMap = (pbr.snow && pbr.snow.roughnessMap) ? pbr.snow.roughnessMap : null;
-          rMat.bumpMap = null;
-          rMat.color.setHex(0xf2f7fc);
-          rMat.roughness = 0.86;
-          rMat.metalness = 0.02;
-          rMat.envMap = null;
+          rMat.bumpMap = (!isMobStage && pbr.snow) ? (pbr.snow.roughnessMap || textures.snow || null) : null;
+          rMat.bumpScale = 0.020;
+          rMat.color.setHex(isNightSurf ? 0xd8e4f0 : 0xf2f7fc);
+          rMat.roughness = isNightSurf ? 0.78 : 0.84;
+          rMat.metalness = 0.03;
+          rMat.envMap = (!isMobStage && envMap) ? envMap : null;
+          rMat.envMapIntensity = isNightSurf ? 0.18 : 0.12;
         } else if (isRain) {
           if (country.surface === "tarmac") {
             rMat.map = isCircuitStage ? roadOrigMap : (textures.tarmac || roadOrigMap);
             rMat.vertexColors = !isCircuitStage;
             rMat.normalMap = (pbr.tarmac && pbr.tarmac.normalMap) ? pbr.tarmac.normalMap : roadOrigNormal;
             rMat.roughnessMap = (pbr.tarmac && pbr.tarmac.roughnessMapWet) ? pbr.tarmac.roughnessMapWet : null;
+            rMat.bumpMap = (!isMobStage) ? (roadOrigBumpMap || (pbr.tarmac && (pbr.tarmac.roughnessMapWet || textures.tarmac)) || null) : null;
+            rMat.bumpScale = 0.014;
             rMat.color.setHex(0x687280);
             rMat.roughness = 0.24;
             rMat.metalness = 0.16;
             rMat.envMap = envMap;
-            rMat.envMapIntensity = 1.05;
+            rMat.envMapIntensity = isNightSurf ? 0.92 : 0.82;
           } else {
             rMat.map = textures.mud || roadOrigMap;
             rMat.vertexColors = false;
             rMat.normalMap = (pbr.mud && pbr.mud.normalMap) ? pbr.mud.normalMap : roadOrigNormal;
             rMat.roughnessMap = (pbr.mud && pbr.mud.roughnessMapWet) ? pbr.mud.roughnessMapWet : null;
+            rMat.bumpMap = (!isMobStage && pbr.mud) ? (pbr.mud.roughnessMapWet || textures.mud || null) : null;
+            rMat.bumpScale = 0.022;
             rMat.color.setHex(country.surface === "snow" ? 0x7b6a5a : 0x785a40);
             rMat.roughness = 0.30;
             rMat.metalness = 0.11;
             rMat.envMap = envMap;
-            rMat.envMapIntensity = 0.82;
+            rMat.envMapIntensity = isNightSurf ? 0.72 : 0.64;
           }
         } else {
           rMat.map = roadOrigMap;
           rMat.vertexColors = !isCircuitStage;
           rMat.normalMap = roadOrigNormal;
-          rMat.roughnessMap = isCircuitStage ? roadOrigRoughMap : null;
-          rMat.bumpMap = isCircuitStage ? roadOrigBumpMap : null;
-          if (isCircuitStage && roadOrigBumpMap) rMat.bumpScale = 0.018;
+          rMat.roughnessMap = roadOrigRoughMap || null;
+          rMat.bumpMap = (!isMobStage) ? (roadOrigBumpMap || null) : null;
+          if (rMat.bumpMap) {
+            rMat.bumpScale = isCircuitStage ? 0.018 : ((country.surface === "tarmac") ? 0.016 : ((country.surface === "snow") ? 0.018 : 0.024));
+          }
           rMat.color.setHex(roadOrigTint);
-          rMat.roughness = isCircuitStage ? roadOrigRough : ((country.surface === "tarmac") ? 0.80 : ((country.surface === "snow") ? 0.88 : 0.96));
-          rMat.metalness = 0.01;
-          if (isCircuitStage && !isMobStage && envMap) {
-            rMat.envMap = envMap;
-            rMat.envMapIntensity = 0.24;
+          rMat.roughness = isCircuitStage ? roadOrigRough : ((country.surface === "tarmac") ? 0.80 : ((country.surface === "snow") ? 0.86 : 0.94));
+          rMat.metalness = (isNightSurf && country.surface === "tarmac") ? 0.04 : 0.01;
+          if (!isMobStage && envMap) {
+            if (isCircuitStage) {
+              rMat.envMap = envMap; rMat.envMapIntensity = 0.24;
+            } else if (country.surface === "tarmac") {
+              rMat.envMap = envMap; rMat.envMapIntensity = isNightSurf ? 0.26 : 0.18;
+            } else if (country.surface === "snow") {
+              rMat.envMap = envMap; rMat.envMapIntensity = isNightSurf ? 0.18 : 0.12;
+            } else if (isNightSurf) {
+              rMat.envMap = envMap; rMat.envMapIntensity = 0.16;
+            } else {
+              rMat.envMap = null;
+            }
           } else {
             rMat.envMap = null;
           }
         }
+        rMat.userData.targetRoadBump = rMat.bumpMap;
+        rMat.userData.targetRoadBumpScale = rMat.bumpScale || 0.018;
+        rMat.userData.targetRoadEnvInt = rMat.envMap ? (rMat.envMapIntensity || 0) : 0;
         rMat.needsUpdate = true;
       }
 
@@ -3702,7 +3947,7 @@
         if (isSnow) {
           terrainMat.map = textures.snowTerrain || textures.snow || textures.grass;
           terrainMat.vertexColors = false;
-          terrainMat.color.setHex(0xedf4fc);
+          terrainMat.color.setHex(isNightSurf ? 0xd2e0ee : 0xedf4fc);
           terrainMat.roughness = 0.93;
         } else if (isRain) {
           terrainMat.map = textures.mudTerrain || textures.grass;
@@ -3967,7 +4212,7 @@
     ];
 
     // Perfil exterior ensanchado + faldones profundos (-24m) para cubrir cualquier celda recortada (5–7.5m)!
-    var outHW = tunnelHW + 6.8;
+    var outHW = tunnelHW + 8.6;
     var outerProfile = [
       [-outHW,           -24.0],
       [-outHW,             4.8],
@@ -3979,8 +4224,12 @@
     ];
 
     // Hormigón mate real SIN envMap diurno (evita el brillo artificial dentro del túnel!)
+    var isMobTun = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    var tunWallTex = getTunnelWallTexture();
     var wallMat = new THREE.MeshStandardMaterial({
-      map: getTunnelWallTexture(),
+      map: tunWallTex,
+      bumpMap: isMobTun ? null : tunWallTex,
+      bumpScale: 0.015,
       roughness: 0.94,
       metalness: 0.03,
       side: THREE.DoubleSide
@@ -3998,7 +4247,7 @@
     var outerShellTex = cloneTexRepeat(getDarkStonePortalTexture(), 0.22, 0.22);
     var outerShellMat = new THREE.MeshStandardMaterial({
       map: outerShellTex,
-      color: 0x9ca3ad,
+      color: 0x757c86,
       roughness: 0.96,
       metalness: 0.02,
       side: THREE.DoubleSide
@@ -4006,16 +4255,16 @@
     var concreteWorldTex = cloneTexRepeat(getGalleryConcreteTexture(), 0.16, 0.16);
     var concreteMat = new THREE.MeshStandardMaterial({
       map: concreteWorldTex,
-      color: 0xb4bac4,
-      roughness: 0.92,
+      color: 0x7e858f,
+      roughness: 0.94,
       metalness: 0.04,
       side: THREE.DoubleSide
     });
     var concreteBoxTex = cloneTexRepeat(getGalleryConcreteTexture(), 1.2, 2.8);
     var concreteBoxMat = new THREE.MeshStandardMaterial({
       map: concreteBoxTex,
-      color: 0xb4bac4,
-      roughness: 0.91,
+      color: 0x7e858f,
+      roughness: 0.93,
       metalness: 0.04
     });
     var ribMat = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.92, metalness: 0.08 });
@@ -4025,15 +4274,15 @@
       map: getTunnelGlowTexture(),
       color: 0xff9d3b,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.24,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
 
     // 2 luces puntuales en PC, 1 reciclada en celular (menos carga en todos los shaders de terreno/bosque!)
-    var nTunLights = (window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()) ? 1 : 2;
+    var nTunLights = isMobTun ? 1 : 2;
     for (var pl = 0; pl < nTunLights; pl++) {
-      var ptLight = new THREE.PointLight(0xff9e44, 0.0, 22, 1.85);
+      var ptLight = new THREE.PointLight(0xffa64d, 0.0, 25, 1.75);
       ptLight.position.set(0, -999, 0);
       ptLight.userData.liteOff = (pl >= 1); // nivel Bajo: una sola luz de túnel
       group.add(ptLight);
@@ -4094,22 +4343,55 @@
     wingGeo.translate(0, 0, -1.1);
     wingGeo.rotateY(Math.PI / 2);
 
-    // Materiales adicionales v5.19 para los 3 tipos reales de túneles!
+    // Materiales adicionales v6.2.36 para los 3 tipos reales de túneles (con micro-relieve y acero galvanizado real!)
+    var galTex = getGalleryConcreteTexture();
     var galleryWallMat = new THREE.MeshStandardMaterial({
-      map: getGalleryConcreteTexture(), color: 0xbac0c8, roughness: 0.88, metalness: 0.04, side: THREE.DoubleSide
+      map: galTex, bumpMap: isMobTun ? null : galTex, bumpScale: 0.018,
+      color: 0x9aa2ac, roughness: 0.90, metalness: 0.04, side: THREE.DoubleSide
     });
-    var galleryPillarMat = new THREE.MeshStandardMaterial({ color: 0x7d848e, roughness: 0.84, metalness: 0.08 });
-    var galleryRailMat   = new THREE.MeshStandardMaterial({ color: 0xc8cfd8, roughness: 0.42, metalness: 0.58 });
-    var stonePortalMat   = new THREE.MeshStandardMaterial({
-      map: getDarkStonePortalTexture(), color: 0xd8dce2, roughness: 0.94, metalness: 0.03, side: THREE.DoubleSide
+    var galleryPillarMat = new THREE.MeshStandardMaterial({
+      map: galTex, bumpMap: isMobTun ? null : galTex, bumpScale: 0.014,
+      color: 0x848b95, roughness: 0.86, metalness: 0.06
     });
-    var amberLampMat = new THREE.MeshBasicMaterial({ color: 0xffa638 });
-    var reflectorMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
-    var galleryCurbMat = new THREE.MeshStandardMaterial({ color: 0x9aa2ac, roughness: 0.88, side: THREE.DoubleSide });
+    var galleryRailMat = new THREE.MeshStandardMaterial({
+      color: 0x727b86, roughness: 0.44, metalness: 0.66, side: THREE.DoubleSide
+    });
+    var lampHousingMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.58, metalness: 0.62 });
+    var stonePortalMat = new THREE.MeshStandardMaterial({
+      map: getDarkStonePortalTexture(), color: 0xb8bec6, roughness: 0.94, metalness: 0.03, side: THREE.DoubleSide
+    });
+    var amberLampMat = new THREE.MeshBasicMaterial({ color: 0xffb454 });
+    var reflectorMat = new THREE.MeshBasicMaterial({ color: 0xffa834 });
+    var whiteReflectorMat = new THREE.MeshBasicMaterial({ color: 0xe6f0ff });
+    var galleryCurbMat = new THREE.MeshStandardMaterial({ color: 0x5c636c, roughness: 0.92, metalness: 0.04, side: THREE.DoubleSide });
 
     var galleryColMats = [];
+    var galleryBaseMats = [];
     var galleryHaunchMats = [];
+    var galleryBeamMats = [];
+    var railPostMats = [];
+    var lampHousingMats = [];
+    var tunnelArchMats = [];
     var reflectorMats = [];
+    var whiteReflectorMats = [];
+    var curbPos = [], curbIdx = [], cvc = 0;
+    function pushCurbQuad(p0x, p0y, p0z, p1x, p1y, p1z, p2x, p2y, p2z, p3x, p3y, p3z) {
+      curbPos.push(p0x, p0y, p0z, p1x, p1y, p1z, p2x, p2y, p2z, p3x, p3y, p3z);
+      curbIdx.push(cvc, cvc + 1, cvc + 2, cvc + 1, cvc + 3, cvc + 2);
+      cvc += 4;
+    }
+    function addCurbStrip(nA, nB, sideSign, outerX, width, height) {
+      var inX = outerX - sideSign * width;
+      var topInX = outerX - sideSign * (width * 0.72);
+      var ax0 = nA.pos.x + nA.right.x * inX,    az0 = nA.pos.z + nA.right.z * inX;
+      var ax1 = nA.pos.x + nA.right.x * topInX, az1 = nA.pos.z + nA.right.z * topInX;
+      var ax2 = nA.pos.x + nA.right.x * outerX, az2 = nA.pos.z + nA.right.z * outerX;
+      var bx0 = nB.pos.x + nB.right.x * inX,    bz0 = nB.pos.z + nB.right.z * inX;
+      var bx1 = nB.pos.x + nB.right.x * topInX, bz1 = nB.pos.z + nB.right.z * topInX;
+      var bx2 = nB.pos.x + nB.right.x * outerX, bz2 = nB.pos.z + nB.right.z * outerX;
+      pushCurbQuad(ax0, nA.pos.y - 0.10, az0, ax1, nA.pos.y + height, az1, bx0, nB.pos.y - 0.10, bz0, bx1, nB.pos.y + height, bz1);
+      pushCurbQuad(ax1, nA.pos.y + height, az1, ax2, nA.pos.y + height, az2, bx1, nB.pos.y + height, bz1, bx2, nB.pos.y + height, bz2);
+    }
 
     // v5.20 — Perfil arqueado suave 13-puntos para bóveda orgánica de roca excavada (cero pinchos ni cortes bruscos!)
     var rockBaseProf = [
@@ -4158,16 +4440,17 @@
         var gPos = [], gUvs = [], gIdx = [], gvc = 0;
         var railPos = [], railIdx = [], rvc = 0;
 
-        // Perfil asimétrico de galería: muro montaña -> curva superior -> techo plano -> viga de borde abierto!
+        // Perfil asimétrico de galería con respaldo profundo hacia la montaña (sella cualquier celda recortada!)
+        var galBackW = tunnelHW + (isMobTun ? 7.8 : 5.6);
         var galProf = [
           [mtnS * tunnelHW,        -0.60],
           [mtnS * tunnelHW,         galH - 1.15],
           [mtnS * (tunnelHW - 0.7), galH - 0.28],
           [mtnS * (tunnelHW - 1.6), galH],
-          [openS * (tunnelHW + 0.1), galH + 0.12],
-          [openS * (tunnelHW + 0.1), galH + 0.92],
-          [mtnS * (tunnelHW + 1.8),  galH + 1.45],
-          [mtnS * (tunnelHW + 1.8), -18.0]
+          [openS * (tunnelHW + 0.18), galH + 0.12],
+          [openS * (tunnelHW + 0.18), galH + 0.96],
+          [mtnS * galBackW,           galH + 2.15],
+          [mtnS * galBackW,          -18.0]
         ];
 
         for (var gi = loopStart; gi < loopEnd; gi++) {
@@ -4204,22 +4487,64 @@
             rvc += 4;
           }
 
-          // Columnata cilíndrica + capitel/ménsula superior de hormigón conectando con la losa!
+          // Cordones de hormigón en ambos lados (muro montaña + base continua de columnas)
+          addCurbStrip(ga, gb, mtnS, mtnS * (tunnelHW + 0.02), 0.44, 0.36);
+          addCurbStrip(ga, gb, openS, openS * (tunnelHW + 0.12), 0.62, 0.40);
+
+          // Poste metálico intermedio del guardarrail en el borde abierto
+          if (gi >= iStart && gi < iEnd) {
+            var pMidX = (rxA + rxB) * 0.5, pMidY = (ga.pos.y + gb.pos.y) * 0.5, pMidZ = (rzA + rzB) * 0.5;
+            dummy.position.set(pMidX, pMidY + 0.72, pMidZ);
+            dummy.rotation.set(0, Math.atan2(gb.pos.x - ga.pos.x, gb.pos.z - ga.pos.z), 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            railPostMats.push(dummy.matrix.clone());
+          }
+
+          // Columnata cilíndrica + pedestal inferior + capitel superior + viga transversal de techo!
           if (gi >= iStart && gi <= iEnd) {
             var cxCol = ga.pos.x + ga.right.x * openS * (tunnelHW - 0.25);
             var czCol = ga.pos.z + ga.right.z * openS * (tunnelHW - 0.25);
             var cYawG = Math.atan2(ga.tan.x, ga.tan.z);
-            dummy.position.set(cxCol, ga.pos.y + galH * 0.5 - 0.25, czCol);
+            dummy.position.set(cxCol, ga.pos.y + galH * 0.5 - 0.15, czCol);
             dummy.rotation.set(0, cYawG, 0);
-            dummy.scale.set(1.0, (galH + 1.15) / 6.0, 1.0);
+            dummy.scale.set(1.0, (galH + 0.95) / 6.0, 1.0);
             dummy.updateMatrix();
             galleryColMats.push(dummy.matrix.clone());
+
+            dummy.position.set(cxCol, ga.pos.y + 0.46, czCol);
+            dummy.rotation.set(0, cYawG, 0);
+            dummy.scale.set(1.0, 1.0, 1.0);
+            dummy.updateMatrix();
+            galleryBaseMats.push(dummy.matrix.clone());
 
             dummy.position.set(cxCol - ga.right.x * openS * 0.22, ga.pos.y + galH - 0.18, czCol - ga.right.z * openS * 0.22);
             dummy.rotation.set(0, cYawG, 0);
             dummy.scale.set(1.0, 1.0, 1.0);
             dummy.updateMatrix();
             galleryHaunchMats.push(dummy.matrix.clone());
+
+            // Viga transversal cada 2 columnas para romper la losa plana y dar ritmo de velocidad
+            if ((gi - iStart) % 2 === 0) {
+              dummy.position.set(ga.pos.x, ga.pos.y + galH - 0.10, ga.pos.z);
+              dummy.rotation.set(0, cYawG, 0);
+              dummy.scale.set((tunnelHW * 1.92) / 10.0, 1.0, 1.0);
+              dummy.updateMatrix();
+              galleryBeamMats.push(dummy.matrix.clone());
+            }
+
+            // Balizas reflectantes discretas cada 4 segmentos en muro y baranda
+            if ((gi - iStart) % 4 === 1) {
+              dummy.position.set(ga.pos.x + ga.right.x * mtnS * (tunnelHW - 0.08), ga.pos.y + 0.92, ga.pos.z + ga.right.z * mtnS * (tunnelHW - 0.08));
+              dummy.rotation.set(0, cYawG, 0);
+              dummy.scale.set(1, 1, 1);
+              dummy.updateMatrix();
+              whiteReflectorMats.push(dummy.matrix.clone());
+
+              dummy.position.set(rxA - ga.right.x * openS * 0.06, ga.pos.y + 0.78, rzA - ga.right.z * openS * 0.06);
+              dummy.updateMatrix();
+              reflectorMats.push(dummy.matrix.clone());
+            }
           }
 
           // Colisionadores en muro de montaña y en la baranda/columnas abiertas
@@ -4230,15 +4555,28 @@
             colWorld.addSegment(ga.pos.x + ga.right.x * cOffG, ga.pos.z + ga.right.z * cOffG, gc.pos.x + gc.right.x * cOffG, gc.pos.z + gc.right.z * cOffG, 0.35, "guardrail");
           }
 
-          // Luz cálida suave en el techo cada 7 segmentos (útil en noche / tormenta)
-          if (gi >= iStart && gi < iEnd && (gi - iStart) % 7 === 3) {
+          // Luminaria con carcasa oscura y lente cálida cada 6 segmentos
+          if (gi >= iStart && gi < iEnd && (gi - iStart) % 6 === 3) {
             var gYaw = Math.atan2(ga.tan.x, ga.tan.z);
-            dummy.position.set(ga.pos.x + ga.right.x * mtnS * 1.4, ga.pos.y + galH - 0.14, ga.pos.z + ga.right.z * mtnS * 1.4);
+            var glx = ga.pos.x + ga.right.x * mtnS * 1.35;
+            var gly = ga.pos.y + galH - 0.18;
+            var glz = ga.pos.z + ga.right.z * mtnS * 1.35;
+            dummy.position.set(glx, gly + 0.07, glz);
             dummy.rotation.set(0, gYaw, 0);
-            dummy.scale.set(0.65, 0.70, 0.75);
+            dummy.scale.set(0.82, 0.90, 0.86);
+            dummy.updateMatrix();
+            lampHousingMats.push(dummy.matrix.clone());
+
+            dummy.position.set(glx, gly, glz);
+            dummy.scale.set(0.60, 0.60, 0.76);
             dummy.updateMatrix();
             lampMatrices.push(dummy.matrix.clone());
-            activeTunnelLamps.push(new THREE.Vector3(ga.pos.x, ga.pos.y + galH - 0.35, ga.pos.z));
+            activeTunnelLamps.push(new THREE.Vector3(ga.pos.x, ga.pos.y + galH - 0.40, ga.pos.z));
+
+            var gSpr = new THREE.Sprite(glowMat);
+            gSpr.position.set(glx, gly - 0.10, glz);
+            gSpr.scale.set(2.8, 1.15, 1);
+            group.add(gSpr);
           }
         }
 
@@ -4248,6 +4586,7 @@
         galGeo.setIndex(gIdx);
         galGeo.computeVertexNormals();
         var galMesh = new THREE.Mesh(galGeo, galleryWallMat);
+        galMesh.castShadow = !isMobTun;
         galMesh.receiveShadow = true;
         group.add(galMesh);
 
@@ -4268,10 +4607,12 @@
           gg.rotation.y = Math.atan2(gn.tan.x, gn.tan.z) + (gEnds[ge].flip ? Math.PI : 0);
           var headerBeam = new THREE.Mesh(new THREE.BoxGeometry(tunnelHW * 2 + 2.4, 1.35, 1.4), galleryWallMat);
           headerBeam.position.set(0, galH + 0.55, 0);
-          var mtnButt = new THREE.Mesh(new THREE.BoxGeometry(3.2, 22.0, 4.0), galleryWallMat);
+          var mtnButt = new THREE.Mesh(new THREE.BoxGeometry(isMobTun ? 8.2 : 6.2, 24.0, 4.6), galleryWallMat);
           var buttSign = gEnds[ge].flip ? 1 : -1;
-          mtnButt.position.set(mtnS * buttSign * (tunnelHW + 1.5), -3.0, 0);
-          gg.add(headerBeam, mtnButt);
+          mtnButt.position.set(mtnS * buttSign * (tunnelHW + (isMobTun ? 3.8 : 2.8)), -3.0, 0);
+          var fasciaTrim = new THREE.Mesh(new THREE.BoxGeometry(tunnelHW * 2 + 2.5, 0.16, 1.52), lampHousingMat);
+          fasciaTrim.position.set(0, galH - 0.12, 0);
+          gg.add(headerBeam, fasciaTrim, mtnButt);
           group.add(gg);
         }
         continue;
@@ -4286,9 +4627,12 @@
       var seedT     = (ti + 1) * 19.37;
       var activeProf = isRawRock ? rockBaseProf : profile;
       var rockTintHex = (rockTone === "warm") ? 0xd9c2a0 : ((rockTone === "granite") ? 0x9aa0a8 : 0x868a90);
+      var rawRockTex = isRawRock ? getRawRockTunnelTexture(rockTone) : null;
       var activeWallMat = isRawRock
         ? new THREE.MeshStandardMaterial({
-            map: getRawRockTunnelTexture(rockTone),
+            map: rawRockTex,
+            bumpMap: isMobTun ? null : rawRockTex,
+            bumpScale: 0.024,
             color: rockTintHex,
             roughness: 0.97, metalness: 0.01, flatShading: true, side: THREE.DoubleSide
           })
@@ -4359,6 +4703,10 @@
           colWorld.addSegment(a.pos.x + a.right.x * cOff, a.pos.z + a.right.z * cOff, c.pos.x + c.right.x * cOff, c.pos.z + c.right.z * cOff, 0.35, isRawRock ? "rock" : "guardrail");
         }
 
+        // Cordón continuo a ambos lados (cierra la junta asfalto-pared en túneles cerrados y de roca)
+        addCurbStrip(a, b, -1, -(tunnelHW + 0.04), isRawRock ? 0.34 : 0.46, isRawRock ? 0.24 : 0.34);
+        addCurbStrip(a, b,  1,  (tunnelHW + 0.04), isRawRock ? 0.34 : 0.46, isRawRock ? 0.24 : 0.34);
+
         if (isRawRock) {
           // v5.20 — Túnel de roca viva limpio (SIN pinchos en el techo!): balizas reflectantes discretas y luz ambiental suave
           var yawR = Math.atan2(a.tan.x, a.tan.z);
@@ -4375,7 +4723,16 @@
             activeTunnelLamps.push(new THREE.Vector3(a.pos.x, a.pos.y + tunnelH - 0.70, a.pos.z));
           }
         } else {
-          // TIPO C (`stone_portal_amber`, Foto 4!): DOBLE HILERA PARALELA DE LUCES ÁMBAR CÁLIDAS + costillas!
+          // TIPO C (`stone_portal_amber`): balizas reflectantes laterales + doble hilera cálida + costillas!
+          if (i >= iStart && i < iEnd && (i - iStart) % 4 === 2) {
+            var yawRefC = Math.atan2(a.tan.x, a.tan.z);
+            dummy.position.set(a.pos.x - a.right.x * (tunnelHW - 0.10), a.pos.y + 0.90, a.pos.z - a.right.z * (tunnelHW - 0.10));
+            dummy.rotation.set(0, yawRefC, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+            whiteReflectorMats.push(dummy.matrix.clone());
+            dummy.position.set(a.pos.x + a.right.x * (tunnelHW - 0.10), a.pos.y + 0.90, a.pos.z + a.right.z * (tunnelHW - 0.10));
+            dummy.updateMatrix();
+            reflectorMats.push(dummy.matrix.clone());
+          }
           if (i >= iStart && i < iEnd && (i - iStart) % 3 === 1) {
             var yawA = Math.atan2(a.tan.x, a.tan.z);
             for (var ls = -1; ls <= 1; ls += 2) {
@@ -4383,19 +4740,27 @@
               var lxA = a.pos.x + a.right.x * lOffX;
               var lyA = a.pos.y + tunnelH - 0.62;
               var lzA = a.pos.z + a.right.z * lOffX;
-              dummy.position.set(lxA, lyA, lzA);
+              dummy.position.set(lxA, lyA + 0.08, lzA);
               dummy.rotation.set(0, yawA, 0);
-              dummy.scale.set(0.55, 0.72, 0.72);
+              dummy.scale.set(0.76, 0.90, 0.84);
+              dummy.updateMatrix();
+              lampHousingMats.push(dummy.matrix.clone());
+
+              dummy.position.set(lxA, lyA, lzA);
+              dummy.scale.set(0.52, 0.62, 0.72);
               dummy.updateMatrix();
               lampMatrices.push(dummy.matrix.clone());
+
+              if ((i - iStart) % 6 === 1) {
+                var sprP = new THREE.Sprite(glowMat);
+                sprP.position.set(lxA, lyA - 0.12, lzA);
+                sprP.scale.set(2.6, 1.1, 1);
+                group.add(sprP);
+              }
             }
             if ((i - iStart) % 6 === 1) {
               var lxC = a.pos.x, lyC = a.pos.y + tunnelH - 0.55, lzC = a.pos.z;
               activeTunnelLamps.push(new THREE.Vector3(lxC, lyC, lzC));
-              var spr = new THREE.Sprite(glowMat);
-              spr.position.set(lxC, lyC, lzC);
-              spr.scale.set(3.8, 1.8, 1);
-              group.add(spr);
 
               for (var rs = -1; rs <= 1; rs += 2) {
                 dummy.position.set(a.pos.x + a.right.x * rs * (tunnelHW - 0.20), a.pos.y + 1.75, a.pos.z + a.right.z * rs * (tunnelHW - 0.20));
@@ -4404,6 +4769,11 @@
                 dummy.updateMatrix();
                 ribMatrices.push(dummy.matrix.clone());
               }
+              dummy.position.set(a.pos.x, a.pos.y + tunnelH - 0.34, a.pos.z);
+              dummy.rotation.set(0, yawA, 0);
+              dummy.scale.set((tunnelHW * 1.48) / 10.0, 1.0, 1.0);
+              dummy.updateMatrix();
+              tunnelArchMats.push(dummy.matrix.clone());
             }
           }
         }
@@ -4415,6 +4785,7 @@
       tunGeo.setIndex(indices);
       tunGeo.computeVertexNormals();
       var tunMesh = new THREE.Mesh(tunGeo, activeWallMat);
+      tunMesh.castShadow = !isMobTun;
       tunMesh.receiveShadow = true;
       group.add(tunMesh);
 
@@ -4576,11 +4947,60 @@
       }
     }
 
+    if (curbPos.length > 0) {
+      var curbGeo = new THREE.BufferGeometry();
+      curbGeo.setAttribute("position", new THREE.Float32BufferAttribute(curbPos, 3));
+      curbGeo.setIndex(curbIdx);
+      curbGeo.computeVertexNormals();
+      var curbMesh = new THREE.Mesh(curbGeo, galleryCurbMat);
+      curbMesh.receiveShadow = true;
+      group.add(curbMesh);
+    }
     if (galleryColMats.length > 0) {
       var colInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.30, 0.34, 6.0, 12), galleryPillarMat, galleryColMats.length);
       for (var gcI = 0; gcI < galleryColMats.length; gcI++) colInst.setMatrixAt(gcI, galleryColMats[gcI]);
+      colInst.castShadow = !isMobTun;
+      colInst.receiveShadow = true;
       colInst.frustumCulled = false;
       group.add(colInst);
+    }
+    if (galleryBaseMats.length > 0) {
+      var gbInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.32, 0.84), galleryCurbMat, galleryBaseMats.length);
+      for (var gbI = 0; gbI < galleryBaseMats.length; gbI++) gbInst.setMatrixAt(gbI, galleryBaseMats[gbI]);
+      gbInst.receiveShadow = true;
+      gbInst.frustumCulled = false;
+      group.add(gbInst);
+    }
+    if (galleryBeamMats.length > 0) {
+      var gbmInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10.0, 0.34, 0.48), galleryPillarMat, galleryBeamMats.length);
+      for (var gbmI = 0; gbmI < galleryBeamMats.length; gbmI++) gbmInst.setMatrixAt(gbmI, galleryBeamMats[gbmI]);
+      gbmInst.receiveShadow = true;
+      gbmInst.frustumCulled = false;
+      group.add(gbmInst);
+    }
+    if (railPostMats.length > 0) {
+      var rpInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.78, 0.12), lampHousingMat, railPostMats.length);
+      for (var rpI = 0; rpI < railPostMats.length; rpI++) rpInst.setMatrixAt(rpI, railPostMats[rpI]);
+      rpInst.frustumCulled = false;
+      group.add(rpInst);
+    }
+    if (lampHousingMats.length > 0) {
+      var lhInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.14, 3.25), lampHousingMat, lampHousingMats.length);
+      for (var lhI = 0; lhI < lampHousingMats.length; lhI++) lhInst.setMatrixAt(lhI, lampHousingMats[lhI]);
+      lhInst.frustumCulled = false;
+      group.add(lhInst);
+    }
+    if (tunnelArchMats.length > 0) {
+      var taInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10.0, 0.28, 0.50), ribMat, tunnelArchMats.length);
+      for (var taI = 0; taI < tunnelArchMats.length; taI++) taInst.setMatrixAt(taI, tunnelArchMats[taI]);
+      taInst.frustumCulled = false;
+      group.add(taInst);
+    }
+    if (whiteReflectorMats.length > 0) {
+      var wrInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.22, 0.10), whiteReflectorMat, whiteReflectorMats.length);
+      for (var wrI = 0; wrI < whiteReflectorMats.length; wrI++) wrInst.setMatrixAt(wrI, whiteReflectorMats[wrI]);
+      wrInst.frustumCulled = false;
+      group.add(wrInst);
     }
     if (galleryHaunchMats.length > 0) {
       var hInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.10, 0.52, 0.92), galleryCurbMat, galleryHaunchMats.length);
@@ -7984,7 +8404,7 @@
     return pGroup;
   }
 
-  function buildRallyStakes(group, pts, offset, isClearOfRoad, isInTunnelFn, getGroundY, isInOpeningFn, colWorldRef) {
+  function buildRallyStakes(group, pts, offset, isClearOfRoad, isInTunnelFn, getGroundY, isInOpeningFn, colWorldRef, isInWallFn) {
     var geo = new THREE.BoxGeometry(0.14, 1.35, 0.14);
     var mat = new THREE.MeshStandardMaterial({ color: 0xe62e2d, roughness: 0.45 });
     var mats = [];
@@ -7999,6 +8419,7 @@
         var px = nd.pos.x + nd.right.x * side * locOff;
         var pz = nd.pos.z + nd.right.z * side * locOff;
         if (!isClearOfRoad(px, pz, offset - 0.35)) continue;
+        if (isInWallFn && isInWallFn(px, pz, 0.75)) continue;
         var py = getGroundY ? getGroundY(px, pz) : nd.pos.y;
         dummy.position.set(px, py + 0.28, pz);
         dummy.rotation.set(0, 0, 0);
@@ -8040,8 +8461,11 @@
       var lt = activeTunnelLights[l];
       var idx = picks[l];
       if (idx >= 0) {
-        lt.position.copy(activeTunnelLamps[idx]);
-        lt.intensity = 0.95;
+        var lpP = activeTunnelLamps[idx];
+        lt.position.copy(lpP);
+        var distL = Math.hypot(lpP.x - phys.pos.x, lpP.z - phys.pos.z);
+        var fadeL = Math.max(0.0, Math.min(1.0, (40.0 - distL) / 14.0));
+        lt.intensity = 1.05 * fadeL * fadeL * (3.0 - 2.0 * fadeL);
       } else {
         lt.intensity = 0.0;
       }
@@ -8250,6 +8674,7 @@
 
   function loadStage(stageId, weatherOverride, silent, opts) {
     if (!ctxRef || !window.CMR.StageData) return;
+    var prevStageDef = currentStageDef;
 
     try {
       // ========================================================
@@ -8351,10 +8776,22 @@
         lapsOverrideMemo = null;
       }
 
-      // v5.38 — Reutilización instantánea si el tramo, calidad y vegetación no cambiaron (< 10 ms en vez de reconstruir todo!)
+      // v5.38 / v6.2.35 — Reutilización instantánea si el tramo, calidad y vegetación no cambiaron
+      // (si CollisionWorld quedó vacío tras un fallo previo, forzar reconstrucción completa!)
       var wantKey = computeStageBuildKey(stageId);
       var forceReb = !!(opts && opts.forceRebuild);
-      if (!forceReb && activeBuiltTrack && currentLoadedId === stageId && builtStageKey === wantKey && ctxRef.resetCarToSpawn) {
+      var cwEmpty = false;
+      if (window.CMR.CollisionWorld && window.CMR.CollisionWorld.getStats) {
+        var cwSt = window.CMR.CollisionWorld.getStats();
+        cwEmpty = ((cwSt.circles || 0) + (cwSt.segments || 0) + (cwSt.breakables || 0) + (cwSt.snowbanks || 0)) === 0;
+      }
+      if (!forceReb && !cwEmpty && activeBuiltTrack && currentLoadedId === stageId && builtStageKey === wantKey && ctxRef.resetCarToSpawn) {
+        if (window.CMR.CollisionWorld && ctxRef.physics.setColliderQuery) {
+          ctxRef.physics.setColliderQuery(window.CMR.CollisionWorld.queryAndResolve);
+          if (ctxRef.physics2 && ctxRef.physics2.setColliderQuery) {
+            ctxRef.physics2.setColliderQuery(window.CMR.CollisionWorld.queryAndResolve);
+          }
+        }
         var loaderOnR = !!(window.CMR.Menus && window.CMR.Menus.isLoading && window.CMR.Menus.isLoading());
         if (preserve) {
           applyPreservedRun(!!activeBuiltTrack.isCircuit);
@@ -8416,6 +8853,9 @@
 
       if (!silent && ctxRef.showToast) ctxRef.showToast(def.code + " — " + def.name);
     } catch (err) {
+      currentStageDef = prevStageDef;
+      currentLoadedId = null;
+      builtStageKey = null;
       reportStageError(stageId, "loadStage", err);
     }
   }
@@ -8839,9 +9279,10 @@
       stageRunning = true;
     }
     var isLiveCircuit = !!(circuitMode && currentStageDef && (currentStageDef.isCircuit || currentStageDef.closed) && trk && trk.isCircuit);
+    var simDtS = (typeof payload.simDt === "number" && isFinite(payload.simDt)) ? payload.simDt : (payload.dt || 0);
     if (stageRunning && !stageFinished) {
-      stageTime += payload.dt;
-      if (isLiveCircuit) circuitLapTime += payload.dt;
+      stageTime += simDtS;
+      if (isLiveCircuit) circuitLapTime += simDtS;
     }
 
     // v5.46 — Modo Circuito Cerrado por Vueltas (checkpoints antiatájos S1 + S2)

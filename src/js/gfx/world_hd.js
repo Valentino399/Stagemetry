@@ -365,7 +365,7 @@
         var latC = (cn.halfWidth || roadHW) + 1.95;
         var cx = cn.pos.x + cn.right.x * sideOfRoad * latC;
         var cz = cn.pos.z + cn.right.z * sideOfRoad * latC;
-        if (!hasTileFn(cx, cz) || !isDryFn(cx, cz, 0.30)) continue;
+        if (!hasTileFn(cx, cz) || !isDryFn(cx, cz, 0.30) || inWallZone(cx, cz, 1.35)) continue;
         var cy = getElevationAt(cx, cz) - 0.12;
         var yawC = Math.atan2(cn.tan.x, cn.tan.z) + (sideOfRoad > 0 ? 0.36 : -0.36);
         dummy.position.set(cx, cy + 1.28, cz);
@@ -535,7 +535,7 @@
       var sLat = (nd.halfWidth || roadHW) + 1.85;
       var sx = nd.pos.x + nd.right.x * side * sLat;
       var sz = nd.pos.z + nd.right.z * side * sLat;
-      if (!hasTileFn(sx, sz) || !isDryFn(sx, sz, 0.35)) return;
+      if (!hasTileFn(sx, sz) || !isDryFn(sx, sz, 0.35) || inWallZone(sx, sz, 1.35)) return;
       var sy = getElevationAt(sx, sz) - 0.15;
       var sYaw = Math.atan2(nd.tan.x, nd.tan.z) + Math.PI;
       dummy.position.set(sx, sy + 1.20, sz);
@@ -1144,9 +1144,15 @@
             bBot: [bx, yBotB, bz]
           });
 
-          // Registrar zona de muro + exclusión de árboles y espectadores!
+          // Registrar zona de muro + exclusión de árboles, carteles y espectadores (sin huecos entre nodos!)
           var midWx = (fx + bx) * 0.5, midWz = (fz + bz) * 0.5;
-          regWallZone(midWx, midWz, 2.35);
+          regWallZone(midWx, midWz, 2.55);
+          if (secs.length >= 2) {
+            var prevSec = secs[secs.length - 2];
+            var pMidX = (prevSec.fBot[0] + prevSec.bBot[0]) * 0.5;
+            var pMidZ = (prevSec.fBot[2] + prevSec.bBot[2]) * 0.5;
+            regWallZone((pMidX + midWx) * 0.5, (pMidZ + midWz) * 0.5, 2.55);
+          }
           reserveClear(midWx, midWz, 2.8, 5.2);
         }
 

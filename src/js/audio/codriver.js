@@ -288,12 +288,15 @@
       if (note.type === "hairpin" || note.severity === 1) return "Hairpin " + sideEn + ", handbrake";
       var numWords = { 2: "Two", 3: "Three", 4: "Four", 5: "Five", 6: "Six" };
       var baseEn = (numWords[note.severity] || "Four") + " " + sideEn;
-      if (note.severity === 2) baseEn += (hashBit === 0 ? ", tightens" : (hashBit === 1 ? ", don't cut" : ", brake"));
-      else if (note.severity === 3) baseEn += (hashBit === 0 ? ", tightens" : (hashBit === 1 ? ", cut" : ""));
-      else if (note.severity === 4) baseEn += (hashBit === 0 ? ", long" : (hashBit === 1 ? ", don't cut" : ""));
-      else if (note.severity === 5) baseEn += (hashBit === 0 ? ", opens" : "");
-      else baseEn += (hashBit === 0 ? ", flat out" : ", long");
+      if (note.tightens) baseEn += ", tightens";
+      else if (note.opens) baseEn += ", opens";
+      else if (note.severity === 2) baseEn += (hashBit === 0 ? ", brake" : ", don't cut");
+      else if (note.severity === 3) baseEn += (hashBit === 0 ? ", don't cut" : "");
+      else if (note.severity === 4) baseEn += (hashBit === 0 ? ", long" : "");
+      else if (note.severity === 6) baseEn += (hashBit === 0 ? ", flat out" : ", long");
+      if (note.narrow && note.severity <= 4) baseEn += ", narrows";
       if (note.jump) baseEn += ", over jump";
+      else if (note.crest) baseEn += ", over crest";
       if (prevNote && prevNote.dir && prevNote.dir !== note.dir && note.severity <= 3 && (note.dist - prevNote.dist) < 95) {
         baseEn = "Caution, " + baseEn.toLowerCase();
       }
@@ -313,13 +316,17 @@
     if (note.type === "hairpin" || note.severity === 1) return "Horquilla " + side.toLowerCase() + ", freno de mano";
 
     var txt = "";
-    if (note.severity === 2)      txt = side + " dos" + (hashBit === 0 ? ", se cierra" : (hashBit === 1 ? ", no cortes" : ", frena"));
-    else if (note.severity === 3) txt = side + " tres" + (hashBit === 0 ? ", se cierra" : (hashBit === 1 ? ", corta" : ""));
-    else if (note.severity === 4) txt = side + " cuatro" + (hashBit === 0 ? ", larga" : (hashBit === 1 ? ", no cortes" : ""));
-    else if (note.severity === 5) txt = side + " cinco" + (hashBit === 0 ? ", abre" : "");
-    else                          txt = side + " seis" + (hashBit === 0 ? ", a fondo" : ", larga");
-
+    var numEs = { 2: "dos", 3: "tres", 4: "cuatro", 5: "cinco", 6: "seis" };
+    txt = side + " " + (numEs[note.severity] || "cuatro");
+    if (note.tightens) txt += ", se cierra";
+    else if (note.opens) txt += ", abre";
+    else if (note.severity === 2) txt += (hashBit === 0 ? ", frena fuerte" : ", no cortes");
+    else if (note.severity === 3) txt += (hashBit === 0 ? ", no cortes" : "");
+    else if (note.severity === 4) txt += (hashBit === 0 ? ", larga" : "");
+    else if (note.severity === 6) txt += (hashBit === 0 ? ", a fondo" : ", larga");
+    if (note.narrow && note.severity <= 4) txt += ", estrecha";
     if (note.jump) txt += ", sobre salto";
+    else if (note.crest) txt += ", rasante";
     if (prevNote && prevNote.dir && prevNote.dir !== note.dir && note.severity <= 3 && (note.dist - prevNote.dist) < 95) {
       txt = "Ojo, " + txt.toLowerCase();
     }
@@ -506,7 +513,8 @@
     var distTo = note.dist - curDist;
     var nextNote = (upIdx + 1 < activeNotes.length) ? activeNotes[upIdx + 1] : null;
 
-    if (distTo <= lookahead) {
+    var sevLead = (note.severity === 1) ? 28 : ((note.severity === 2) ? 14 : 0);
+    if (distTo <= lookahead + sevLead) {
       var justSpoken = false;
       if (!note.spoken) {
         note.spoken = true;

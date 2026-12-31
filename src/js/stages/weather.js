@@ -20,9 +20,10 @@
   var boxHeight = 28;
   var windPhase = 0;
   var tunnelDimFactor = 0.0;
-  var baseSunInt = 1.32;
-  var baseHemiInt = 0.62;
-  var baseFogCol = new THREE.Color(0xc5dff5);
+  var baseSunInt = 2.15;
+  var baseHemiInt = 0.44;
+  var baseFogCol = new THREE.Color(0xacc6de);
+  var lastResolvedExposure = 0.90;
   var tunnelFogCol = new THREE.Color(0x101318);
   var curFogCol = new THREE.Color(0xc5dff5);
   var lightningTimer = 6.0;
@@ -31,15 +32,69 @@
   var activeWantRain = false, activeWantSnow = false;
   var _flashCol = new THREE.Color(0xdcebff);
 
-  // Iluminación de alto contraste optimizada para el SkyDome HD (estilo alpino nítido)
-  var HD_LIGHT_OVERRIDES = {
-    day:      { fogColor: 0xc5dff5, fogDensity: 0.0019, sunIntensity: 1.62, hemiSky: 0xc8e0f6, hemiGround: 0x5c4a38, hemiIntensity: 0.56, exposure: 1.04, lampOpacity: 0.16, lampScale: 1.8 },
-    sunset:   { fogColor: 0xd98759, fogDensity: 0.0024, sunIntensity: 1.42, hemiSky: 0xffb884, hemiGround: 0x382420, hemiIntensity: 0.56, exposure: 1.04, lampOpacity: 0.55, lampScale: 3.0 },
-    overcast: { fogColor: 0xaab7c4, fogDensity: 0.0030, sunIntensity: 0.90, hemiSky: 0xc0cdd9, hemiGround: 0x40484e, hemiIntensity: 0.78, exposure: 0.98, lampOpacity: 0.35, lampScale: 2.4 },
-    rain:     { fogColor: 0x5c6d7f, fogDensity: 0.0042, sunIntensity: 0.70, hemiSky: 0x8aa0b5, hemiGround: 0x242c34, hemiIntensity: 0.72, exposure: 0.96, lampOpacity: 0.62, lampScale: 3.1 },
-    snowfall: { fogColor: 0xc0d6e8, fogDensity: 0.0026, sunIntensity: 1.04, hemiSky: 0x9ec4e8, hemiGround: 0x455c78, hemiIntensity: 0.56, exposure: 0.92, lampOpacity: 0.22, lampScale: 1.9 },
-    night:    { fogColor: 0x071020, fogDensity: 0.0046, sunIntensity: 0.36, hemiSky: 0x20365c, hemiGround: 0x060910, hemiIntensity: 0.26, exposure: 0.96, lampOpacity: 0.88, lampScale: 4.0 }
+  // v6.2.31 — Paso 3: calibración de contraste sol/hemisférica, exposición ACES y niebla por clima.
+  // Se aplica antes de PlaceLight.resolveLight. No altera `fogColor` en climas sin override de cielo
+  // para mantener la unión exacta entre FogExp2 y el horizonte de SkyDome (sin cortes visibles).
+  // v6.2.32 — Contraste diurno marcado bajo ACES Filmic (sin convertir el día en atardecer)
+  // y atmósfera nocturna calibrada al nivel equilibrado de Spa-Francorchamps en todos los tramos.
+  // v6.2.34 — Global Lighting Overhaul: relación sol/hemisférica equilibrada (~4.9:1 día, sombras legibles con detalle),
+  // atardecer cálido natural (sin filtro naranja exagerado), nieve con sombras frías sin quemar y noche nivel Spa.
+  var ATMOSPHERE_EXACT = {
+    day:       { fogColor: 0xacc6de, fogDensity: 0.0024, sunColor: 0xffe8c0, sunIntensity: 2.15, hemiSky: 0x8cbce8, hemiGround: 0x3b3126, hemiIntensity: 0.44, exposure: 0.90 },
+    sunset:    { fogColor: 0xc89a82, fogDensity: 0.0027, sunColor: 0xffc694, sunIntensity: 1.92, hemiSky: 0x8fa6c9, hemiGround: 0x362722, hemiIntensity: 0.42, exposure: 0.91 },
+    overcast:  { fogDensity: 0.0032, sunColor: 0xe2e8f0, sunIntensity: 1.24, hemiSky: 0x9eb4c8, hemiGround: 0x343d44, hemiIntensity: 0.58, exposure: 0.90 },
+    rain:      { fogDensity: 0.0042, sunColor: 0xb2c4d8, sunIntensity: 0.94, hemiSky: 0x70869e, hemiGround: 0x1e262e, hemiIntensity: 0.54, exposure: 0.92 },
+    snowfall:  { fogDensity: 0.0031, sunColor: 0xf0f6ff, sunIntensity: 1.38, hemiSky: 0x8db8e6, hemiGround: 0x3c5470, hemiIntensity: 0.48, exposure: 0.85 },
+    day_snowy: { fogDensity: 0.0024, sunColor: 0xfff0d8, sunIntensity: 1.90, hemiSky: 0x92bce8, hemiGround: 0x4b6a8c, hemiIntensity: 0.50, exposure: 0.84 },
+    night:     { fogColor: 0x060b16, fogDensity: 0.0022, sunColor: 0xb8cef0, sunIntensity: 0.24, hemiSky: 0x24385c, hemiGround: 0x0c121c, hemiIntensity: 0.22, exposure: 0.98 }
   };
+
+  function applyAtmosphereGrade(hd, w) {
+    if (!hd || !w) return hd;
+    var exact = ATMOSPHERE_EXACT[w.id];
+    if (exact) {
+      for (var k in exact) {
+        if (Object.prototype.hasOwnProperty.call(exact, k)) hd[k] = exact[k];
+      }
+      return hd;
+    }
+    var t = w.time || "day";
+    var c = w.cond || "clear";
+    if (t === "night") {
+      // Noche compuesta (lluvia, nieve, tormenta, neblina): conservar balance Spa legible y nítido
+      hd.sunColor = 0xb8cef0;
+      hd.sunIntensity = Math.min(0.32, Math.max(0.14, hd.sunIntensity * 0.72));
+      hd.hemiSky = 0x203456;
+      hd.hemiGround = 0x0a101a;
+      hd.hemiIntensity = Math.min(0.28, Math.max(0.16, hd.hemiIntensity * 0.85));
+      hd.exposure = (c === "storm") ? 0.92 : ((c === "rain" || c === "snow") ? 0.95 : 0.96);
+      if (c === "rain") hd.fogDensity = 0.0038;
+      else if (c === "snow" || c === "snowy") hd.fogDensity = (c === "snowy") ? 0.0025 : 0.0034;
+    } else if (t === "sunset") {
+      hd.sunIntensity *= 1.18;
+      hd.hemiIntensity *= 0.82;
+      hd.hemiSky = 0x8fa2be;
+      hd.exposure = Math.max(0.84, hd.exposure - 0.08);
+      if (c !== "fog" && c !== "storm") hd.fogDensity *= 1.10;
+    } else {
+      if (c === "fog") {
+        hd.sunIntensity *= 1.16;
+        hd.hemiIntensity *= 0.86;
+        hd.exposure = 0.89;
+      } else if (c === "storm") {
+        var isBliz = (w.surfaceMode === "snow");
+        hd.sunIntensity *= isBliz ? 1.20 : 1.18;
+        hd.hemiIntensity *= isBliz ? 0.86 : 0.88;
+        hd.exposure = isBliz ? 0.86 : 0.89;
+      } else {
+        hd.sunIntensity *= 1.20;
+        hd.hemiIntensity *= 0.82;
+        hd.exposure = Math.max(0.84, hd.exposure - 0.10);
+        hd.fogDensity *= 1.12;
+      }
+    }
+    return hd;
+  }
 
   function snapshotBaseSurfaces() {
     if (!window.CMR.Config || !window.CMR.Config.SURFACES) return;
@@ -150,10 +205,12 @@
     currentWeatherId = w.id;
     lastResolvedWeather = w;
 
-    // v5.2 — Luz y atmósfera según el país del tramo activo (altura del sol, bruma, rebote del suelo)
-    var sunColorHex = w.sunColor;
+    hd = applyAtmosphereGrade(hd, w);
+
+    // v5.2 / v6.2.32 — Luz y atmósfera según el país del tramo activo (altura del sol, bruma, rebote del suelo)
+    var sunColorHex = (hd.sunColor !== undefined) ? hd.sunColor : w.sunColor;
     if (window.CMR.PlaceLight) {
-      hd = window.CMR.PlaceLight.resolveLight(placeId, w.id, hd, w.sunColor);
+      hd = window.CMR.PlaceLight.resolveLight(placeId, w.id, hd, sunColorHex);
       sunColorHex = hd.sunColor;
     }
     if (window.CMR.SkyDome && window.CMR.SkyDome.setPlace) window.CMR.SkyDome.setPlace(placeId);
@@ -171,9 +228,7 @@
     }
     ctxRef.scene.background = new THREE.Color(hd.fogColor);
     ctxRef.scene.fog = new THREE.FogExp2(hd.fogColor, effFogDens);
-    if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.applyWeather) {
-      window.CMR.HorizonWorld.applyWeather(w.id, hd.fogColor, effFogDens);
-    }
+    // HorizonWorld se sincroniza en visual_fx.js (weather:changed) justo después de SkyDome.apply para usar sunDir fresco
 
     baseSunInt = hd.sunIntensity;
     baseHemiInt = hd.hemiIntensity;
@@ -191,11 +246,13 @@
       hemiLight.intensity = hd.hemiIntensity;
     }
     if (ctxRef.renderer) {
-      ctxRef.renderer.toneMappingExposure = hd.exposure;
+      lastResolvedExposure = (typeof hd.exposure === "number" && isFinite(hd.exposure)) ? hd.exposure : 0.82;
+      ctxRef.renderer.toneMappingExposure = lastResolvedExposure;
       var isMobW = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
       var isCircW = !!(stDef && (stDef.isCircuit || stDef.closed));
       var isSplitNowW = !!(ctxRef.isSplitScreen && ctxRef.isSplitScreen());
-      var wantAutoSh = !(isMobW || isSplitNowW || (w.time === "night" && isCircW));
+      var shLvlW = (window.CMR.VisualFX && window.CMR.VisualFX.getShadowLevel) ? window.CMR.VisualFX.getShadowLevel() : "MEDIUM";
+      var wantAutoSh = !(isMobW || isSplitNowW || (w.time === "night" && isCircW && shLvlW === "LOW"));
       if (ctxRef.renderer.shadowMap.autoUpdate !== wantAutoSh) {
         ctxRef.renderer.shadowMap.autoUpdate = wantAutoSh;
         ctxRef.renderer.shadowMap.needsUpdate = true;
@@ -309,16 +366,22 @@
     if (snowPoints) snowPoints.visible = wantSnow && !insideTunnel;
 
     // Oscurecimiento atmosférico progresivo al entrar al túnel (elimina el sol de mediodía dentro de la bóveda!)
-    var targetDim = insideTunnel ? 1.0 : 0.0;
+    var inOpenGal = !!(payload.trackInfo && payload.trackInfo.inOpenGallery);
+    var targetDim = insideTunnel ? (inOpenGal ? 0.35 : 1.0) : 0.0;
     var prevDim = tunnelDimFactor;
     tunnelDimFactor += (targetDim - tunnelDimFactor) * Math.min(1.0, dt * 6.5);
     if (Math.abs(tunnelDimFactor - prevDim) > 0.001 || insideTunnel || lightningFlash > 0 || prevFlash > 0) {
       var fl = insideTunnel ? 0 : lightningFlash;
       if (ctxRef.sunLight) {
-        ctxRef.sunLight.intensity = baseSunInt * (1.0 - tunnelDimFactor * 0.88) + fl * 2.4;
+        ctxRef.sunLight.intensity = baseSunInt * (1.0 - tunnelDimFactor * 0.88) + fl * 2.2;
       }
       if (hemiLight) {
-        hemiLight.intensity = baseHemiInt * (1.0 - tunnelDimFactor * 0.72) + fl * 1.1;
+        hemiLight.intensity = baseHemiInt * (1.0 - tunnelDimFactor * 0.68) + fl * 0.95;
+      }
+      // v6.2.34 — Adaptación ocular suave al entrar y salir de túneles (sin sobreexponer ni dejar negro)
+      if (ctxRef.renderer) {
+        var tunTargetExp = Math.max(lastResolvedExposure, 1.04);
+        ctxRef.renderer.toneMappingExposure = lastResolvedExposure + (tunTargetExp - lastResolvedExposure) * tunnelDimFactor;
       }
       if (ctxRef.scene && ctxRef.scene.fog && ctxRef.scene.fog.color) {
         curFogCol.copy(baseFogCol).lerp(tunnelFogCol, tunnelDimFactor * 0.85);
@@ -416,6 +479,7 @@
     nextCondition: nextCondition,
     syncForCamera: syncForCamera,
     getCurrentId: function () { return currentWeatherId; },
+    getCurrentExposure: function () { return lastResolvedExposure; },
     getCurrent: function () { return lastResolvedWeather || (window.CMR.StageData ? window.CMR.StageData.getWeather(currentWeatherId, activeCountryId()) : null); }
   };
 

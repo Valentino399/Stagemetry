@@ -13,7 +13,7 @@
   var PROFILES = {
     LOW: {
       id: "LOW", label: "BAJO",
-      pixelRatioMax: 0.70, shadows: false, shadowMapSize: 512, shadowRange: 20, softShadows: false,
+      pixelRatioMax: 0.70, shadows: false, shadowLevel: "OFF", shadowMapSize: 512, shadowRange: 20, softShadows: false,
       drawDistance: "LOW", sceneryDist: 360, cullRadius: 400,
       vegetationDensity: 35, particlesLevel: 50, particleEmit: 0.35,
       crowdDensity: 0.35, sunGlare: false, envReflections: false, normalMaps: false,
@@ -23,21 +23,21 @@
     },
     MEDIUM: {
       id: "MEDIUM", label: "MEDIO",
-      pixelRatioMax: 0.90, shadows: true, shadowMapSize: 512, shadowRange: 22, softShadows: false,
+      pixelRatioMax: 0.90, shadows: true, shadowLevel: "LOW", shadowMapSize: 512, shadowRange: 26, softShadows: false,
       drawDistance: "MEDIUM", sceneryDist: 520, cullRadius: 540,
       vegetationDensity: 70, particlesLevel: 50, particleEmit: 0.68,
       crowdDensity: 0.65, sunGlare: true, envReflections: true, normalMaps: false
     },
     HIGH: {
       id: "HIGH", label: "ALTO",
-      pixelRatioMax: 1.25, shadows: true, shadowMapSize: 1024, shadowRange: 36, softShadows: false,
+      pixelRatioMax: 1.25, shadows: true, shadowLevel: "MEDIUM", shadowMapSize: 1024, shadowRange: 36, softShadows: false,
       drawDistance: "HIGH", sceneryDist: 720, cullRadius: 700,
       vegetationDensity: 100, particlesLevel: 100, particleEmit: 1.0,
       crowdDensity: 1.0, sunGlare: true, envReflections: true, normalMaps: true
     },
     ULTRA: {
       id: "ULTRA", label: "ULTRA",
-      pixelRatioMax: 2.00, shadows: true, shadowMapSize: 2048, shadowRange: 44, softShadows: true,
+      pixelRatioMax: 2.00, shadows: true, shadowLevel: "HIGH", shadowMapSize: 2048, shadowRange: 46, softShadows: true,
       drawDistance: "ULTRA", sceneryDist: 920, cullRadius: 880,
       vegetationDensity: 100, particlesLevel: 100, particleEmit: 1.0,
       crowdDensity: 1.0, sunGlare: true, envReflections: true, normalMaps: true
@@ -100,7 +100,7 @@
     return {
       quality: p.id,
       vegetationDensity: p.vegetationDensity,
-      shadows: p.shadows,
+      shadows: p.shadowLevel || (p.shadows ? "MEDIUM" : "OFF"),
       drawDistance: p.drawDistance,
       particlesLevel: p.particlesLevel,
       sunGlare: p.sunGlare,

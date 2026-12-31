@@ -58,11 +58,11 @@
         id: "grass",
         label: "FUERA DE PISTA",
         muLon: 0.92,           // Tracción AWD suficiente para volver a la pista subiendo taludes
-        muLat: 0.86,
-        latStiffness: 6.0,
-        driftLatStiff: 2.2,
-        turnAgility: 0.92,
-        rollingResistance: 0.048,
+        muLat: 0.74,
+        latStiffness: 5.2,
+        driftLatStiff: 2.0,
+        turnAgility: 0.88,
+        rollingResistance: 0.060,
         microBumpAmp: 0.030,
         microBumpFreq: 2.7,
         particleColor: 0x5c7238

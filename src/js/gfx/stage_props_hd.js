@@ -667,10 +667,11 @@
         var nd = pts[i];
         var yaw = Math.atan2(nd.tan.x, nd.tan.z);
         for (var side = -1; side <= 1; side += 2) {
-          var bx = nd.pos.x + nd.right.x * side * (roadHW + 2.35);
-          var bz = nd.pos.z + nd.right.z * side * (roadHW + 2.35);
-          if (!isClearOfRoad(bx, bz, roadHW + 1.6)) continue;
-          if (!hasTileFn(bx, bz)) continue;
+          var bLocHW = nd.halfWidth || roadHW;
+          var bx = nd.pos.x + nd.right.x * side * (bLocHW + 2.35);
+          var bz = nd.pos.z + nd.right.z * side * (bLocHW + 2.35);
+          if (!isClearOfRoad(bx, bz, Math.min(roadHW, bLocHW) + 1.5)) continue;
+          if (!hasTileFn(bx, bz) || inWallZone(bx, bz, 1.15)) continue;
           var byC = getElevationAt(bx, bz);
           var byF = getElevationAt(bx + nd.tan.x * 1.6, bz + nd.tan.z * 1.6);
           var byB = getElevationAt(bx - nd.tan.x * 1.6, bz - nd.tan.z * 1.6);
@@ -769,7 +770,7 @@
           var fx = fn.pos.x + fn.right.x * fSide * (roadHW + 3.2);
           var fz = fn.pos.z + fn.right.z * fSide * (roadHW + 3.2);
           if (!isClearOfRoad(fx, fz, roadHW + 2.2)) continue;
-          if (!hasTileFn(fx, fz)) continue;
+          if (!hasTileFn(fx, fz) || inWallZone(fx, fz, 1.05)) continue;
           var fy = getElevationAt(fx, fz) - 0.20;
 
           dummy.position.set(fx, fy + 1.75, fz);
@@ -961,7 +962,7 @@
       var mxT = (ax + bx) * 0.5, mzT = (az + bz) * 0.5;
       // Garantizar que la cinta corra 100% paralela por fuera de la calzada (NUNCA cruzando la pista principal!)
       if (isTooCloseFn(ax, az, 0.0) || isTooCloseFn(bx, bz, 0.0) || isTooCloseFn(mxT, mzT, 0.0)) continue;
-      if (inOpeningFn(a.u, outSide) || inOpeningFn(b.u, outSide) || isInClearFn(mxT, mzT, 1.5, false)) continue;
+      if (inOpeningFn(a.u, outSide) || inOpeningFn(b.u, outSide) || isInClearFn(mxT, mzT, 1.5, false) || inWallZone(mxT, mzT, 1.15)) continue;
 
       var ay = getElevationAt(ax, az);
       var by = getElevationAt(bx, bz);

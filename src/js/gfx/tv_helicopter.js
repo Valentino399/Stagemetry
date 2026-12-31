@@ -49,6 +49,7 @@
   var overtakeSide = 1;
   var overtakeLeadNow = -22;
   var washTimer = 0;
+  var refFwdX = 0, refFwdZ = 1, refVelX = 0, refVelZ = 0, refInit = false;
 
   var _tmpLook = new THREE.Vector3();
   var _tmpTarget = new THREE.Vector3();
@@ -387,6 +388,12 @@
 
   function snapNearCar(phys) {
     if (!initialized || !phys) return;
+    var sH0 = Math.sin(phys.heading || 0), cH0 = Math.cos(phys.heading || 0);
+    var pvx0 = (phys.vel && isFinite(phys.vel.x)) ? phys.vel.x : 0;
+    var pvz0 = (phys.vel && isFinite(phys.vel.z)) ? phys.vel.z : 0;
+    refFwdX = sH0; refFwdZ = cH0;
+    refVelX = pvx0; refVelZ = pvz0;
+    refInit = true;
     var hov = getCircuitHoverTarget(phys);
     if (hov) {
       heliPos.set(hov.x, hov.y, hov.z);
@@ -394,14 +401,13 @@
       prevHeliVel.set(0, 0, 0);
       heliYaw = hov.yaw;
     } else {
-      var sinH = Math.sin(phys.heading || 0), cosH = Math.cos(phys.heading || 0);
       heliPos.set(
-        phys.pos.x + cosH * 18 - sinH * 14,
+        phys.pos.x + cH0 * 18 - sH0 * 14,
         phys.pos.y + 22,
-        phys.pos.z - sinH * 18 - cosH * 14
+        phys.pos.z - sH0 * 18 - cH0 * 14
       );
-      heliVel.set(0, 0, 0);
-      prevHeliVel.set(0, 0, 0);
+      heliVel.set(pvx0, 0, pvz0);
+      prevHeliVel.copy(heliVel);
       heliYaw = phys.heading || 0;
     }
     heliPitch = 0;
@@ -420,16 +426,34 @@
     var heliOn = !inSplitH && !(window.CMR.Perf && window.CMR.Perf.extra && window.CMR.Perf.extra("helicopter") === false);
     if (heliRoot && heliRoot.visible !== heliOn) heliRoot.visible = heliOn;
     if (!heliOn) { activeAudioFactor = 0; return; }
-    var dt = Math.min(0.05, payload.dt || 0.016);
+    var rawDt = Math.min(0.05, Math.max(0.001, payload.dt || 0.016));
+    var dt = (typeof payload.simDt === "number" && isFinite(payload.simDt)) ? Math.min(0.05, Math.max(0.0, payload.simDt)) : rawDt;
     var phys = payload.physics;
     var trackInfo = payload.trackInfo;
     var inTun = !!(trackInfo && trackInfo.inTunnel);
-
-    // 1. Máquina de vuelo cinematográfico: Persecución + Sobrepaso rasante por la ruta superándote en velocidad!
-    orbitPhase += dt * 0.28;
-    var sinH = Math.sin(phys.heading), cosH = Math.cos(phys.heading);
-    var rightX = cosH, rightZ = -sinH;
+    var sinH = Math.sin(phys.heading || 0), cosH = Math.cos(phys.heading || 0);
+    var carVx = (phys.vel && isFinite(phys.vel.x)) ? phys.vel.x : 0;
+    var carVz = (phys.vel && isFinite(phys.vel.z)) ? phys.vel.z : 0;
     var carSpdMs = phys.speedMs || 0;
+
+    if (!refInit) {
+      refFwdX = sinH; refFwdZ = cosH;
+      refVelX = carVx; refVelZ = carVz;
+      refInit = true;
+    }
+
+    // 1. Máquina de vuelo cinematográfico sincronizada con simDt (0 desfase adelante/atrás respecto al auto!)
+    if (dt > 0) {
+    orbitPhase += dt * 0.28;
+    var kDirH = 1.0 - Math.exp(-3.2 * dt);
+    refFwdX += (sinH - refFwdX) * kDirH;
+    refFwdZ += (cosH - refFwdZ) * kDirH;
+    var rfLen = Math.hypot(refFwdX, refFwdZ);
+    if (rfLen > 1e-4) { refFwdX /= rfLen; refFwdZ /= rfLen; } else { refFwdX = sinH; refFwdZ = cosH; }
+    var kVelH = 1.0 - Math.exp(-4.5 * dt);
+    refVelX += (carVx - refVelX) * kVelH;
+    refVelZ += (carVz - refVelZ) * kVelH;
+    var rightX = refFwdZ, rightZ = -refFwdX;
 
     flightTimer += dt;
     if (inTun && flightMode !== "chase") {
@@ -469,14 +493,14 @@
     }
 
     var lateralSweep, forwardLead, targetAlt, minAltOffset;
-    var springK = 2.65, dampK = 2.15, maxHeliSpd = 60.0;
+    var springK = 2.65, maxHeliSpd = Math.max(68.0, carSpdMs + 22.0);
 
     if (flightMode === "approach") {
       lateralSweep = overtakeSide * 10.5;
       forwardLead  = -19.0;
       targetAlt    = 22.0;
       minAltOffset = 18.0;
-      springK = 3.4; dampK = 2.3; maxHeliSpd = 76.0;
+      springK = 3.4; maxHeliSpd = Math.max(78.0, carSpdMs + 26.0);
     } else if (flightMode === "overtake") {
       // Pasada rasante diagonal cruzando suavemente sobre la ruta a 9.5–12 m de altura!
       var passFrac = Math.max(0, Math.min(1, (overtakeLeadNow + 18.0) / 54.0));
@@ -484,20 +508,20 @@
       forwardLead  = overtakeLeadNow;
       targetAlt    = 10.2 + Math.sin(passFrac * Math.PI) * 1.8;
       minAltOffset = 9.0;
-      springK = 4.6; dampK = 2.5; maxHeliSpd = Math.max(76.0, carSpdMs + 28.0);
+      springK = 4.6; maxHeliSpd = Math.max(84.0, carSpdMs + 30.0);
     } else if (flightMode === "lead_film") {
-      lateralSweep = -overtakeSide * (4.5 + Math.sin(flightTimer * 1.4) * 3.5);
-      forwardLead  = 31.0 + Math.sin(flightTimer * 0.9) * 5.0;
-      targetAlt    = 11.5 + Math.sin(flightTimer * 1.6) * 1.5;
+      lateralSweep = -overtakeSide * (4.5 + Math.sin(flightTimer * 1.4) * 3.0);
+      forwardLead  = 31.0 + Math.sin(flightTimer * 0.9) * 1.5;
+      targetAlt    = 11.5 + Math.sin(flightTimer * 1.6) * 1.2;
       minAltOffset = 10.0;
-      springK = 3.8; dampK = 2.3; maxHeliSpd = Math.max(72.0, carSpdMs + 20.0);
+      springK = 3.8; maxHeliSpd = Math.max(78.0, carSpdMs + 24.0);
     } else if (flightMode === "bank_away") {
       var bFrac = Math.min(1, flightTimer / 2.4);
       lateralSweep = -overtakeSide * (6.0 + bFrac * 24.0);
       forwardLead  = 30.0 - bFrac * 16.0;
       targetAlt    = 19.0 + bFrac * 14.0;
       minAltOffset = 11.0;
-      springK = 3.0; dampK = 2.2; maxHeliSpd = 68.0;
+      springK = 3.0; maxHeliSpd = Math.max(74.0, carSpdMs + 22.0);
     } else {
       lateralSweep = Math.sin(orbitPhase) * 18.0 + Math.cos(orbitPhase * 0.43) * 6.0;
       forwardLead  = 14.0 + Math.min(26.0, carSpdMs * 0.78);
@@ -510,10 +534,10 @@
     var tx, ty, tz;
     if (circuitHover) {
       tx = circuitHover.x; ty = circuitHover.y; tz = circuitHover.z;
-      springK = 2.8; dampK = 3.2; maxHeliSpd = 38.0;
+      springK = 2.8; maxHeliSpd = 38.0;
     } else {
-      tx = phys.pos.x + sinH * forwardLead + rightX * lateralSweep;
-      tz = phys.pos.z + cosH * forwardLead + rightZ * lateralSweep;
+      tx = phys.pos.x + refFwdX * forwardLead + rightX * lateralSweep;
+      tz = phys.pos.z + refFwdZ * forwardLead + rightZ * lateralSweep;
       ty = Math.max(phys.pos.y + minAltOffset, baseGroundY + targetAlt);
     }
 
@@ -524,9 +548,14 @@
     }
 
     prevHeliVel.copy(heliVel);
-    var ax = (tx - heliPos.x) * springK - heliVel.x * dampK;
-    var ay = (ty - heliPos.y) * 3.40    - heliVel.y * 2.50;
-    var az = (tz - heliPos.z) * springK - heliVel.z * dampK;
+    // Amortiguamiento crítico sobre velocidad relativa (elimina el atraso v/k y el rebote adelante/atrás!)
+    var dampK = 2.0 * Math.sqrt(springK);
+    var dampY = 2.0 * Math.sqrt(3.40);
+    var tvx = circuitHover ? 0.0 : refVelX;
+    var tvz = circuitHover ? 0.0 : refVelZ;
+    var ax = (tx - heliPos.x) * springK - (heliVel.x - tvx) * dampK;
+    var ay = (ty - heliPos.y) * 3.40    - heliVel.y * dampY;
+    var az = (tz - heliPos.z) * springK - (heliVel.z - tvz) * dampK;
 
     heliVel.x += ax * dt;
     heliVel.y += ay * dt;
@@ -542,7 +571,7 @@
     //  * Al pasar cerca de árboles -> ráfaga de HOJAS cayendo y remolineando con el color real de cada árbol!
     //  * Al pasar bajo sobre pasto / tierra / nieve -> remolino de polvo, tierra, briznas de pasto o nieve!
     if (!inTun && window.CMR.ParticlesHD && window.CMR.ParticlesHD.spawnPuff && window.CMR.ParticlesHD.spawnChip) {
-      washTimer -= dt;
+      washTimer -= rawDt;
       if (washTimer <= 0) {
         var engCtxW = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
         var trkW = engCtxW ? engCtxW.track : null;
@@ -648,7 +677,7 @@
     var dyaw = targetYaw - heliYaw;
     while (dyaw >  Math.PI) dyaw -= Math.PI * 2;
     while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-    heliYaw += dyaw * Math.min(1, dt * 3.0);
+    heliYaw += dyaw * (1.0 - Math.exp(-3.0 * dt));
 
     var hSin = Math.sin(heliYaw), hCos = Math.cos(heliYaw);
     var localFwdVel = heliVel.x * hSin + heliVel.z * hCos;
@@ -663,15 +692,17 @@
     // Roll inclina al costado en las curvas
     var targetRoll  = Math.max(-0.42, Math.min(0.42, -dyaw * 0.55 - localLatAcc * 0.015 - localLatVel * 0.008));
 
-    heliPitch += (targetPitch - heliPitch) * Math.min(1, dt * 4.5);
-    heliRoll  += (targetRoll  - heliRoll)  * Math.min(1, dt * 4.5);
+    var kAtt = 1.0 - Math.exp(-4.5 * dt);
+    heliPitch += (targetPitch - heliPitch) * kAtt;
+    heliRoll  += (targetRoll  - heliRoll)  * kAtt;
 
     heliRoot.rotation.order = "YXZ";
     heliRoot.rotation.set(heliPitch, heliYaw, heliRoll);
+    } // fin bloque simDt > 0
 
-    // 3. Rotores girando continuamente + cámara gimbal apuntando al auto
-    mainRotor.rotation.y += 26.0 * dt;
-    tailRotor.rotation.x += 44.0 * dt;
+    // 3. Rotores girando continuamente + cámara gimbal apuntando al auto (reloj visual rawDt)
+    mainRotor.rotation.y += 26.0 * rawDt;
+    tailRotor.rotation.x += 44.0 * rawDt;
 
     if (gimbalNode) {
       _tmpLook.copy(phys.pos);
@@ -679,7 +710,7 @@
     }
 
     // 4. Luz estroboscópica roja inferior doble pulso (sin luz blanca en cola ni nariz)
-    strobePhase = (strobePhase + dt) % 1.35;
+    strobePhase = (strobePhase + rawDt) % 1.35;
     var strobeOn = (strobePhase < 0.09) || (strobePhase > 0.20 && strobePhase < 0.29);
     strobeMesh.material.color.setHex(strobeOn ? 0xff3b3b : 0x450a0a);
     strobeSprite.visible = strobeOn;
@@ -725,7 +756,8 @@
   window.CMR.Events.on("engine:ready", function (ctx) {
     if (ctx && ctx.scene) buildHelicopter(ctx.scene);
   });
-  window.CMR.Events.on("stage:loaded", function () {
+  window.CMR.Events.on("stage:loaded", function (data) {
+    if (data && data.preserved && initialized) return;
     var ctx = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
     if (ctx && ctx.physics) snapNearCar(ctx.physics);
   });

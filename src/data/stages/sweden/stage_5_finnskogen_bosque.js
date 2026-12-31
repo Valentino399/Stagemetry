@@ -13,7 +13,7 @@ if (window.CMR && window.CMR.Registry) {
   "surface": "snow",
   "deepForest": true,
   "biome": "deep_boreal_woods",
-  "baseHalfWidth": 4.95,
+  "baseHalfWidth": 3.9,
   "icePatches": [
     {
       "u": 0.21,
@@ -29,78 +29,106 @@ if (window.CMR && window.CMR.Registry) {
     }
   ],
   "targetTimes": {
-    "gold": 152,
-    "silver": 175,
-    "bronze": 204
+    "gold": 173,
+    "silver": 199,
+    "bronze": 233
   },
   "seed": 215,
   "segments": [
     {
       "type": "straight",
-      "length": 195,
-      "turn": 8,
+      "length": 149,
+      "turn": 0,
+      "dy": -0.4,
+      "wander": 1.2,
+      "width": 8.2,
+      "forest": 2.73,
+      "rutDepth": 0.49,
+      "gripVar": 0.91
+    },
+    {
+      "type": "chicane",
+      "length": 171,
+      "side": 1,
+      "turn": 11,
       "dy": 2.2,
-      "wander": 2.0,
-      "width": 10.2,
-      "forest": 2.5
-    },
-    {
-      "type": "curve",
-      "length": 310,
-      "turn": -46,
-      "dy": 3.4,
-      "width": 9.6,
-      "tightens": true,
-      "camber": 3.2,
-      "forest": 2.6
-    },
-    {
-      "type": "crest",
-      "length": 300,
-      "turn": 14,
-      "dy": 2.6,
-      "width": 10.0,
-      "crest": 5.4,
-      "crestPos": 0.48,
-      "forest": 2.5
+      "width": 7.27,
+      "forest": 2.78,
+      "rutDepth": 0.37,
+      "valley": -1
     },
     {
       "type": "compound",
-      "length": 470,
-      "dy": -2.8,
-      "forest": 2.6,
-      "undulation": 0.58,
+      "length": 385,
+      "dy": -2.2,
       "parts": [
         {
-          "frac": 0.34,
-          "turn": 38,
-          "width": 9.8,
-          "tightens": true
-        },
-        {
           "frac": 0.32,
-          "turn": -34,
-          "width": 9.8
+          "turn": -57,
+          "width": 8.19
         },
         {
-          "frac": 0.34,
-          "turn": 30,
-          "width": 10.0,
-          "opens": true
+          "frac": 0.38,
+          "turn": 59,
+          "width": 8.27
+        },
+        {
+          "frac": 0.29,
+          "turn": -55,
+          "width": 7.43,
+          "tightens": true,
+          "camber": 0.8
         }
-      ]
+      ],
+      "forest": 2.64,
+      "rutDepth": 0.45
     },
     {
-      "type": "real_hairpin",
-      "length": 220,
-      "angle": 124,
-      "side": -1,
-      "dy": 3.6,
-      "width": 9.2,
-      "apexPos": 0.5,
-      "apexWiden": 2.0,
-      "camber": 3.6,
-      "forest": 2.5
+      "type": "curve",
+      "length": 139,
+      "turn": 88,
+      "dy": 0.1,
+      "width": 7.39,
+      "entry": 0.2,
+      "exit": 0.21,
+      "camber": -0.8,
+      "forest": 2.44,
+      "rutDepth": 0.49,
+      "valley": 1
+    },
+    {
+      "type": "jump",
+      "length": 240,
+      "turn": -6,
+      "dy": -3.4,
+      "crest": 5.3,
+      "crestPos": 0.5,
+      "width": 7.47,
+      "forest": 2.87,
+      "rutDepth": 0.4,
+      "gripVar": 0.96,
+      "valley": 1
+    },
+    {
+      "type": "compound",
+      "length": 330,
+      "dy": -2.5,
+      "parts": [
+        {
+          "frac": 0.51,
+          "turn": -60,
+          "width": 7.55
+        },
+        {
+          "frac": 0.5,
+          "turn": 55,
+          "width": 8.38,
+          "camber": 2.8
+        }
+      ],
+      "forest": 2.75,
+      "rutDepth": 0.39,
+      "gripVar": 0.88
     },
     {
       "type": "bridge",
@@ -112,28 +140,64 @@ if (window.CMR && window.CMR.Registry) {
       "accentColor": 4666148
     },
     {
-      "type": "curve",
-      "length": 310,
-      "turn": 48,
-      "dy": -3.2,
-      "width": 9.6,
-      "camber": -3.4,
-      "forest": 2.6
+      "type": "compound",
+      "length": 442,
+      "dy": 0.4,
+      "parts": [
+        {
+          "frac": 0.36,
+          "turn": -52,
+          "width": 7.28,
+          "opens": true
+        },
+        {
+          "frac": 0.34,
+          "turn": 63,
+          "width": 8.35,
+          "camber": 2.4
+        },
+        {
+          "frac": 0.31,
+          "turn": -56,
+          "width": 8.14
+        }
+      ],
+      "forest": 2.81,
+      "rutDepth": 0.48,
+      "gripVar": 0.91
     },
     {
-      "type": "crest",
-      "length": 320,
-      "turn": -12,
-      "dy": 2.8,
-      "width": 10.0,
-      "crest": 6.0,
-      "crestPos": 0.46,
-      "forest": 2.5
+      "type": "curve",
+      "length": 124,
+      "turn": 56,
+      "dy": 0.3,
+      "width": 7.6,
+      "entry": 0.2,
+      "exit": 0.27,
+      "tightens": true,
+      "forest": 2.41,
+      "rutDepth": 0.37,
+      "gripVar": 0.86,
+      "valley": 1
+    },
+    {
+      "type": "curve",
+      "length": 148,
+      "turn": -84,
+      "dy": 4.0,
+      "width": 8.05,
+      "entry": 0.27,
+      "exit": 0.28,
+      "tightens": true,
+      "camber": 0.1,
+      "forest": 2.73,
+      "rutDepth": 0.42,
+      "gripVar": 0.9
     },
     {
       "type": "tunnel",
       "length": 165,
-      "turn": 8,
+      "turn": 0,
       "dy": 1.0,
       "name": "TÚNEL ROCA BOREAL // 165M",
       "style": "raw_rock",
@@ -141,70 +205,111 @@ if (window.CMR && window.CMR.Registry) {
       "icicles": true
     },
     {
+      "type": "curve",
+      "length": 158,
+      "turn": 83,
+      "dy": -1.3,
+      "width": 7.34,
+      "entry": 0.21,
+      "exit": 0.29,
+      "forest": 2.64,
+      "rutDepth": 0.46,
+      "gripVar": 0.96
+    },
+    {
+      "type": "chicane",
+      "length": 168,
+      "side": -1,
+      "turn": -3,
+      "dy": 2.0,
+      "width": 7.83,
+      "forest": 2.37,
+      "rutDepth": 0.35,
+      "valley": 1
+    },
+    {
       "type": "compound",
-      "length": 490,
-      "dy": -3.2,
-      "forest": 2.6,
-      "undulation": 0.56,
+      "length": 448,
+      "dy": 1.7,
       "parts": [
         {
-          "frac": 0.35,
-          "turn": -42,
-          "width": 9.6,
+          "frac": 0.31,
+          "turn": -70,
+          "width": 7.19,
           "tightens": true
         },
         {
-          "frac": 0.32,
-          "turn": 36,
-          "width": 9.8
+          "frac": 0.38,
+          "turn": 74,
+          "width": 7.82
         },
         {
-          "frac": 0.33,
-          "turn": -28,
-          "width": 10.2,
-          "opens": true
+          "frac": 0.32,
+          "turn": -67,
+          "width": 7.2
         }
-      ]
-    },
-    {
-      "type": "real_hairpin",
-      "length": 220,
-      "angle": 120,
-      "side": 1,
-      "dy": -2.6,
-      "width": 9.2,
-      "apexPos": 0.5,
-      "apexWiden": 2.0,
-      "camber": -3.6,
-      "forest": 2.5
-    },
-    {
-      "type": "curve",
-      "length": 300,
-      "turn": -36,
-      "dy": 2.2,
-      "width": 9.8,
-      "opens": true,
-      "forest": 2.5
-    },
-    {
-      "type": "crest",
-      "length": 300,
-      "turn": 10,
-      "dy": -1.8,
-      "width": 10.2,
-      "crest": 5.0,
-      "crestPos": 0.5,
-      "forest": 2.4
+      ],
+      "forest": 2.6,
+      "rutDepth": 0.37
     },
     {
       "type": "straight",
-      "length": 240,
-      "turn": -4,
-      "dy": -1.0,
-      "wander": 1.6,
-      "width": 10.4,
-      "forest": 2.3
+      "length": 148,
+      "turn": 0,
+      "dy": -0.8,
+      "wander": 0.6,
+      "width": 7.77,
+      "forest": 2.3,
+      "rutDepth": 0.4,
+      "gripVar": 0.96
+    },
+    {
+      "type": "real_hairpin",
+      "length": 149,
+      "angle": 152,
+      "side": 1,
+      "dy": -4.4,
+      "width": 6.82,
+      "apexPos": 0.45,
+      "apexWiden": 1.18,
+      "camber": 0.8,
+      "forest": 2.35,
+      "rutDepth": 0.4,
+      "gripVar": 0.94
+    },
+    {
+      "type": "straight",
+      "length": 120,
+      "turn": 0,
+      "dy": -5.6,
+      "width": 8.36,
+      "wander": 0.5,
+      "forest": 2.43,
+      "rutDepth": 0.4
+    },
+    {
+      "type": "real_hairpin",
+      "length": 148,
+      "angle": 156,
+      "side": -1,
+      "dy": -4.8,
+      "width": 7.64,
+      "apexPos": 0.44,
+      "apexWiden": 1.34,
+      "camber": 3.1,
+      "forest": 2.58,
+      "rutDepth": 0.44,
+      "gripVar": 0.91
+    },
+    {
+      "type": "curve",
+      "length": 208,
+      "turn": 21.2,
+      "dy": 1.5,
+      "width": 7.32,
+      "wander": 0,
+      "forest": 2.41,
+      "rutDepth": 0.41
     }
   ]
 });

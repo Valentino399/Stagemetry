@@ -172,12 +172,12 @@
   }
 
   var WEATHER_HAZE = {
-    day:      { color: 0xc5dff5, nearMix: 0.36, farMix: 0.62, lightMult: 1.00 },
-    sunset:   { color: 0xd98759, nearMix: 0.42, farMix: 0.68, lightMult: 0.95 },
+    day:      { color: 0xacc6de, nearMix: 0.38, farMix: 0.66, lightMult: 0.96 },
+    sunset:   { color: 0xc89a82, nearMix: 0.44, farMix: 0.70, lightMult: 0.88 },
     overcast: { color: 0xaab7c4, nearMix: 0.48, farMix: 0.74, lightMult: 0.84 },
     rain:     { color: 0x5c6d7f, nearMix: 0.54, farMix: 0.78, lightMult: 0.72 },
     snowfall: { color: 0xc0d6e8, nearMix: 0.48, farMix: 0.74, lightMult: 0.92 },
-    night:    { color: 0x081020, nearMix: 0.54, farMix: 0.82, lightMult: 0.22 }
+    night:    { color: 0x060b16, nearMix: 0.50, farMix: 0.78, lightMult: 0.22 }
   };
 
   function buildMountainRingGeo(radius, maxH, segs, cfg, seedOffset, isFar) {
@@ -372,7 +372,7 @@
     var hz = WEATHER_HAZE[weatherId] || WEATHER_HAZE[wH ? wH.time : "day"] || WEATHER_HAZE.day;
     var fogHex = (overrideFogHex !== undefined && overrideFogHex !== null) ? overrideFogHex : (wH ? wH.fogColor : hz.color);
     if ((overrideFogHex === undefined || overrideFogHex === null) && window.CMR.PlaceLight && activeBiome) {
-      var plRes = window.CMR.PlaceLight.resolveLight(activeBiome, weatherId, { fogColor: fogHex, fogDensity: wH ? wH.fogDensity : 0.0019, hemiGround: 0x4a4538, sunIntensity: 1.6, exposure: 1.04 }, 0xfff0cc);
+      var plRes = window.CMR.PlaceLight.resolveLight(activeBiome, weatherId, { fogColor: fogHex, fogDensity: wH ? wH.fogDensity : 0.0024, hemiGround: 0x3b3126, sunIntensity: 2.15, exposure: 0.90 }, 0xfff0cc);
       if (plRes && plRes.fogColor !== undefined) fogHex = plRes.fogColor;
     }
     var snowCov = (wH ? wH.surfaceMode === "snow" : weatherId === "snowfall") ? 0.88 : 0.0;
@@ -414,7 +414,7 @@
       u.uFogColor.value.setHex(fogHex);
       u.uFogDensity.value = fogDens;
       u.uSunDir.value.copy(sunDir);
-      u.uSkyColor.value.setHex(hz.color);
+      u.uSkyColor.value.setHex(fogHex);
       u.uSunSpec.value = (wH && (wH.precip !== "none" || wH.cond === "overcast" || wH.cond === "fog")) ? 0.30 : (isNightH ? 0.55 : 1.0);
     }
   }

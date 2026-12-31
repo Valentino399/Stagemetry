@@ -284,7 +284,7 @@
         window.CMR.CrowdRig.setNightTint(animState.crowdLayer, isNight);
         window.CMR.CrowdRig.setNightTint(animState.standCrowdLayer, isNight);
       }
-      var haloOp = isNight ? 0.72 : (isDusk ? 0.34 : 0.0);
+      var haloOp = isNight ? 0.56 : (isDusk ? 0.26 : 0.0);
       for (var hi = 0; hi < animState.lampHalos.length; hi++) {
         animState.lampHalos[hi].material.opacity = haloOp;
         animState.lampHalos[hi].visible = haloOp > 0.01;
@@ -297,7 +297,7 @@
           animState.lampBeamMatMain.uniforms.uOpacity.value = isNight ? 0.12 : (isDusk ? 0.055 : (isFoggy ? 0.04 : 0.0));
         }
         if (animState.lampBeamMatPerim) {
-          animState.lampBeamMatPerim.uniforms.uOpacity.value = isNight ? 0.28 : (isDusk ? 0.12 : (isFoggy ? 0.08 : 0.0));
+          animState.lampBeamMatPerim.uniforms.uOpacity.value = isNight ? 0.20 : (isDusk ? 0.09 : (isFoggy ? 0.06 : 0.0));
         }
       }
       if (animState.groundPoolMain && animState.groundPoolMatMain) {
@@ -308,7 +308,7 @@
       if (animState.groundPoolPerim && animState.groundPoolMatPerim) {
         var gppOn = isNight || isDusk || !!(wObjC && (wObjC.precip !== "none" || wObjC.cond === "fog"));
         animState.groundPoolPerim.visible = gppOn;
-        animState.groundPoolMatPerim.opacity = isNight ? 0.62 : (isDusk ? 0.28 : (gppOn ? 0.18 : 0.0));
+        animState.groundPoolMatPerim.opacity = isNight ? 0.44 : (isDusk ? 0.22 : (gppOn ? 0.14 : 0.0));
       }
       animState.lightPoolTick = 0;
       if (animState.warmGlowMat) {
