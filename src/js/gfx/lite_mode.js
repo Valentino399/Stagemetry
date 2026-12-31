@@ -33,15 +33,10 @@
 
   function applyLights(scene) {
     if (!scene) return 0;
-    var decor = extra("decorLights");
-    var off = 0;
-    scene.traverse(function (o) {
-      if (!o.isLight || !o.userData || o.userData.liteOff === undefined) return;
-      var want = lightAllowed(!!o.userData.liteOff, decor);
-      if (o.visible !== want) o.visible = want;
-      if (!want) off++;
-    });
-    return off;
+    if (window.CMR.LightPool && window.CMR.LightPool.syncQuality) {
+      return window.CMR.LightPool.syncQuality();
+    }
+    return 0;
   }
 
   /* ---------- 2. Materiales simples ---------- */

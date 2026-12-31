@@ -718,7 +718,7 @@
   }
 
   function resolveContact(phys, hitX, hitZ, nx, nz, pen, obsType, obsItem) {
-    var clampedPen = Math.min(pen, 0.55);
+    var clampedPen = Math.min(pen, 1.35);
     phys.pos.x += nx * clampedPen;
     phys.pos.z += nz * clampedPen;
 
@@ -836,6 +836,7 @@
     }
   }
 
+  var _visitedObs = [];
   function queryAndResolve(phys, dt) {
     // 1. Interacción blanda + destrucción con bancos de nieve
     resolveSnowbanks(phys);
@@ -843,77 +844,98 @@
     // 1B. v5.40 — Objetos golpeables/derribables (carteles, conos, estacas, hitos)
     resolveBreakables(phys, dt);
 
-    // 2. Obstáculos rígidos (árboles, rocas, guardarraíles, paredes de túnel)
+    // 2. Obstáculos rígidos (árboles, rocas, guardarraíles, paredes de túnel) — hasta 2 pasadas para evitar traspasos a alta velocidad
     var sinH = Math.sin(phys.heading);
     var cosH = Math.cos(phys.heading);
-    var px = phys.pos.x;
-    var pz = phys.pos.z;
+    var vLen = phys.vel ? Math.hypot(phys.vel.x, phys.vel.z) : 0;
+    var fbNx = (vLen > 0.2) ? (-phys.vel.x / vLen) : -sinH;
+    var fbNz = (vLen > 0.2) ? (-phys.vel.z / vLen) : -cosH;
 
-    var cx = Math.floor(px / CELL);
-    var cz = Math.floor(pz / CELL);
+    for (var iter = 0; iter < 2; iter++) {
+      var anyHit = false;
+      var px = phys.pos.x;
+      var pz = phys.pos.z;
+      var cx = Math.floor(px / CELL);
+      var cz = Math.floor(pz / CELL);
+      _visitedObs.length = 0;
 
-    var visited = [];
+      for (var ox = -1; ox <= 1; ox++) {
+        for (var oz = -1; oz <= 1; oz++) {
+          var bucket = grid[cellKey(cx + ox, cz + oz)];
+          if (!bucket) continue;
 
-    for (var ox = -1; ox <= 1; ox++) {
-      for (var oz = -1; oz <= 1; oz++) {
-        var bucket = grid[cellKey(cx + ox, cz + oz)];
-        if (!bucket) continue;
+          for (var b = 0; b < bucket.length; b++) {
+            var obs = bucket[b];
+            if (_visitedObs.indexOf(obs) >= 0) continue;
+            _visitedObs.push(obs);
 
-        for (var b = 0; b < bucket.length; b++) {
-          var obs = bucket[b];
-          if (visited.indexOf(obs) >= 0) continue;
-          visited.push(obs);
+            // Seleccionar el contacto más profundo por obstáculo en este substep (evita 3x impulso simultáneo!)
+            var bestPen = 0, bestHx = 0, bestHz = 0, bestNx = 0, bestNz = 0;
+            for (var s = 0; s < _carSpheres.length; s++) {
+              var sp = _carSpheres[s];
+              var sx = phys.pos.x + sinH * sp.offZ;
+              var sz = phys.pos.z + cosH * sp.offZ;
 
-          // Seleccionar el contacto más profundo por obstáculo en este substep (evita 3x impulso simultáneo!)
-          var bestPen = 0, bestHx = 0, bestHz = 0, bestNx = 0, bestNz = 0;
-          for (var s = 0; s < _carSpheres.length; s++) {
-            var sp = _carSpheres[s];
-            var sx = phys.pos.x + sinH * sp.offZ;
-            var sz = phys.pos.z + cosH * sp.offZ;
-
-            if (obs.kind === "circle") {
-              var dx = sx - obs.x;
-              var dz = sz - obs.z;
-              var minDist = sp.radius + obs.r;
-              var d2 = dx * dx + dz * dz;
-              if (d2 < minDist * minDist && d2 > 1e-8) {
-                var d = Math.sqrt(d2);
-                var pen = minDist - d;
-                if (pen > bestPen) {
-                  bestPen = pen;
-                  bestNx = dx / d; bestNz = dz / d;
-                  bestHx = obs.x + bestNx * obs.r; bestHz = obs.z + bestNz * obs.r;
+              if (obs.kind === "circle") {
+                var dx = sx - obs.x;
+                var dz = sz - obs.z;
+                var minDist = sp.radius + obs.r;
+                var d2 = dx * dx + dz * dz;
+                if (d2 < minDist * minDist) {
+                  var d, nxC, nzC;
+                  if (d2 > 1e-8) {
+                    d = Math.sqrt(d2);
+                    nxC = dx / d; nzC = dz / d;
+                  } else {
+                    d = 0;
+                    nxC = fbNx; nzC = fbNz;
+                  }
+                  var pen = minDist - d;
+                  if (pen > bestPen) {
+                    bestPen = pen;
+                    bestNx = nxC; bestNz = nzC;
+                    bestHx = obs.x + bestNx * obs.r; bestHz = obs.z + bestNz * obs.r;
+                  }
                 }
-              }
-            } else if (obs.kind === "segment") {
-              var abx = obs.x2 - obs.x1;
-              var abz = obs.z2 - obs.z1;
-              var len2 = abx * abx + abz * abz + 1e-6;
-              var t = ((sx - obs.x1) * abx + (sz - obs.z1) * abz) / len2;
-              if (t < 0) t = 0;
-              else if (t > 1) t = 1;
-              var qx = obs.x1 + abx * t;
-              var qz = obs.z1 + abz * t;
-              var dx2 = sx - qx;
-              var dz2 = sz - qz;
-              var minD = sp.radius + obs.r;
-              var d2s = dx2 * dx2 + dz2 * dz2;
-              if (d2s < minD * minD && d2s > 1e-8) {
-                var ds = Math.sqrt(d2s);
-                var pen2 = minD - ds;
-                if (pen2 > bestPen) {
-                  bestPen = pen2;
-                  bestNx = dx2 / ds; bestNz = dz2 / ds;
-                  bestHx = qx; bestHz = qz;
+              } else if (obs.kind === "segment") {
+                var abx = obs.x2 - obs.x1;
+                var abz = obs.z2 - obs.z1;
+                var len2 = abx * abx + abz * abz + 1e-6;
+                var t = ((sx - obs.x1) * abx + (sz - obs.z1) * abz) / len2;
+                if (t < 0) t = 0;
+                else if (t > 1) t = 1;
+                var qx = obs.x1 + abx * t;
+                var qz = obs.z1 + abz * t;
+                var dx2 = sx - qx;
+                var dz2 = sz - qz;
+                var minD = sp.radius + obs.r;
+                var d2s = dx2 * dx2 + dz2 * dz2;
+                if (d2s < minD * minD) {
+                  var ds, nxS, nzS;
+                  if (d2s > 1e-8) {
+                    ds = Math.sqrt(d2s);
+                    nxS = dx2 / ds; nzS = dz2 / ds;
+                  } else {
+                    ds = 0;
+                    nxS = fbNx; nzS = fbNz;
+                  }
+                  var pen2 = minD - ds;
+                  if (pen2 > bestPen) {
+                    bestPen = pen2;
+                    bestNx = nxS; bestNz = nzS;
+                    bestHx = qx; bestHz = qz;
+                  }
                 }
               }
             }
-          }
-          if (bestPen > 0) {
-            resolveContact(phys, bestHx, bestHz, bestNx, bestNz, bestPen, obs.type, obs);
+            if (bestPen > 0) {
+              anyHit = true;
+              resolveContact(phys, bestHx, bestHz, bestNx, bestNz, bestPen, obs.type, obs);
+            }
           }
         }
       }
+      if (!anyHit) break;
     }
   }
 

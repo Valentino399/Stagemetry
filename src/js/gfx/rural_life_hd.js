@@ -100,6 +100,7 @@
     ctx.fillStyle = isNarrowTarmac ? "#3f444c" : "#8c6e4b";
     ctx.fillRect(0, 0, 256, 256);
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
     texCache[key] = { map: tex, normalMap: null, normalScale: 0.6, roughness: 0.94, skirtHex: 0x5c6e3c };
@@ -116,6 +117,7 @@
       ctx.fillRect(x, 0, 32, 32);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.encoding = THREE.sRGBEncoding;
     texCache.tape = tex;
     return tex;
@@ -390,6 +392,7 @@
       dummy.position.set(mx, my + 0.44, mz);
       dummy.updateMatrix();
       rFenceRailMats.push(dummy.matrix.clone());
+      if (colWorldRef && colWorldRef.addSegment) colWorldRef.addSegment(x0, z0, x1, z1, 0.24, "wood");
     }
     var tapeMgr      = opts.tapeManager || null;
     var isWinter     = (country.id === "sweden") || (opts.defaultWeather === "snowfall");
@@ -1085,6 +1088,7 @@
         dummy.position.set(bthX, bthMax + 3.15, bthZ);
         dummy.rotation.set(0, bthYaw + Math.PI * 0.25, 0); dummy.updateMatrix();
         boothRoofMats.push(dummy.matrix.clone());
+        if (colWorldRef && colWorldRef.addCircle) colWorldRef.addCircle(bthX, bthZ, 1.95, "building");
         reserveClear(bthX, bthZ, 3.6, 6.0);
       }
 
@@ -1138,15 +1142,34 @@
       tpGeo.computeVertexNormals();
       group.add(new THREE.Mesh(tpGeo, new THREE.MeshStandardMaterial({ map: getSafetyTapeTex(), roughness: 0.65, side: THREE.DoubleSide })));
     }
+    var ruralCullList = [];
+    var ruralCullTick = 0;
+    function _makeRuralInst(geo, mat, mats, cat, slotMapOut) {
+      if (!mats || !mats.length) return null;
+      if (window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced) {
+        return window.CMR.SpatialChunks.chunkInstanced(geo, mat, mats, null, {
+          chunkSize: 340,
+          category: cat || "propSmall",
+          cullList: ruralCullList,
+          slotMapOut: slotMapOut || null
+        });
+      }
+      var im = new THREE.InstancedMesh(geo, mat, mats.length);
+      for (var ii = 0; ii < mats.length; ii++) {
+        im.setMatrixAt(ii, mats[ii]);
+        if (slotMapOut) slotMapOut[ii] = { mesh: im, index: ii };
+      }
+      im.frustumCulled = false;
+      return im;
+    }
     if (stakeMats.length > 0) {
-      var stInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.045, 1.15, 5), new THREE.MeshStandardMaterial({ color: 0xe62e2d, roughness: 0.6 }), stakeMats.length);
-      for (var st = 0; st < stakeMats.length; st++) stInst.setMatrixAt(st, stakeMats[st]);
-      stInst.frustumCulled = false;
-      group.add(stInst);
+      var rStSlots = [];
+      var stInst = _makeRuralInst(new THREE.CylinderGeometry(0.04, 0.045, 1.15, 5), new THREE.MeshStandardMaterial({ color: 0xe62e2d, roughness: 0.6 }), stakeMats, "propSmall", rStSlots);
+      if (stInst) group.add(stInst);
       if (colWorldRef && colWorldRef.addBreakable) {
         for (var stb = 0; stb < stakeMats.length; stb++) {
           var esR = stakeMats[stb].elements;
-          colWorldRef.addBreakable({ x: esR[12], y: esR[13] - 0.35, z: esR[14], radius: 0.24, type: "stake", parts: [{ mesh: stInst, index: stb }] });
+          colWorldRef.addBreakable({ x: esR[12], y: esR[13] - 0.35, z: esR[14], radius: 0.24, type: "stake", parts: [rStSlots[stb] || { mesh: stInst, index: stb }] });
         }
       }
     }
@@ -1156,9 +1179,9 @@
       bctx.fillStyle = "#d92620"; bctx.fillRect(0, 0, 64, 128);
       bctx.fillStyle = "#f4f6f8"; bctx.fillRect(0, 34, 64, 24); bctx.fillRect(0, 82, 64, 20);
       var bTex = new THREE.CanvasTexture(bc); bTex.encoding = THREE.sRGBEncoding;
-      var rBInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.35, 1.08, 10), new THREE.MeshLambertMaterial({ map: bTex }), rBarrelMats.length);
-      for (var rbI = 0; rbI < rBarrelMats.length; rbI++) rBInst.setMatrixAt(rbI, rBarrelMats[rbI]);
-      rBInst.frustumCulled = false; group.add(rBInst);
+      if (bTex) { bTex.userData = bTex.userData || {}; bTex.userData.keepShared = true; }
+      var rBInst = _makeRuralInst(new THREE.CylinderGeometry(0.35, 0.35, 1.08, 10), new THREE.MeshLambertMaterial({ map: bTex }), rBarrelMats, "propSmall");
+      if (rBInst) group.add(rBInst);
     }
     if (rBarricadeMats.length > 0) {
       var vc = document.createElement("canvas"); vc.width = 256; vc.height = 64;
@@ -1169,18 +1192,18 @@
         vctx.beginPath(); vctx.moveTo(vx, 64); vctx.lineTo(vx + 24, 64); vctx.lineTo(vx + 48, 0); vctx.lineTo(vx + 24, 0); vctx.closePath(); vctx.fill();
       }
       var vTex = new THREE.CanvasTexture(vc); vTex.encoding = THREE.sRGBEncoding;
-      var rVInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 0.54, 0.14), new THREE.MeshLambertMaterial({ map: vTex }), rBarricadeMats.length);
-      for (var rvI = 0; rvI < rBarricadeMats.length; rvI++) rVInst.setMatrixAt(rvI, rBarricadeMats[rvI]);
-      rVInst.frustumCulled = false; group.add(rVInst);
+      if (vTex) { vTex.userData = vTex.userData || {}; vTex.userData.keepShared = true; }
+      var rVInst = _makeRuralInst(new THREE.BoxGeometry(3.2, 0.54, 0.14), new THREE.MeshLambertMaterial({ map: vTex }), rBarricadeMats, "propSmall");
+      if (rVInst) group.add(rVInst);
     }
     if (rConeMats.length > 0) {
-      var rCInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.23, 0.68, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 }), rConeMats.length);
-      for (var rcI = 0; rcI < rConeMats.length; rcI++) rCInst.setMatrixAt(rcI, rConeMats[rcI]);
-      rCInst.frustumCulled = false; group.add(rCInst);
+      var rCSlots = [];
+      var rCInst = _makeRuralInst(new THREE.ConeGeometry(0.23, 0.68, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 }), rConeMats, "propSmall", rCSlots);
+      if (rCInst) group.add(rCInst);
       if (colWorldRef && colWorldRef.addBreakable) {
         for (var rcb = 0; rcb < rConeMats.length; rcb++) {
           var ecR = rConeMats[rcb].elements;
-          colWorldRef.addBreakable({ x: ecR[12], y: ecR[13] - 0.43, z: ecR[14], radius: 0.28, type: "cone", parts: [{ mesh: rCInst, index: rcb }] });
+          colWorldRef.addBreakable({ x: ecR[12], y: ecR[13] - 0.43, z: ecR[14], radius: 0.28, type: "cone", parts: [rCSlots[rcb] || { mesh: rCInst, index: rcb }] });
         }
       }
     }
@@ -1198,27 +1221,21 @@
     }
     if (rFencePostMats.length > 0) {
       var woodMat = new THREE.MeshLambertMaterial({ color: 0x6b4c32 });
-      var fpI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 1.12, 0.14), woodMat, rFencePostMats.length);
-      for (var fpi = 0; fpi < rFencePostMats.length; fpi++) fpI.setMatrixAt(fpi, rFencePostMats[fpi]);
-      fpI.frustumCulled = false; group.add(fpI);
+      var fpI = _makeRuralInst(new THREE.BoxGeometry(0.14, 1.12, 0.14), woodMat, rFencePostMats, "propSmall");
+      if (fpI) group.add(fpI);
     }
     if (rFenceRailMats.length > 0) {
       var railMatW = new THREE.MeshLambertMaterial({ color: 0x7d5a3b });
-      var frI = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.11, 1.0), railMatW, rFenceRailMats.length);
-      for (var fri = 0; fri < rFenceRailMats.length; fri++) frI.setMatrixAt(fri, rFenceRailMats[fri]);
-      frI.frustumCulled = false; group.add(frI);
+      var frI = _makeRuralInst(new THREE.BoxGeometry(0.08, 0.11, 1.0), railMatW, rFenceRailMats, "propSmall");
+      if (frI) group.add(frI);
     }
     if (boothBaseMats.length > 0) {
-      var bFndI  = new THREE.InstancedMesh(new THREE.BoxGeometry(3.6, 5.0, 3.0), new THREE.MeshStandardMaterial({ map: ruralBldgTex ? ruralBldgTex.foundationMap : null, color: ruralBldgTex ? 0xffffff : 0x5c5b57, roughness: 0.94 }), boothFoundMats.length);
-      var bBaseI = new THREE.InstancedMesh(new THREE.BoxGeometry(3.4, 2.9, 2.8), new THREE.MeshStandardMaterial({ map: ruralBldgTex ? ruralBldgTex.wallMap : null, color: 0xffffff, roughness: 0.88 }), boothBaseMats.length);
-      var bRoofI = new THREE.InstancedMesh(new THREE.ConeGeometry(2.85, 1.15, 4), new THREE.MeshStandardMaterial({ map: ruralBldgTex ? ruralBldgTex.roofMap : null, color: ruralBldgTex ? 0xffffff : 0x3b4452, roughness: 0.86 }), boothRoofMats.length);
-      for (var bbi = 0; bbi < boothBaseMats.length; bbi++) {
-        bFndI.setMatrixAt(bbi, boothFoundMats[bbi]);
-        bBaseI.setMatrixAt(bbi, boothBaseMats[bbi]);
-        bRoofI.setMatrixAt(bbi, boothRoofMats[bbi]);
-      }
-      bFndI.frustumCulled = false; bBaseI.frustumCulled = false; bRoofI.frustumCulled = false;
-      group.add(bFndI, bBaseI, bRoofI);
+      var bFndI  = _makeRuralInst(new THREE.BoxGeometry(3.6, 5.0, 3.0), new THREE.MeshStandardMaterial({ map: ruralBldgTex ? ruralBldgTex.foundationMap : null, color: ruralBldgTex ? 0xffffff : 0x5c5b57, roughness: 0.94 }), boothFoundMats, "scenery");
+      var bBaseI = _makeRuralInst(new THREE.BoxGeometry(3.4, 2.9, 2.8), new THREE.MeshStandardMaterial({ map: ruralBldgTex ? ruralBldgTex.wallMap : null, color: 0xffffff, roughness: 0.88 }), boothBaseMats, "scenery");
+      var bRoofI = _makeRuralInst(new THREE.ConeGeometry(2.85, 1.15, 4), new THREE.MeshStandardMaterial({ map: ruralBldgTex ? ruralBldgTex.roofMap : null, color: ruralBldgTex ? 0xffffff : 0x3b4452, roughness: 0.86 }), boothRoofMats, "scenery");
+      if (bFndI) group.add(bFndI);
+      if (bBaseI) group.add(bBaseI);
+      if (bRoofI) group.add(bRoofI);
     }
 
     // --------------------------------------------------------
@@ -1304,19 +1321,21 @@
       }
     }
 
-    function sampleSideRoadPos(c, lat) {
+    function sampleSideRoadPos(c, lat, out) {
       var f = Math.max(0, Math.min(1, (lat - c.startLat) / (c.endLat - c.startLat)));
       var bend = Math.sin(f * Math.PI * 1.35) * 6.5 * (c.side > 0 ? 1 : -1) * Math.min(1.0, f * 3.5);
       var x = c.anchor.x + c.dirX * lat + c.perpX * bend;
       var z = c.anchor.z + c.dirZ * lat + c.perpZ * bend;
       var y = getElevationAt(x, z) + 0.09;
+      if (out) { out.x = x; out.y = y; out.z = z; return out; }
       return { x: x, y: y, z: z };
     }
+    var _srP0 = { x: 0, y: 0, z: 0 }, _srP1 = { x: 0, y: 0, z: 0 };
 
     for (var ic = 0; ic < civilianCars.length; ic++) {
       var c0 = civilianCars[ic];
-      var p0 = sampleSideRoadPos(c0, c0.curLat);
-      var p1 = sampleSideRoadPos(c0, c0.curLat - 1.5);
+      var p0 = sampleSideRoadPos(c0, c0.curLat, _srP0);
+      var p1 = sampleSideRoadPos(c0, c0.curLat - 1.5, _srP1);
       c0.actor.root.position.set(p0.x, p0.y, p0.z);
       c0.actor.root.rotation.order = "YXZ";
       c0.actor.root.rotation.y = Math.atan2(p1.x - p0.x, p1.z - p0.z);
@@ -1331,6 +1350,10 @@
       if (!phys) return;
       var stepDt = Math.min(0.05, dt || 0.016);
       animT += stepDt;
+      ruralCullTick++;
+      if (ruralCullList.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks && ruralCullTick % 3 === 0) {
+        window.CMR.SpatialChunks.cullChunks(ruralCullList, phys);
+      }
       var px = phys.pos.x, pz = phys.pos.z;
       var carLoud = ((phys.rpm || 0) > 4200 || (phys.speedKmh || 0) > 55);
 
@@ -1412,8 +1435,8 @@
 
         c.actor.brakeMat.color.setHex(braking ? 0xff2828 : 0x551010);
 
-        var curP = sampleSideRoadPos(c, c.curLat);
-        var aheadP = sampleSideRoadPos(c, c.curLat - 1.6);
+        var curP = sampleSideRoadPos(c, c.curLat, _srP0);
+        var aheadP = sampleSideRoadPos(c, c.curLat - 1.6, _srP1);
         c.actor.root.position.set(curP.x, curP.y, curP.z);
         c.actor.root.rotation.order = "YXZ";
         c.actor.root.rotation.y = Math.atan2(aheadP.x - curP.x, aheadP.z - curP.z);
@@ -1507,6 +1530,11 @@
     return {
       update: update,
       setWeather: setWeather,
+      cullForCamera: function (cam) {
+        if (ruralCullList.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks) {
+          window.CMR.SpatialChunks.cullChunks(ruralCullList, null, cam);
+        }
+      },
       stats: {
         parallelRoads: parallelRoads.length,
         parallelCars: parallelCars.length,

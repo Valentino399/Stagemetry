@@ -57,19 +57,19 @@
     scene.add(skidMesh);
   }
 
-  function pushSkidQuad(aL, aR, bL, bR, r, g, b) {
+  function pushSkidQuad(aLx, aLy, aLz, aRx, aRy, aRz, bLx, bLy, bLz, bRx, bRy, bRz, r, g, b) {
     var base = quadCursor * 18; // 6 vértices * 3 floats
     quadCursor = (quadCursor + 1) % MAX_QUADS;
 
     // Triángulo 1: aL, aR, bL
-    posArr[base + 0] = aL[0]; posArr[base + 1] = aL[1]; posArr[base + 2] = aL[2];
-    posArr[base + 3] = aR[0]; posArr[base + 4] = aR[1]; posArr[base + 5] = aR[2];
-    posArr[base + 6] = bL[0]; posArr[base + 7] = bL[1]; posArr[base + 8] = bL[2];
+    posArr[base + 0] = aLx; posArr[base + 1] = aLy; posArr[base + 2] = aLz;
+    posArr[base + 3] = aRx; posArr[base + 4] = aRy; posArr[base + 5] = aRz;
+    posArr[base + 6] = bLx; posArr[base + 7] = bLy; posArr[base + 8] = bLz;
 
     // Triángulo 2: aR, bR, bL
-    posArr[base + 9]  = aR[0]; posArr[base + 10] = aR[1]; posArr[base + 11] = aR[2];
-    posArr[base + 12] = bR[0]; posArr[base + 13] = bR[1]; posArr[base + 14] = bR[2];
-    posArr[base + 15] = bL[0]; posArr[base + 16] = bL[1]; posArr[base + 17] = bL[2];
+    posArr[base + 9]  = aRx; posArr[base + 10] = aRy; posArr[base + 11] = aRz;
+    posArr[base + 12] = bRx; posArr[base + 13] = bRy; posArr[base + 14] = bRz;
+    posArr[base + 15] = bLx; posArr[base + 16] = bLy; posArr[base + 17] = bLz;
 
     for (var k = 0; k < 6; k++) {
       colArr[base + k * 3]     = r;
@@ -153,8 +153,8 @@
       }
 
       pushSkidQuad(
-        [pc.lx, pc.ly, pc.lz], [pc.rx, pc.ry, pc.rz],
-        [lx, cy, lz], [rx, cy, rz],
+        pc.lx, pc.ly, pc.lz, pc.rx, pc.ry, pc.rz,
+        lx, cy, lz, rx, cy, rz,
         r, g, b
       );
       dirty = true;

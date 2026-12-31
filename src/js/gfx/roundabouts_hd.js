@@ -71,6 +71,7 @@
       for (var y = 16; y < 512; y += 64) ctx.fillRect(256, y, 8, 34);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
@@ -97,6 +98,7 @@
       ctx.fillRect(132, y, 6, 28); ctx.fillRect(374, y, 6, 28);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.anisotropy = 4;
@@ -118,6 +120,7 @@
       ctx.fillRect(x + 30, 0, 2, 32);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
     texCache[key] = tex;
@@ -138,6 +141,7 @@
       ctx.fillRect(x + 30, 0, 2, 32);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
     texCache[key] = tex;
@@ -151,6 +155,7 @@
     ctx.fillStyle = "#d92620"; ctx.fillRect(0, 0, 64, 128);
     ctx.fillStyle = "#f4f6f8"; ctx.fillRect(0, 34, 64, 24); ctx.fillRect(0, 82, 64, 20);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_barrel = tex;
     return tex;
   }
@@ -166,6 +171,7 @@
     }
     ctx.strokeStyle = "#181c22"; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 252, 60);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_barricade = tex;
     return tex;
   }
@@ -179,6 +185,7 @@
       ctx.fillRect(x, 0, 32, 16);
     }
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.repeat.set(5, 1);
     texCache.rb_tape = tex;
@@ -199,6 +206,7 @@
     }
     ctx.strokeStyle = "#181c22"; ctx.lineWidth = 6; ctx.strokeRect(3, 3, 250, 122);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_chev = tex;
     return tex;
   }
@@ -213,6 +221,7 @@
     ctx.lineWidth = 6; ctx.strokeStyle = "#ffffff"; ctx.stroke();
     ctx.fillStyle = "#ffffff"; ctx.fillRect(24, 53, 80, 22);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_noentry = tex;
     return tex;
   }
@@ -241,6 +250,7 @@
       ctx.closePath(); ctx.fill();
     }
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_bluesign = tex;
     return tex;
   }
@@ -267,6 +277,7 @@
     ctx.lineTo(196, 28); ctx.lineTo(196, 44); ctx.lineTo(214, 44);
     ctx.lineTo(214, 54); ctx.closePath(); ctx.fill();
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache[key] = tex;
     return tex;
   }
@@ -282,6 +293,7 @@
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(text, 128, 29);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache[key] = tex;
     return tex;
   }
@@ -294,6 +306,7 @@
     ctx.fillStyle = "rgba(244,246,248,0.88)";
     for (var x = 12; x < 248; x += 36) ctx.fillRect(x, 6, 20, 52);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_zebra = tex;
     return tex;
   }
@@ -310,6 +323,7 @@
       ctx.closePath(); ctx.fill();
     }
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_yield = tex;
     return tex;
   }
@@ -328,6 +342,7 @@
       ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
     }
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     texCache[key] = tex;
     return tex;
@@ -344,6 +359,7 @@
     ctx.lineTo(40, 116); ctx.lineTo(24, 116); ctx.lineTo(24, 48);
     ctx.lineTo(10, 48); ctx.closePath(); ctx.fill();
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_larrow = tex;
     return tex;
   }
@@ -356,20 +372,25 @@
     ctx.fillStyle = "#dc2626"; ctx.fillRect(0, 14, 32, 24);
     ctx.fillStyle = "#1e293b"; ctx.fillRect(0, 48, 32, 10);
     var tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     texCache.rb_delin = tex;
     return tex;
   }
 
-  function makeInst(geo, mat, mats, cols) {
+  function makeInst(geo, mat, mats, cols, opts) {
     if (!mats || !mats.length) return null;
+    if (opts && opts.cullList && window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced) {
+      return window.CMR.SpatialChunks.chunkInstanced(geo, mat, mats, cols, opts);
+    }
     var im = new THREE.InstancedMesh(geo, mat, mats.length);
-    var tmpC = new THREE.Color();
+    var tmpC = cols ? new THREE.Color() : null;
     for (var i = 0; i < mats.length; i++) {
       im.setMatrixAt(i, mats[i]);
       if (cols && cols[i] !== undefined) {
         tmpC.setHex(cols[i]);
         im.setColorAt(i, tmpC);
       }
+      if (opts && opts.slotMapOut) opts.slotMapOut[i] = { mesh: im, index: i };
     }
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
@@ -449,6 +470,7 @@
       houseWallMats.push(dummy.matrix.clone());
       dummy.position.set(hx, baseY + 5.60, hz); dummy.rotation.set(0, hYaw + Math.PI * 0.25, 0); dummy.updateMatrix();
       houseRoofMats.push(dummy.matrix.clone());
+      if (colWorld && colWorld.addCircle) colWorld.addCircle(hx, hz, 3.9 * scXZ, "building");
       reserveClear(hx, hz, 7.2 * scXZ, 10.0 * scXZ);
       return true;
     }
@@ -1028,6 +1050,7 @@
                     dummy.scale.set(1, 1, lenFL + 0.08); dummy.up.set(0, 1, 0); dummy.lookAt(flx, fly + hR, flz); dummy.updateMatrix();
                     rbFenceRailMats.push(dummy.matrix.clone());
                   }
+                  if (colWorld && colWorld.addSegment) colWorld.addSegment(prevFL[0], prevFL[2], flx, flz, 0.24, "wood");
                 }
               }
               if (okFR && prevFR && !isTooCloseFn((prevFR[0] + frx) * 0.5, (prevFR[2] + frz) * 0.5, 0.8)) {
@@ -1041,6 +1064,7 @@
                     dummy.scale.set(1, 1, lenFR + 0.08); dummy.up.set(0, 1, 0); dummy.lookAt(frx, fry + hR2, frz); dummy.updateMatrix();
                     rbFenceRailMats.push(dummy.matrix.clone());
                   }
+                  if (colWorld && colWorld.addSegment) colWorld.addSegment(prevFR[0], prevFR[2], frx, frz, 0.24, "wood");
                 }
               }
               prevFL = okFL ? [flx, fly, flz] : null;
@@ -1055,6 +1079,7 @@
                 var pyU = getElevationAt(pxU, pzU);
                 dummy.position.set(pxU, pyU + 3.6, pzU); dummy.rotation.set(0, ap.yaw, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
                 rbUtilPoleMats.push(dummy.matrix.clone());
+                if (colWorld && colWorld.addCircle) colWorld.addCircle(pxU, pzU, 0.28, "post");
                 dummy.position.set(pxU, pyU + 6.9, pzU); dummy.updateMatrix();
                 rbUtilArmMats.push(dummy.matrix.clone());
                 var curTop = [pxU, pyU + 6.9, pzU, ap.rx, ap.rz];
@@ -1091,6 +1116,7 @@
                 treeTrunkMats.push(dummy.matrix.clone());
                 dummy.position.set(txR, tyR + 4.4 * trSc, tzR); dummy.scale.set(2.1 * trSc, 1.7 * trSc, 2.1 * trSc); dummy.updateMatrix();
                 treeCanopyMats.push(dummy.matrix.clone());
+                if (colWorld && colWorld.addCircle) colWorld.addCircle(txR, tzR, 0.36 * trSc, "tree");
               }
             }
           }
@@ -1246,10 +1272,12 @@
             if (qs % 2 === 0 && !isMobRB) {
               var brR = outerR + 0.65 + rand() * 0.85;
               var brSc = 0.28 + rand() * 0.24;
-              dummy.position.set(cx + s0 * brR, cy + 0.04, cz + c0 * brR);
+              var brX = cx + s0 * brR, brZ = cz + c0 * brR;
+              dummy.position.set(brX, cy + 0.04, brZ);
               dummy.rotation.set(rand(), t0, rand()); dummy.scale.set(brSc * 1.2, brSc * 0.7, brSc); dummy.updateMatrix();
               rockMats.push(dummy.matrix.clone());
               rockCols.push(rockPal[(qs + qi) % rockPal.length]);
+              if (colWorld && colWorld.addCircle) colWorld.addCircle(brX, brZ, Math.max(0.28, brSc * 0.95), "small_rock");
             }
             var fR = outerR + 3.6;
             var fxP = cx + s0 * fR, fzP = cz + c0 * fR;
@@ -1265,6 +1293,7 @@
                   dummy.scale.set(1, 1, fLen + 0.08); dummy.up.set(0, 1, 0); dummy.lookAt(fxP, fyP + hh, fzP); dummy.updateMatrix();
                   rbFenceRailMats.push(dummy.matrix.clone());
                 }
+                if (colWorld && colWorld.addSegment) colWorld.addSegment(prevFp[0], prevFp[2], fxP, fzP, 0.24, "wood");
               }
             }
             prevFp = [fxP, fyP, fzP];
@@ -1377,34 +1406,41 @@
       ? window.CMR.Textures.createBuildingTextureSet(country.id)
       : null;
 
+    var rbCullList = [];
+    var rbCullTick = 0;
+    var rbConeSlots = [], rbNoEntSlots = [], rbBlueSlots = [], rbPoleSlots = [];
+    var rbDelinSlots = [], rbChevBSlots = [], rbChevPSlots = [], rbMileSlots = [];
+    var _rbOptProp = function (slots) { return { chunkSize: 340, category: "propSmall", cullList: rbCullList, receiveShadow: true, slotMapOut: slots || null }; };
+    var _rbOptScn = { chunkSize: 340, category: "scenery", cullList: rbCullList, receiveShadow: true };
+
     var batches = [
-      makeInst(new THREE.CylinderGeometry(0.36, 0.36, 1.12, 10), new THREE.MeshLambertMaterial({ map: getBarrelTex() }), barrelMats, null),
-      makeInst(new THREE.BoxGeometry(3.4, 0.56, 0.14), new THREE.MeshLambertMaterial({ map: getBarricadeTex() }), barBoardMats, null),
-      makeInst(new THREE.BoxGeometry(0.14, 1.05, 0.42), new THREE.MeshLambertMaterial({ color: 0x3b424c }), barLegMats, null),
-      makeInst(new THREE.ConeGeometry(0.24, 0.72, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 }), coneMats, null),
-      makeInst(new THREE.PlaneGeometry(0.76, 0.76), new THREE.MeshBasicMaterial({ map: getNoEntryTex(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }), noEntryMats, null),
-      makeInst(new THREE.PlaneGeometry(0.76, 0.76), new THREE.MeshBasicMaterial({ map: getRoundaboutBlueSignTex(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }), blueSignMats, null),
-      makeInst(new THREE.CylinderGeometry(0.04, 0.045, 2.35, 5), new THREE.MeshLambertMaterial({ color: 0x7b828c }), poleMats, null),
-      makeInst(new THREE.BoxGeometry(0.12, 0.92, 0.08), new THREE.MeshLambertMaterial({ map: getDelineatorTex() }), delinMats, null),
-      makeInst(new THREE.CylinderGeometry(0.08, 0.09, 0.78, 6), new THREE.MeshLambertMaterial({ color: 0x334155 }), bollardMats, null),
-      makeInst(new THREE.BoxGeometry(2.05, 0.90, 0.09), new THREE.MeshLambertMaterial({ map: getChevronTex() }), chevBoardMats, null),
-      makeInst(new THREE.CylinderGeometry(0.06, 0.06, 1.95, 6), new THREE.MeshLambertMaterial({ color: 0x4b5563 }), chevPostMats, null),
-      makeInst(new THREE.BoxGeometry(8.5, 2.8, 6.5), new THREE.MeshStandardMaterial({ map: bldgTex ? bldgTex.foundationMap : null, normalMap: bldgTex ? bldgTex.foundationNormalMap : null, color: bldgTex ? 0xffffff : 0x5c5b57, roughness: 0.94 }), houseFoundMats, null),
-      makeInst(new THREE.BoxGeometry(8.2, 4.4, 6.2), new THREE.MeshStandardMaterial({ map: bldgTex ? bldgTex.wallMap : null, color: 0xffffff, roughness: 0.88 }), houseWallMats, null),
-      makeInst(new THREE.ConeGeometry(6.7, 2.8, 4), new THREE.MeshStandardMaterial({ map: bldgTex ? bldgTex.roofMap : null, color: bldgTex ? 0xffffff : 0x3b424c, roughness: 0.86 }), houseRoofMats, null),
-      makeInst(new THREE.DodecahedronGeometry(0.95, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), bushMats, bushCols),
-      makeInst(new THREE.DodecahedronGeometry(0.85, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), flowerMats, flowerCols),
-      makeInst(new THREE.DodecahedronGeometry(0.90, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), rockMats, rockCols),
-      makeInst(new THREE.CylinderGeometry(0.18, 0.28, 4.4, 6), new THREE.MeshLambertMaterial({ color: 0x6b4d32 }), treeTrunkMats, null),
-      makeInst(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshLambertMaterial({ color: 0x2f6829 }), treeCanopyMats, null),
-      makeInst(new THREE.CylinderGeometry(0.08, 0.12, 6.8, 6), new THREE.MeshLambertMaterial({ color: 0x3b424c }), lampPoleMats, null),
-      makeInst(new THREE.BoxGeometry(0.10, 0.10, 1.75), new THREE.MeshLambertMaterial({ color: 0x3b424c }), lampArmMats, null),
-      makeInst(new THREE.BoxGeometry(0.32, 0.12, 0.58), new THREE.MeshBasicMaterial({ color: 0xffe6b2 }), lampBulbMats, null),
-      makeInst(new THREE.BoxGeometry(0.14, 1.15, 0.14), new THREE.MeshLambertMaterial({ color: 0x6b4c32 }), rbFencePostMats, null),
-      makeInst(new THREE.BoxGeometry(0.08, 0.11, 1.0), new THREE.MeshLambertMaterial({ color: 0x7d5a3b }), rbFenceRailMats, null),
-      makeInst(new THREE.CylinderGeometry(0.11, 0.16, 7.6, 6), new THREE.MeshLambertMaterial({ color: 0x5c422c }), rbUtilPoleMats, null),
-      makeInst(new THREE.BoxGeometry(2.1, 0.12, 0.12), new THREE.MeshLambertMaterial({ color: 0x4b3522 }), rbUtilArmMats, null),
-      makeInst(new THREE.BoxGeometry(0.28, 0.92, 0.16), new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }), rbMileMats, null)
+      makeInst(new THREE.CylinderGeometry(0.36, 0.36, 1.12, 10), new THREE.MeshLambertMaterial({ map: getBarrelTex() }), barrelMats, null, _rbOptProp()),
+      makeInst(new THREE.BoxGeometry(3.4, 0.56, 0.14), new THREE.MeshLambertMaterial({ map: getBarricadeTex() }), barBoardMats, null, _rbOptProp()),
+      makeInst(new THREE.BoxGeometry(0.14, 1.05, 0.42), new THREE.MeshLambertMaterial({ color: 0x3b424c }), barLegMats, null, _rbOptProp()),
+      makeInst(new THREE.ConeGeometry(0.24, 0.72, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 }), coneMats, null, _rbOptProp(rbConeSlots)),
+      makeInst(new THREE.PlaneGeometry(0.76, 0.76), new THREE.MeshBasicMaterial({ map: getNoEntryTex(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }), noEntryMats, null, _rbOptProp(rbNoEntSlots)),
+      makeInst(new THREE.PlaneGeometry(0.76, 0.76), new THREE.MeshBasicMaterial({ map: getRoundaboutBlueSignTex(), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide }), blueSignMats, null, _rbOptProp(rbBlueSlots)),
+      makeInst(new THREE.CylinderGeometry(0.04, 0.045, 2.35, 5), new THREE.MeshLambertMaterial({ color: 0x7b828c }), poleMats, null, _rbOptProp(rbPoleSlots)),
+      makeInst(new THREE.BoxGeometry(0.12, 0.92, 0.08), new THREE.MeshLambertMaterial({ map: getDelineatorTex() }), delinMats, null, _rbOptProp(rbDelinSlots)),
+      makeInst(new THREE.CylinderGeometry(0.08, 0.09, 0.78, 6), new THREE.MeshLambertMaterial({ color: 0x334155 }), bollardMats, null, _rbOptProp()),
+      makeInst(new THREE.BoxGeometry(2.05, 0.90, 0.09), new THREE.MeshLambertMaterial({ map: getChevronTex() }), chevBoardMats, null, _rbOptProp(rbChevBSlots)),
+      makeInst(new THREE.CylinderGeometry(0.06, 0.06, 1.95, 6), new THREE.MeshLambertMaterial({ color: 0x4b5563 }), chevPostMats, null, _rbOptProp(rbChevPSlots)),
+      makeInst(new THREE.BoxGeometry(8.5, 2.8, 6.5), new THREE.MeshStandardMaterial({ map: bldgTex ? bldgTex.foundationMap : null, normalMap: bldgTex ? bldgTex.foundationNormalMap : null, color: bldgTex ? 0xffffff : 0x5c5b57, roughness: 0.94 }), houseFoundMats, null, _rbOptScn),
+      makeInst(new THREE.BoxGeometry(8.2, 4.4, 6.2), new THREE.MeshStandardMaterial({ map: bldgTex ? bldgTex.wallMap : null, color: 0xffffff, roughness: 0.88 }), houseWallMats, null, _rbOptScn),
+      makeInst(new THREE.ConeGeometry(6.7, 2.8, 4), new THREE.MeshStandardMaterial({ map: bldgTex ? bldgTex.roofMap : null, color: bldgTex ? 0xffffff : 0x3b424c, roughness: 0.86 }), houseRoofMats, null, _rbOptScn),
+      makeInst(new THREE.DodecahedronGeometry(0.95, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), bushMats, bushCols, _rbOptScn),
+      makeInst(new THREE.DodecahedronGeometry(0.85, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), flowerMats, flowerCols, _rbOptScn),
+      makeInst(new THREE.DodecahedronGeometry(0.90, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), rockMats, rockCols, _rbOptScn),
+      makeInst(new THREE.CylinderGeometry(0.18, 0.28, 4.4, 6), new THREE.MeshLambertMaterial({ color: 0x6b4d32 }), treeTrunkMats, null, _rbOptScn),
+      makeInst(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshLambertMaterial({ color: 0x2f6829 }), treeCanopyMats, null, _rbOptScn),
+      makeInst(new THREE.CylinderGeometry(0.08, 0.12, 6.8, 6), new THREE.MeshLambertMaterial({ color: 0x3b424c }), lampPoleMats, null, _rbOptScn),
+      makeInst(new THREE.BoxGeometry(0.10, 0.10, 1.75), new THREE.MeshLambertMaterial({ color: 0x3b424c }), lampArmMats, null, _rbOptScn),
+      makeInst(new THREE.BoxGeometry(0.32, 0.12, 0.58), new THREE.MeshBasicMaterial({ color: 0xffe6b2 }), lampBulbMats, null, _rbOptScn),
+      makeInst(new THREE.BoxGeometry(0.14, 1.15, 0.14), new THREE.MeshLambertMaterial({ color: 0x6b4c32 }), rbFencePostMats, null, _rbOptProp()),
+      makeInst(new THREE.BoxGeometry(0.08, 0.11, 1.0), new THREE.MeshLambertMaterial({ color: 0x7d5a3b }), rbFenceRailMats, null, _rbOptProp()),
+      makeInst(new THREE.CylinderGeometry(0.11, 0.16, 7.6, 6), new THREE.MeshLambertMaterial({ color: 0x5c422c }), rbUtilPoleMats, null, _rbOptScn),
+      makeInst(new THREE.BoxGeometry(2.1, 0.12, 0.12), new THREE.MeshLambertMaterial({ color: 0x4b3522 }), rbUtilArmMats, null, _rbOptScn),
+      makeInst(new THREE.BoxGeometry(0.28, 0.92, 0.16), new THREE.MeshLambertMaterial({ color: 0xf1f5f9 }), rbMileMats, null, _rbOptProp(rbMileSlots))
     ];
     for (var bi = 0; bi < batches.length; bi++) if (batches[bi]) rbGrp.add(batches[bi]);
 
@@ -1412,37 +1448,37 @@
     if (colWorld && colWorld.addBreakable) {
       var rbConeI = batches[3], rbNoEntI = batches[4], rbBlueI = batches[5], rbPoleI = batches[6];
       var rbDelinI = batches[7], rbChevBI = batches[9], rbChevPI = batches[10], rbMileI = batches[26];
-      var _mRb = new THREE.Matrix4(), _eRb;
+      var _eRb;
       if (rbConeI) {
         for (var cbi = 0; cbi < coneMats.length; cbi++) {
-          rbConeI.getMatrixAt(cbi, _mRb); _eRb = _mRb.elements;
-          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.36, z: _eRb[14], radius: 0.28, type: "cone", parts: [{ mesh: rbConeI, index: cbi }] });
+          _eRb = coneMats[cbi].elements;
+          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.36, z: _eRb[14], radius: 0.28, type: "cone", parts: [rbConeSlots[cbi] || { mesh: rbConeI, index: cbi }] });
         }
       }
       if (rbDelinI) {
         for (var dbi = 0; dbi < delinMats.length; dbi++) {
-          rbDelinI.getMatrixAt(dbi, _mRb); _eRb = _mRb.elements;
-          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.44, z: _eRb[14], radius: 0.26, type: "delineator", parts: [{ mesh: rbDelinI, index: dbi }] });
+          _eRb = delinMats[dbi].elements;
+          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.44, z: _eRb[14], radius: 0.26, type: "delineator", parts: [rbDelinSlots[dbi] || { mesh: rbDelinI, index: dbi }] });
         }
       }
       if (rbMileI) {
         for (var mbi = 0; mbi < rbMileMats.length; mbi++) {
-          rbMileI.getMatrixAt(mbi, _mRb); _eRb = _mRb.elements;
-          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.42, z: _eRb[14], radius: 0.30, type: "delineator", parts: [{ mesh: rbMileI, index: mbi }] });
+          _eRb = rbMileMats[mbi].elements;
+          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.42, z: _eRb[14], radius: 0.30, type: "delineator", parts: [rbMileSlots[mbi] || { mesh: rbMileI, index: mbi }] });
         }
       }
       if (rbChevBI && rbChevPI) {
         for (var chbi = 0; chbi < chevBoardMats.length; chbi++) {
-          rbChevPI.getMatrixAt(chbi, _mRb); _eRb = _mRb.elements;
-          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.45, z: _eRb[14], radius: 0.65, type: "sign", parts: [{ mesh: rbChevBI, index: chbi }, { mesh: rbChevPI, index: chbi }] });
+          _eRb = chevPostMats[chbi].elements;
+          colWorld.addBreakable({ x: _eRb[12], y: _eRb[13] - 0.45, z: _eRb[14], radius: 0.65, type: "sign", parts: [rbChevBSlots[chbi] || { mesh: rbChevBI, index: chbi }, rbChevPSlots[chbi] || { mesh: rbChevPI, index: chbi }] });
         }
       }
       for (var sli = 0; sli < rbSignLinks.length; sli++) {
         var sl = rbSignLinks[sli];
         var sParts = [];
-        if (rbPoleI) sParts.push({ mesh: rbPoleI, index: sl.poleIdx });
-        if (sl.signKind === "blue" && rbBlueI) sParts.push({ mesh: rbBlueI, index: sl.signIdx });
-        else if (sl.signKind === "noentry" && rbNoEntI) sParts.push({ mesh: rbNoEntI, index: sl.signIdx });
+        if (rbPoleI) sParts.push(rbPoleSlots[sl.poleIdx] || { mesh: rbPoleI, index: sl.poleIdx });
+        if (sl.signKind === "blue" && rbBlueI) sParts.push(rbBlueSlots[sl.signIdx] || { mesh: rbBlueI, index: sl.signIdx });
+        else if (sl.signKind === "noentry" && rbNoEntI) sParts.push(rbNoEntSlots[sl.signIdx] || { mesh: rbNoEntI, index: sl.signIdx });
         if (sParts.length) colWorld.addBreakable({ x: sl.x, y: sl.y, z: sl.z, radius: 0.38, type: "sign", parts: sParts });
       }
       for (var dsi = 0; dsi < rbDirSigns.length; dsi++) {
@@ -1481,9 +1517,13 @@
     }
 
     var animT = 0;
-    function update(dt) {
+    function update(dt, phys) {
       var stepDt = Math.min(0.05, dt || 0.016);
       animT += stepDt;
+      rbCullTick++;
+      if (rbCullList.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks && rbCullTick % 3 === 0) {
+        window.CMR.SpatialChunks.cullChunks(rbCullList, phys || null);
+      }
       if (ovBodyInst && overpassTraffic.length > 0) {
         for (var i = 0; i < overpassTraffic.length; i++) {
           var tc = overpassTraffic[i];
@@ -1529,6 +1569,11 @@
     return {
       update: update,
       setWeather: setWeather,
+      cullForCamera: function (cam) {
+        if (rbCullList.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks) {
+          window.CMR.SpatialChunks.cullChunks(rbCullList, null, cam);
+        }
+      },
       count: roundabouts.length
     };
   }

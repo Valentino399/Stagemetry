@@ -183,7 +183,7 @@ async function main() {
   const bootFooter = `
 ;(function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.38";
+  window.CMR.version = window.CMR.version || "6.2.39";
   window.CMR.partsLoaded = Object.assign(
     { p1: false, p2: false, p3: false, p4: false, p5: false, gfx1: false, gfx2: false, gfx3: false, gfx4: false },
     ${JSON.stringify(partsObj)}
@@ -203,7 +203,13 @@ async function main() {
       return;
     }
     setPct(96);
-    if (window.CMR.Engine && window.CMR.Engine.init) window.CMR.Engine.init();
+    if (window.CMR.Engine && window.CMR.Engine.init) {
+      window.CMR.Engine.init();
+      try {
+        var bootCtx = window.CMR.Engine.getContext ? window.CMR.Engine.getContext() : null;
+        if (bootCtx && bootCtx.warmupScene) bootCtx.warmupScene();
+      } catch (eBw) {}
+    }
     setPct(100);
     setTimeout(function () {
       var bs = document.getElementById("boot-screen");

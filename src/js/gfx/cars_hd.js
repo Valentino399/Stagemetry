@@ -2712,13 +2712,15 @@
       root.add(aiBeamPool);
     }
 
-    var lowBeamGlow = null;
-    if (!noCarLights) {
-      lowBeamGlow = new THREE.PointLight(hlProf.mainBeam, 0.0, 22, 1.75);
-      lowBeamGlow.userData.liteOff = true;
-      lowBeamGlow.position.set(0, hlY + 0.10, fz + 2.55);
-      bodyGroup.add(lowBeamGlow);
-    }
+    // v6.2.39 — lowBeamGlow gestionado vía LightPool global (ahorra 1 PointLight fija por auto en shaders PBR!)
+    var lowBeamGlow = noCarLights ? null : {
+      position: new THREE.Vector3(0, hlY + 0.10, fz + 2.55),
+      color: hlProf.mainBeam,
+      intensity: 0.0,
+      distance: 22,
+      decay: 1.75
+    };
+    var _lpWorldTmp = new THREE.Vector3();
 
     // Conos volumétricos suaves (tintados según el perfil propio de cada auto y alineados tras AeroKitsHD)
     var volBeamsGroup = new THREE.Group();
@@ -2892,13 +2894,7 @@
     }
 
     var brakeGlow = null;
-    if (!noCarLights) {
-      // v6.2.32 — Posicionada más baja y atrás para bañar la calzada de rojo sin generar punto especular en el centro del baúl
-      brakeGlow = new THREE.PointLight(0xff0c14, 0.0, 5.2, 2.2);
-      brakeGlow.userData.liteOff = true;
-      brakeGlow.position.set(0, Math.max(0.18, rBumpY - 0.08), rz - 2.55);
-      parts.rearBumper.add(brakeGlow);
-    }
+    // v6.2.39 — Halo rojo de freno resuelto por BrakeGroundGlow + tailFlares emisivos (ahorra 1 PointLight global en shaders PBR)
 
     // Sombra de contacto (AO) bajo el chasis para asentar el auto sobre el asfalto
     if (!window.CMR._carContactShadowTex) {
@@ -3342,14 +3338,14 @@
     flameGroup.visible = false;
     parts.rearBumper.add(flameGroup);
 
-    var backfireLight = null;
-    if (!noCarLights) {
-      backfireLight = new THREE.PointLight(0xff7820, 0.0, 11.0, 1.8);
-      backfireLight.userData.liteOff = true;
-      if (aeroExh) backfireLight.position.set(aeroExh.x, aeroExh.y + 0.04, aeroExh.z - 0.44);
-      else backfireLight.position.set(exX, exY + 0.04, rz - 0.74);
-      parts.rearBumper.add(backfireLight);
-    }
+    // v6.2.39 — backfireLight gestionado vía LightPool global (ahorra 1 PointLight fija por auto en shaders PBR!)
+    var backfireLight = noCarLights ? null : {
+      position: new THREE.Vector3(aeroExh ? aeroExh.x : exX, (aeroExh ? aeroExh.y : exY) + 0.04, aeroExh ? (aeroExh.z - 0.44) : (rz - 0.74)),
+      color: 0xff7820,
+      intensity: 0.0,
+      distance: 11.0,
+      decay: 1.8
+    };
 
     // --------------------------------------------------------
     // 7. Ruedas WRC / Grupo B / Dakar Esculpidas 3D (LatheGeometry + Llantas Deep-Dish + Brembo!)
@@ -3685,32 +3681,7 @@
       var lampScale = 0.28 + 0.72 * avgHl;
       if (mainSpot) {
         mainSpot.intensity = lightPodOn ? (hlProf.spotInt * lampScale) : 0.0;
-        var ctxSp = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
-        var isP2Sp = !!(ctxSp && ctxSp.carVisual2 && ctxSp.carVisual2.root === root);
-        var isStudioSp = !!(ctxSp && ctxSp.carVisual && ctxSp.carVisual.root !== root && !isP2Sp);
-        var isSplitSp = !!(ctxSp && ctxSp.isSplitScreen && ctxSp.isSplitScreen());
-        var shCfgSp = (window.CMR.VisualFX && window.CMR.VisualFX.getShadowConfig)
-          ? window.CMR.VisualFX.getShadowConfig()
-          : { enabled: false, headlightShadow: false, headlightMapSize: 512, headlightFar: 85, level: "OFF" };
-        var wantSpotSh = !!(!isAiCar && !isP2Sp && !isStudioSp && !isSplitSp && shCfgSp.enabled && shCfgSp.headlightShadow && lightPodOn && mainSpot.intensity > 0.15);
-        if (wantSpotSh) {
-          var tgtSz = shCfgSp.headlightMapSize || 512;
-          if (mainSpot.shadow.mapSize.width !== tgtSz) {
-            if (mainSpot.shadow.map) { mainSpot.shadow.map.dispose(); mainSpot.shadow.map = null; }
-            mainSpot.shadow.mapSize.set(tgtSz, tgtSz);
-          }
-          var tgtFar = shCfgSp.headlightFar || 115;
-          if (mainSpot.shadow.camera.far !== tgtFar) {
-            mainSpot.shadow.camera.far = tgtFar;
-            mainSpot.shadow.camera.updateProjectionMatrix();
-          }
-          mainSpot.shadow.bias = (shCfgSp.level === "HIGH") ? -0.0004 : -0.0005;
-          mainSpot.shadow.normalBias = (shCfgSp.level === "HIGH") ? 0.03 : 0.04;
-        }
-        if (mainSpot.castShadow !== wantSpotSh) {
-          mainSpot.castShadow = wantSpotSh;
-          if (ctxSp && ctxSp.renderer && ctxSp.renderer.shadowMap) ctxSp.renderer.shadowMap.needsUpdate = true;
-        }
+        // v6.2.39 — mainSpot.castShadow permanece fijo en false para evitar recompilación de shaders al alternar [L] o parpadear por daño
       }
       if (lowBeamGlow) lowBeamGlow.intensity = lightPodOn ? (hlProf.lowInt * avgHl) : 0.0;
     }
@@ -4198,6 +4169,11 @@
           cockpitCtrl.renderRearMirror(renderer, scene, isCockpitView);
         }
       },
+      warmupMirrors: function (renderer, scene) {
+        if (cockpitCtrl && cockpitCtrl.warmupMirrors) {
+          cockpitCtrl.warmupMirrors(renderer, scene);
+        }
+      },
       setLightPod: setLightPod,
       isLightPodOn: function () { return lightPodOn; },
       syncHeadlightShadows: function () { updateLightIntensities(); },
@@ -4263,6 +4239,9 @@
         var wId = wCurC ? wCurC.id : "day";
         var trkInfoCar = isP2Car ? (engCtx && engCtx.lastTrackInfo2) : ((engCtx && engCtx.physics === phys) ? engCtx.lastTrackInfo : null);
         var inTunVis = !!(trkInfoCar && trkInfoCar.inTunnel);
+        if (!inTunVis && engCtx && engCtx.track && typeof engCtx.track.isPointInTunnel === "function") {
+          inTunVis = engCtx.track.isPointInTunnel(phys.pos.x, phys.pos.z, 0.004);
+        }
         var wiperMaxAng = 1.50;
         if (wCurC && (wCurC.precip === "rain" || wCurC.precip === "snow")) {
           var wRadPerSec = wCurC.precip === "rain"
@@ -4409,12 +4388,22 @@
           flameOuterMat.color.setHex(isBluePop ? 0xff6210 : 0xff9820);
           flameInnerMat.color.setHex(isBluePop ? 0x52c8ff : 0xfff0a0);
           if (backfireLight) {
-            backfireLight.color.setHex(isBluePop ? 0xff7824 : 0x68b8ff);
+            backfireLight.color = isBluePop ? 0xff7824 : 0x68b8ff;
             backfireLight.intensity = (((wCurC && wCurC.time === "night") || inTunnelNow) ? 5.2 : 2.6) * (0.65 + Math.random() * 0.45);
           }
         } else if (backfireLight) {
           backfireLight.intensity *= 0.65;
           if (backfireLight.intensity < 0.04) backfireLight.intensity = 0.0;
+        }
+        if (window.CMR.LightPool && window.CMR.LightPool.request && !isStudioCar) {
+          if (lowBeamGlow && lowBeamGlow.intensity > 0.02) {
+            _lpWorldTmp.copy(lowBeamGlow.position).applyQuaternion(phys.quat).add(phys.pos);
+            window.CMR.LightPool.request(10, _lpWorldTmp.x, _lpWorldTmp.y, _lpWorldTmp.z, lowBeamGlow.color, lowBeamGlow.intensity, lowBeamGlow.distance, lowBeamGlow.decay);
+          }
+          if (backfireLight && backfireLight.intensity > 0.04) {
+            _lpWorldTmp.copy(backfireLight.position).applyQuaternion(phys.quat).add(phys.pos);
+            window.CMR.LightPool.request(9, _lpWorldTmp.x, _lpWorldTmp.y, _lpWorldTmp.z, backfireLight.color, backfireLight.intensity, backfireLight.distance, backfireLight.decay);
+          }
         }
 
         var engHp = dmgSnap.engine !== undefined ? dmgSnap.engine : 100;

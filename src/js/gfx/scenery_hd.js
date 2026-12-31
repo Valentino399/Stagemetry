@@ -73,13 +73,13 @@
   var activeTreeGrid = {};
   var TREE_GRID_CELL = 20.0;
 
-  function registerTreeSpot(x, y, z, colHex, kind) {
+  function registerTreeSpot(x, y, z, colHex, kind, sc) {
     var gx = Math.floor(x / TREE_GRID_CELL);
     var gz = Math.floor(z / TREE_GRID_CELL);
     var k = gx + "_" + gz;
     if (!activeTreeGrid[k]) activeTreeGrid[k] = [];
     if (activeTreeGrid[k].length < 18) {
-      activeTreeGrid[k].push({ x: x, y: y, z: z, col: colHex, kind: kind });
+      activeTreeGrid[k].push({ x: x, y: y, z: z, col: colHex, kind: kind, sc: sc || 1.0 });
     }
   }
 
@@ -643,6 +643,7 @@
       }
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     markerTexCache = tex;
     return tex;
@@ -661,6 +662,7 @@
     g.addColorStop(1.0, "rgba(255, 180, 90, 0.0)");
     ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
     glowTexCache = new THREE.CanvasTexture(c);
+    glowTexCache.userData = { keepShared: true };
     return glowTexCache;
   }
 
@@ -873,7 +875,7 @@
       var worldSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), rad);
 
       chunkGroup.add(cInst);
-      var ckRec = { mesh: cInst, cx: cx, cz: cz, rad: rad, sphere: worldSphere, isGround: !!isGroundLayer };
+      var ckRec = { mesh: cInst, cx: cx, cz: cz, rad: rad, sphere: worldSphere, isGround: !!isGroundLayer, baseCast: !!castSh };
       if (chunkOpts && chunkOpts.customDistPc) {
         ckRec.customDistPc = chunkOpts.customDistPc;
         ckRec.customDistMob = chunkOpts.customDistMob || 60.0;
@@ -1133,18 +1135,18 @@
       acacia:       { isTree: true,  isRock: false, extraClear: 1.8, colRad: 0.34, footR: 1.2, alignSlope: 0.08, sink: 0.45 },
       heather:      { isTree: false, cover: true, isRock: false, extraClear: 0.6, colRad: 0.0,  footR: 0.9, alignSlope: 0.58, sink: 0.26 },
       sagebrush:    { isTree: false, cover: true, isRock: false, extraClear: 0.7, colRad: 0.0,  footR: 0.9, alignSlope: 0.52, sink: 0.28 },
-      rockWallStack:{ isTree: false, isRock: true,  extraClear: 2.3, colRad: 2.15, footR: 2.0, alignSlope: 0.28, sink: 0.62 },
-      rockOutcrop:  { isTree: false, isRock: true,  extraClear: 2.1, colRad: 1.78, footR: 1.8, alignSlope: 0.34, sink: 0.56 },
-      boulder:      { isTree: false, isRock: true,  extraClear: 1.7, colRad: 1.42, footR: 1.3, alignSlope: 0.36, sink: 0.64 },
-      rock:         { isTree: false, isRock: true,  extraClear: 1.4, colRad: 1.12, footR: 1.0, alignSlope: 0.36, sink: 0.46 },
-      snowRock:     { isTree: false, isRock: true,  extraClear: 1.9, colRad: 1.55, footR: 1.6, alignSlope: 0.30, sink: 0.54 },
+      rockWallStack:{ isTree: false, isRock: true,  extraClear: 2.3, colRad: 2.45, footR: 2.0, alignSlope: 0.28, sink: 0.62 },
+      rockOutcrop:  { isTree: false, isRock: true,  extraClear: 2.1, colRad: 1.95, footR: 1.8, alignSlope: 0.34, sink: 0.56 },
+      boulder:      { isTree: false, isRock: true,  extraClear: 1.7, colRad: 1.58, footR: 1.3, alignSlope: 0.36, sink: 0.64 },
+      rock:         { isTree: false, isRock: true,  extraClear: 1.4, colRad: 1.25, footR: 1.0, alignSlope: 0.36, sink: 0.46 },
+      snowRock:     { isTree: false, isRock: true,  extraClear: 1.9, colRad: 1.85, footR: 1.6, alignSlope: 0.30, sink: 0.54 },
       snowDrift:    { isTree: false, isRock: false, extraClear: 1.8, colRad: 0.0,  footR: 1.8, alignSlope: 0.45, sink: 0.45 },
-      smallStones:  { isTree: false, cover: true, isRock: true,  extraClear: 0.5, colRad: 0.52, footR: 0.8, alignSlope: 0.65, sink: 0.28, colType: "small_rock" },
+      smallStones:  { isTree: false, cover: true, isRock: true,  extraClear: 0.5, colRad: 0.60, footR: 0.8, alignSlope: 0.65, sink: 0.28, colType: "small_rock" },
       pajonal:      { isTree: false, cover: true, isRock: false, extraClear: 0.6, colRad: 0.0,  footR: 1.1, alignSlope: 0.55, sink: 0.30 },
       grassPatch:   { isTree: false, cover: true, isRock: false, extraClear: 0.5, colRad: 0.0,  footR: 1.0, alignSlope: 0.60, sink: 0.30 },
       fern:         { isTree: false, cover: true, isRock: false, extraClear: 0.5, colRad: 0.0,  footR: 0.8, alignSlope: 0.55, sink: 0.30 },
       bush:         { isTree: false, cover: true, isRock: false, extraClear: 0.8, colRad: 0.0,  footR: 0.9, alignSlope: 0.48, sink: 0.30 },
-      fallenLog:    { isTree: false, isRock: false, extraClear: 1.6, colRad: 0.72, footR: 1.4, alignSlope: 0.65, sink: 0.30, colType: "small_rock" }
+      fallenLog:    { isTree: false, isRock: false, extraClear: 1.6, colRad: 0.55, footR: 1.4, alignSlope: 0.65, sink: 0.30, colType: "small_rock" }
     };
 
     var _jitCol = new THREE.Color();
@@ -1391,8 +1393,8 @@
               rockAnchors.push({ x: ox, z: oz, r: (meta.footR || 1.2) * sc });
             }
 
-            if (meta.isTree && latDist < roadHW + 52.0 && layer.type !== "bareTree") {
-              registerTreeSpot(ox, dummy.position.y + 5.6 * sc, oz, pickedCol, layer.type);
+            if (meta.isTree && latDist < roadHW + 68.0) {
+              registerTreeSpot(ox, dummy.position.y + 5.6 * sc, oz, pickedCol, layer.type, sc);
             }
 
             if (layer.withMoss && rand() < layer.withMoss) {
@@ -1401,7 +1403,8 @@
             }
 
             var colItem = null;
-            if (colWorld && layer.collide && meta.colRad > 0 && latDist < roadHW + 38.0) {
+            var nearTrackCol = !!(colWorld && meta.colRad > 0 && (layer.collide || latDist < roadHW + 78.0) && !isClearOfRoad(ox, oz, roadHW + 65.0));
+            if (nearTrackCol) {
               var cType = meta.colType || (meta.isTree ? "tree" : "rock");
               var colMeta = {
                 propType: layer.type,
@@ -1413,12 +1416,15 @@
                 countryId: country ? country.id : "finland"
               };
               colItem = colWorld.addCircle(ox, oz, meta.colRad * sc, cType, colMeta);
-              // v5.41 — Círculos secundarios para afloramientos compuestos (evita que la trompa entre en los extremos de la roca!)
-              if (layer.type === "rockOutcrop" || layer.type === "rockWallStack") {
+              // Círculos secundarios para props compuestos (rocas, snowRock, smallStones y troncos caídos)
+              var subOffs = null;
+              if (layer.type === "rockOutcrop") subOffs = [[1.55, 0.72, 1.30], [-1.35, -0.60, 1.15]];
+              else if (layer.type === "rockWallStack") subOffs = [[1.85, 0.55, 1.85], [-1.75, -0.45, 1.70]];
+              else if (layer.type === "snowRock") subOffs = [[1.35, 0.42, 1.25], [-1.20, -0.35, 1.15]];
+              else if (layer.type === "smallStones") subOffs = [[0.92, 0.48, 0.38], [-0.78, -0.52, 0.34]];
+              else if (layer.type === "fallenLog") subOffs = [[1.35, 0.0, 0.48], [-1.35, 0.0, 0.48]];
+              if (subOffs) {
                 var cY = Math.cos(yaw), sY = Math.sin(yaw);
-                var subOffs = (layer.type === "rockOutcrop")
-                  ? [[1.55, 0.72, 1.18], [-1.35, -0.60, 1.05]]
-                  : [[1.85, 0.55, 1.65], [-1.75, -0.45, 1.50]];
                 for (var so = 0; so < subOffs.length; so++) {
                   var lxS = subOffs[so][0] * sc, lzS = subOffs[so][1] * sc;
                   var wxS = ox + lxS * cY + lzS * sY;
@@ -1650,7 +1656,13 @@
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         pircaMats.push(dummy.matrix.clone());
-        if (colWorld) colWorld.addCircle(wx, wz, 0.72, "stonewall");
+        if (colWorld) {
+          if (colWorld.addSegment) {
+            colWorld.addSegment(wx - wnd.tan.x * 2.15, wz - wnd.tan.z * 2.15, wx + wnd.tan.x * 2.15, wz + wnd.tan.z * 2.15, 0.56, "stonewall");
+          } else {
+            colWorld.addCircle(wx, wz, 0.72, "stonewall");
+          }
+        }
       }
     }
 
@@ -2326,7 +2338,15 @@
         var p2z = isSplitS ? engCtx.physics2.pos.z : pz;
         var mobNow = isMobGpu();
         var camIdNow = (engCtx && engCtx.camRig && engCtx.camRig.getMode) ? engCtx.camRig.getMode().id : "chase";
-        var nearSafeR = isSplitS ? 90.0 : ((mobNow && camIdNow !== "cockpit") ? 75.0 : 180.0);
+        var nearSafeR = isSplitS ? 90.0 : ((mobNow && camIdNow !== "cockpit") ? 75.0 : 165.0);
+        var bScen = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("sceneryDist") || maxDist) : maxDist;
+        var bGrass = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("grassDist") || 165) : 165;
+        var bProp = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("propSmallDist") || 240) : 240;
+        var bFarAdv = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("farAdverse") || maxDist) : maxDist;
+        var wCurS = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
+        var isAdvS = !!(wCurS && (wCurS.time === "night" || wCurS.precip !== "none" || wCurS.cond === "fog" || wCurS.cond === "storm"));
+        var shCastDist = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("shadowCasterDist") || 0) : 65;
+        if (mobNow) shCastDist = 0;
         for (var ci = 0; ci < cullChunks.length; ci++) {
           var ck = cullChunks[ci];
           var ddx = ck.cx - px, ddz = ck.cz - pz;
@@ -2338,24 +2358,48 @@
           }
           var effMaxD;
           if (ck.customDistPc) {
-            effMaxD = isSplitS ? Math.min(maxDist, ck.customDistSplit)
-              : (mobNow ? Math.min(maxDist, ck.customDistMob) : Math.min(maxDist, ck.customDistPc));
+            effMaxD = Math.min(isSplitS ? ck.customDistSplit : (mobNow ? ck.customDistMob : ck.customDistPc), bProp);
           } else if (ck.isGround) {
-            effMaxD = isSplitS ? Math.min(maxDist, 120.0) : (mobNow ? Math.min(maxDist, 165.0) : maxDist);
+            effMaxD = isSplitS ? Math.min(bGrass, 120.0) : (mobNow ? Math.min(bGrass, 150.0) : bGrass);
           } else {
-            effMaxD = maxDist;
+            effMaxD = Math.min(maxDist, bScen);
           }
+          if (isAdvS) effMaxD = Math.min(effMaxD, bFarAdv - 10);
           var ckSafeR = ck.customDistPc ? 28.0 : nearSafeR;
           var lim = effMaxD + ck.rad;
           if (d2 >= lim * lim) {
             ck.mesh.visible = false;
+            if (ck.baseCast) ck.mesh.castShadow = false;
           } else if (useFrustum && d2 > (ckSafeR + ck.rad) * (ckSafeR + ck.rad)) {
             var inF = _cullFrustum.intersectsSphere(ck.sphere);
             if (!inF && isSplitS && cam2) inF = _cullFrustum2.intersectsSphere(ck.sphere);
             ck.mesh.visible = inF;
+            if (ck.baseCast) {
+              var shLim = shCastDist + ck.rad;
+              ck.mesh.castShadow = inF && shCastDist > 0 && d2 <= shLim * shLim;
+            }
           } else {
             ck.mesh.visible = true;
+            if (ck.baseCast) {
+              var shLimN = shCastDist + ck.rad;
+              ck.mesh.castShadow = shCastDist > 0 && d2 <= shLimN * shLimN;
+            }
           }
+        }
+      },
+      cullForCamera: function (camO) {
+        if (!camO || !cullChunks || !cullChunks.length) return;
+        var bScenO = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("sceneryDist") || 640) : 640;
+        var bGrassO = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("grassDist") || 190) : 190;
+        var bPropO = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("propSmallDist") || 280) : 280;
+        var cxO = camO.position.x, czO = camO.position.z;
+        for (var oi = 0; oi < cullChunks.length; oi++) {
+          var ckO = cullChunks[oi];
+          var ddxO = ckO.cx - cxO, ddzO = ckO.cz - czO;
+          var d2O = ddxO * ddxO + ddzO * ddzO;
+          var effO = ckO.customDistPc ? Math.min(ckO.customDistPc, bPropO) : (ckO.isGround ? bGrassO : bScenO);
+          var limO = effO + ckO.rad;
+          ckO.mesh.visible = (d2O < limO * limO);
         }
       }
     };
@@ -2384,6 +2428,9 @@
         if (n.node.surface === "snow") snowMats.push(dummy.matrix.clone());
         else if (Math.random() < 0.72) greenMats.push(dummy.matrix.clone());
         else birchMats.push(dummy.matrix.clone());
+        if (window.CMR.CollisionWorld && window.CMR.CollisionWorld.addCircle && n.dist < roadHW + 85) {
+          window.CMR.CollisionWorld.addCircle(tx, tz, 0.38 * sc, "tree");
+        }
       }
     }
     var g1 = makeInstanced(arch.spruceWood, new THREE.MeshStandardMaterial({ color: 0x3b2c1e, roughness: 0.95 }), greenMats, false, false);
@@ -2411,6 +2458,7 @@
     ctx.fillStyle = "#11141a"; ctx.font = "900 46px Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(String(meters), 64, 148);
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     brakeTexCache[meters] = tex;
     return tex;

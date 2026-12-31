@@ -36,6 +36,7 @@
     gr.addColorStop(1.0, "rgba(" + r + "," + g + "," + b + ",0.0)");
     ctx.fillStyle = gr; ctx.fillRect(0, 0, 64, 64);
     texCache[k] = new THREE.CanvasTexture(c);
+    if (texCache[k]) { texCache[k].userData = texCache[k].userData || {}; texCache[k].userData.keepShared = true; }
     return texCache[k];
   }
 
@@ -50,6 +51,7 @@
     ctx.fillStyle = "#f4b41a";
     ctx.beginPath(); ctx.arc(64, 40, 8.5, 0, Math.PI * 2); ctx.fill();
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     texCache.arFlag = tex;
     return tex;
@@ -215,25 +217,13 @@
       : [0xe62e2d, 0x2563eb, 0xfacc15, 0xf97316, 0xe2e8f0, 0x16a34a, 0x1e293b, 0x38bdf8, 0xd946ef];
     var skinPal  = [0xf2c8a2, 0xe5b388, 0xd0956a, 0xf6d6b8];
 
-    // En celular: 2 PointLights de bengalas recicladas (idéntico brillo rojo de sprites/humo a 1/3 de costo shader!)
-    var isMobIconic = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
-    var numFlareLights = isMobIconic ? 2 : (isIconic ? 6 : 3);
-    for (var fl = 0; fl < numFlareLights; fl++) {
-      var rLight = new THREE.PointLight(fl % 2 === 0 ? 0xff1c14 : 0xff4418, 0.0, isIconic ? 34 : 26, 1.75);
-      rLight.position.set(0, -999, 0);
-      rLight.userData.liteOff = (fl >= 1); // nivel Bajo: una sola luz de bengala
-      group.add(rLight);
-      flareLights.push(rLight);
-    }
-
-    var redGlowMatBase = new THREE.SpriteMaterial({
-      map: getGlowTex(255, 42, 22), color: 0xff2c1a, transparent: true, opacity: 0.98,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    var redAuraMatBase = new THREE.SpriteMaterial({
-      map: getGlowTex(255, 22, 16), color: 0xff1810, transparent: true, opacity: 0.62,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    });
+    // v6.2.39: bengalas batcheadas (1 InstancedMesh de palos + 2 Points ShaderMaterial) y hasta 2 luces dinámicas vía LightPool
+    var flareStickInst = null;
+    var flareGlowPoints = null, flareGlowMat = null, flareGlowPosAttr = null;
+    var flareAuraPoints = null, flareAuraMat = null, flareAuraPosAttr = null;
+    var _flareDummy = new THREE.Object3D();
+    var flareGlowTex = getGlowTex(255, 42, 22);
+    var flareAuraTex = getGlowTex(255, 22, 16);
 
     var reserveClear = opts.reserveClearZone || function () {};
     var isInClearFn  = opts.isInClearZone || function () { return false; };
@@ -263,29 +253,17 @@
       if (Math.abs(getElevationAt(fx + 1.0, fz) - footY) > 1.1 || Math.abs(getElevationAt(fx, fz + 1.0) - footY) > 1.1) return false;
 
       reserveClear(fx, fz, 1.5, 4.0);
-      var stick = new THREE.Mesh(flareStickGeo, flareStickMat);
-      stick.position.set(fx, footY + 1.72, fz);
-      group.add(stick);
-
-      var glow = new THREE.Sprite(redGlowMatBase);
-      glow.position.set(fx, footY + 1.88, fz);
-      glow.scale.set(baseSc, baseSc, 1);
-      group.add(glow);
-
-      var aura = new THREE.Sprite(redAuraMatBase);
-      aura.position.set(fx, footY + 2.85, fz);
-      aura.scale.set(baseSc * 4.2, baseSc * 3.2, 1);
-      group.add(aura);
-
       var flareRec = {
         pos: new THREE.Vector3(fx, footY + 1.88, fz),
-        stick: stick,
-        sprite: glow,
-        aura: aura,
+        lastX: fx,
+        lastY: footY + 1.88,
+        lastZ: fz,
+        stickY: footY + 1.72,
         baseScale: baseSc,
         nightOnly: !!nightOnly,
         celesteDay: !!celesteDay,
-        timer: rand() * 0.08
+        timer: rand() * 0.08,
+        idx: redFlares.length
       };
       redFlares.push(flareRec);
 
@@ -316,9 +294,9 @@
       });
     }
 
-    function buildHillsideCrowdGroup(list, targetGrp) {
+    function buildHillsideCrowdGroup(list, targetGrp, initNight) {
       if (!list.length || !window.CMR.CrowdRig) return null;
-      return window.CMR.CrowdRig.createInstancedCrowd(list, targetGrp, { includeUmbrellas: false });
+      return window.CMR.CrowdRig.createInstancedCrowd(list, targetGrp, { includeUmbrellas: false, initNight: !!initNight });
     }
 
     // A) COL DE TURINI (MONTE CARLO) & EL CÓNDOR - COPINA (ARGENTINA)
@@ -462,15 +440,17 @@
       }
     }
 
+    var initNightIconic = ((window.CMR.StageData && window.CMR.StageData.parseWeather)
+      ? window.CMR.StageData.parseWeather(opts.defaultWeather).time === "night"
+      : (opts.defaultWeather === "night"));
+    for (var nci = 0; nci < nightCrowdPts.length; nci++) {
+      nightCrowdPts[nci].nightOnly = true;
+      dayCrowdPts.push(nightCrowdPts[nci]);
+    }
     var dayHillGroup = new THREE.Group();
-    dayHillGroup.name = "IconicHillCrowdDay";
+    dayHillGroup.name = "IconicHillCrowdUnified";
     group.add(dayHillGroup);
-    var dayHillLayer = buildHillsideCrowdGroup(dayCrowdPts, dayHillGroup);
-
-    var nightHillGroup = new THREE.Group();
-    nightHillGroup.name = "IconicHillCrowdNight";
-    group.add(nightHillGroup);
-    var nightHillLayer = buildHillsideCrowdGroup(nightCrowdPts, nightHillGroup);
+    var dayHillLayer = buildHillsideCrowdGroup(dayCrowdPts, dayHillGroup, initNightIconic);
 
     if (hillsideLightsPos.length > 0) {
       var flGeo = new THREE.BufferGeometry();
@@ -869,7 +849,9 @@
     var curNightMode = (parseW(opts.defaultWeather).time === "night");
     function setWeather(wId) {
       curNightMode = (parseW(wId).time === "night");
-      if (nightHillGroup) nightHillGroup.visible = curNightMode;
+      if (window.CMR.CrowdRig && window.CMR.CrowdRig.setNightMode) {
+        window.CMR.CrowdRig.setNightMode(dayHillLayer, curNightMode);
+      }
       if (flashPoints) flashPoints.visible = curNightMode;
     }
     setWeather(window.CMR.WeatherSystem ? window.CMR.WeatherSystem.getCurrentId() : (opts.defaultWeather || "day"));
@@ -883,41 +865,60 @@
       var isNightNow = (pwI.time === "night");
       if (isNightNow !== curNightMode) setWeather(wNowId);
 
-      // 1. Bengalas rojas/naranjas con luz real (La Nuit du Turini & Copina de noche!)
+      // 1. Bengalas rojas/naranjas batcheadas + hasta 2 luces reales vía LightPool global (cero allocaciones/frame!)
       if (redFlares.length > 0) {
         var engI = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
         var p2I = (engI && engI.isSplitScreen && engI.isSplitScreen() && engI.physics2) ? engI.physics2 : null;
         var p2xI = p2I ? p2I.pos.x : 0, p2zI = p2I ? p2I.pos.z : 0;
-        var nearFlares = [];
+        var showAura = (isNightNow || pwI.time === "sunset" || isMonaco) ? 1.0 : 0.0;
+        var scalePx = Math.max(220.0, (window.innerHeight || 720) * 0.55);
+        if (flareGlowMat) {
+          flareGlowMat.uniforms.uTime.value = animT;
+          flareGlowMat.uniforms.uIsNight.value = isNightNow ? 1.0 : 0.0;
+          flareGlowMat.uniforms.uScale.value = scalePx;
+        }
+        if (flareAuraMat) {
+          flareAuraMat.uniforms.uTime.value = animT;
+          flareAuraMat.uniforms.uIsNight.value = isNightNow ? 1.0 : 0.0;
+          flareAuraMat.uniforms.uAuraVis.value = showAura;
+          flareAuraMat.uniforms.uScale.value = scalePx;
+        }
+        var bestIdx0 = -1, bestIdx1 = -1, bestD2_0 = 1764, bestD2_1 = 1764;
+        var glowDirty = false, auraDirty = false, stickDirty = false;
+        var glowArr = flareGlowPosAttr ? flareGlowPosAttr.array : null;
+        var auraArr = flareAuraPosAttr ? flareAuraPosAttr.array : null;
         for (var i = 0; i < redFlares.length; i++) {
           var fl = redFlares[i];
-          if (fl.nightOnly && !isNightNow) {
-            if (fl.stick) fl.stick.visible = false;
-            fl.sprite.visible = false;
-            if (fl.aura) fl.aura.visible = false;
-            continue;
-          }
+          if (fl.nightOnly && !isNightNow) continue;
           var d2f = (fl.pos.x - px) * (fl.pos.x - px) + (fl.pos.z - pz) * (fl.pos.z - pz);
           if (p2I) {
             var d2f2 = (fl.pos.x - p2xI) * (fl.pos.x - p2xI) + (fl.pos.z - p2zI) * (fl.pos.z - p2zI);
             if (d2f2 < d2f) d2f = d2f2;
           }
-          if (d2f < 12100) {
-            nearFlares.push({ idx: i, d2: d2f });
+          if (d2f < bestD2_0) {
+            bestD2_1 = bestD2_0; bestIdx1 = bestIdx0;
+            bestD2_0 = d2f; bestIdx0 = i;
+          } else if (d2f < bestD2_1) {
+            bestD2_1 = d2f; bestIdx1 = i;
           }
-
-          var visFlare = (d2f < 52900);
-          if (fl.stick) fl.stick.visible = visFlare;
-          fl.sprite.visible = visFlare;
-          if (fl.aura) fl.aura.visible = visFlare && (isNightNow || pwI.time === "sunset" || isMonaco);
-          if (d2f < 40000) {
-            var bSc = (fl.baseScale || 2.8) * (isNightNow ? 1.28 : 0.72);
-            var flicker = Math.sin(animT * 30 + i * 2.3) * 0.45 + Math.cos(animT * 47 + i) * 0.22;
-            fl.sprite.scale.set(bSc + flicker, bSc + flicker, 1);
-            if (fl.aura) {
-              var aMul = (isNightNow ? 1.25 : 0.65) + flicker * 0.12;
-              fl.aura.scale.set((bSc * 2.6) * aMul, (bSc * 2.1) * aMul, 1);
+          if (d2f < 12100) {
+            // Sincronizar desplazamientos cuando crowd_rig mueve al espectador que sostiene la bengala
+            if (Math.abs(fl.pos.x - fl.lastX) > 0.02 || Math.abs(fl.pos.z - fl.lastZ) > 0.02 || Math.abs(fl.pos.y - fl.lastY) > 0.02) {
+              fl.lastX = fl.pos.x; fl.lastY = fl.pos.y; fl.lastZ = fl.pos.z;
+              var i3 = i * 3;
+              if (glowArr) { glowArr[i3] = fl.pos.x; glowArr[i3 + 1] = fl.pos.y; glowArr[i3 + 2] = fl.pos.z; glowDirty = true; }
+              if (auraArr) { auraArr[i3] = fl.pos.x; auraArr[i3 + 1] = fl.pos.y + 0.97; auraArr[i3 + 2] = fl.pos.z; auraDirty = true; }
+              if (flareStickInst) {
+                _flareDummy.position.set(fl.pos.x, fl.pos.y - 0.16, fl.pos.z);
+                _flareDummy.rotation.set(0, 0, 0);
+                _flareDummy.scale.set(1, 1, 1);
+                _flareDummy.updateMatrix();
+                flareStickInst.setMatrixAt(i, _flareDummy.matrix);
+                stickDirty = true;
+              }
             }
+          }
+          if (d2f < 40000) {
             fl.timer += dt;
             var puffInt = (d2f < 9000) ? (isNightNow ? 0.048 : 0.085) : 0.14;
             if (fl.timer > puffInt && window.CMR.ParticlesHD && window.CMR.ParticlesHD.spawnPuff) {
@@ -938,22 +939,30 @@
             }
           }
         }
-        nearFlares.sort(function (a, b) { return a.d2 - b.d2; });
-        var baseInt = isNightNow ? 5.6 : ((pwI.time === "sunset") ? 3.2 : 1.4);
-        for (var li = 0; li < flareLights.length; li++) {
-          if (li < nearFlares.length) {
-            var idxL = nearFlares[li].idx;
-            flareLights[li].position.copy(redFlares[idxL].pos);
-            flareLights[li].position.y += 0.75;
-            flareLights[li].intensity = baseInt + Math.sin(animT * 28 + li * 1.9) * (isNightNow ? 1.1 : 0.45);
-          } else {
-            flareLights[li].intensity = 0.0;
+        if (glowDirty && flareGlowPosAttr) flareGlowPosAttr.needsUpdate = true;
+        if (auraDirty && flareAuraPosAttr) flareAuraPosAttr.needsUpdate = true;
+        if (stickDirty && flareStickInst) flareStickInst.instanceMatrix.needsUpdate = true;
+
+        if (window.CMR.LightPool && window.CMR.LightPool.request) {
+          var maxFlareReq = ((window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()) ||
+            (window.CMR.Perf && window.CMR.Perf.budget && window.CMR.Perf.budget("maxPointLights") <= 1)) ? 1 : 2;
+          var baseInt = isNightNow ? 5.6 : ((pwI.time === "sunset") ? 3.2 : 1.4);
+          var flRange = isIconic ? 34 : 26;
+          if (bestIdx0 >= 0) {
+            var fp0 = redFlares[bestIdx0].pos;
+            var flick0 = Math.sin(animT * 28) * (isNightNow ? 1.1 : 0.45);
+            window.CMR.LightPool.request(6, fp0.x, fp0.y + 0.75, fp0.z, (bestIdx0 % 2 === 0) ? 0xff1c14 : 0xff4418, baseInt + flick0, flRange, 1.75);
+          }
+          if (maxFlareReq > 1 && bestIdx1 >= 0) {
+            var fp1 = redFlares[bestIdx1].pos;
+            var flick1 = Math.sin(animT * 28 + 1.9) * (isNightNow ? 1.1 : 0.45);
+            window.CMR.LightPool.request(6, fp1.x, fp1.y + 0.75, fp1.z, (bestIdx1 % 2 === 0) ? 0xff1c14 : 0xff4418, baseInt + flick1, flRange, 1.75);
           }
         }
         // Alimentar siseo de bengalas + rugido de multitud en anfiteatros de Col de Turini y Copina!
-        if (nearFlares.length > 0 && window.CMR.SoundEngine) {
-          var minD = Math.sqrt(nearFlares[0].d2);
-          var fPos0 = redFlares[nearFlares[0].idx].pos;
+        if (bestIdx0 >= 0 && window.CMR.SoundEngine) {
+          var minD = Math.sqrt(bestD2_0);
+          var fPos0 = redFlares[bestIdx0].pos;
           var rXc = -Math.cos(phys.heading || 0), rZc = Math.sin(phys.heading || 0);
           var panC = Math.max(-0.9, Math.min(0.9, ((fPos0.x - px) * rXc + (fPos0.z - pz) * rZc) / 16.0));
           if (minD < 64 && window.CMR.SoundEngine.reportFlareProximity) {
@@ -1110,9 +1119,6 @@
         if (dayHillLayer) {
           window.CMR.CrowdRig.animateCrowd(dayHillLayer, dt, px, pz, vxH, vzH, spdH, rXH, rZH, false, getElevationAt, { maxDistSq: 28900, allowFlee: true });
         }
-        if (nightHillLayer && nightHillGroup.visible) {
-          window.CMR.CrowdRig.animateCrowd(nightHillLayer, dt, px, pz, vxH, vzH, spdH, rXH, rZH, false, getElevationAt, { maxDistSq: 28900, allowFlee: true });
-        }
       }
 
       // 3. Linternas/flashes titilando en laderas oscuras
@@ -1174,7 +1180,151 @@
       }
     }
 
-    return { update: update, setWeather: setWeather };
+    if (redFlares.length > 0) {
+      var nF = redFlares.length;
+      flareStickInst = new THREE.InstancedMesh(flareStickGeo, flareStickMat, nF);
+      flareStickInst.frustumCulled = false;
+      var glowPosArr = new Float32Array(nF * 3);
+      var glowSizeArr = new Float32Array(nF);
+      var glowPhaseArr = new Float32Array(nF);
+      var glowNightArr = new Float32Array(nF);
+      var auraPosArr = new Float32Array(nF * 3);
+      var auraSizeArr = new Float32Array(nF);
+      for (var fi = 0; fi < nF; fi++) {
+        var fRec = redFlares[fi];
+        var fi3 = fi * 3;
+        _flareDummy.position.set(fRec.pos.x, fRec.stickY, fRec.pos.z);
+        _flareDummy.rotation.set(0, 0, 0);
+        _flareDummy.scale.set(1, 1, 1);
+        _flareDummy.updateMatrix();
+        flareStickInst.setMatrixAt(fi, _flareDummy.matrix);
+        glowPosArr[fi3] = fRec.pos.x; glowPosArr[fi3 + 1] = fRec.pos.y; glowPosArr[fi3 + 2] = fRec.pos.z;
+        glowSizeArr[fi] = fRec.baseScale || 2.8;
+        glowPhaseArr[fi] = fi * 2.3;
+        glowNightArr[fi] = fRec.nightOnly ? 1.0 : 0.0;
+        auraPosArr[fi3] = fRec.pos.x; auraPosArr[fi3 + 1] = fRec.pos.y + 0.97; auraPosArr[fi3 + 2] = fRec.pos.z;
+        auraSizeArr[fi] = (fRec.baseScale || 2.8) * 2.35;
+      }
+      flareStickInst.instanceMatrix.needsUpdate = true;
+      group.add(flareStickInst);
+
+      var glowGeo = new THREE.BufferGeometry();
+      flareGlowPosAttr = new THREE.BufferAttribute(glowPosArr, 3);
+      glowGeo.setAttribute("position", flareGlowPosAttr);
+      glowGeo.setAttribute("aSize", new THREE.BufferAttribute(glowSizeArr, 1));
+      glowGeo.setAttribute("aPhase", new THREE.BufferAttribute(glowPhaseArr, 1));
+      glowGeo.setAttribute("aNightOnly", new THREE.BufferAttribute(glowNightArr, 1));
+      flareGlowMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: flareGlowTex },
+          uTime: { value: 0.0 },
+          uIsNight: { value: curNightMode ? 1.0 : 0.0 },
+          uScale: { value: Math.max(220.0, (window.innerHeight || 720) * 0.55) }
+        },
+        vertexShader: [
+          "attribute float aSize;",
+          "attribute float aPhase;",
+          "attribute float aNightOnly;",
+          "uniform float uTime;",
+          "uniform float uIsNight;",
+          "uniform float uScale;",
+          "varying float vVis;",
+          "void main() {",
+          "  vVis = (aNightOnly > 0.5 && uIsNight < 0.5) ? 0.0 : 1.0;",
+          "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+          "  float dist = max(-mv.z, 1.0);",
+          "  float visDist = (dist < 230.0) ? 1.0 : 0.0;",
+          "  vVis *= visDist;",
+          "  float flicker = sin(uTime * 30.0 + aPhase) * 0.45 + cos(uTime * 47.0 + aPhase * 0.43) * 0.22;",
+          "  float bSc = aSize * mix(0.72, 1.28, uIsNight) + flicker * 0.55;",
+          "  gl_PointSize = clamp((bSc * uScale) / dist, 0.0, 220.0) * vVis;",
+          "  gl_Position = (vVis > 0.5) ? (projectionMatrix * mv) : vec4(2.0, 2.0, 2.0, 1.0);",
+          "}"
+        ].join("\n"),
+        fragmentShader: [
+          "uniform sampler2D uMap;",
+          "varying float vVis;",
+          "void main() {",
+          "  if (vVis < 0.5) discard;",
+          "  vec4 t = texture2D(uMap, gl_PointCoord);",
+          "  float a = t.a * 0.98;",
+          "  if (a < 0.01) discard;",
+          "  gl_FragColor = vec4(t.rgb * vec3(1.0, 0.17, 0.10), a);",
+          "}"
+        ].join("\n"),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      });
+      flareGlowPoints = new THREE.Points(glowGeo, flareGlowMat);
+      flareGlowPoints.frustumCulled = false;
+      group.add(flareGlowPoints);
+
+      var auraGeo = new THREE.BufferGeometry();
+      flareAuraPosAttr = new THREE.BufferAttribute(auraPosArr, 3);
+      auraGeo.setAttribute("position", flareAuraPosAttr);
+      auraGeo.setAttribute("aSize", new THREE.BufferAttribute(auraSizeArr, 1));
+      auraGeo.setAttribute("aPhase", new THREE.BufferAttribute(glowPhaseArr, 1));
+      auraGeo.setAttribute("aNightOnly", new THREE.BufferAttribute(glowNightArr, 1));
+      flareAuraMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: flareAuraTex },
+          uTime: { value: 0.0 },
+          uIsNight: { value: curNightMode ? 1.0 : 0.0 },
+          uAuraVis: { value: (curNightMode || isMonaco) ? 1.0 : 0.0 },
+          uScale: { value: Math.max(220.0, (window.innerHeight || 720) * 0.55) }
+        },
+        vertexShader: [
+          "attribute float aSize;",
+          "attribute float aPhase;",
+          "attribute float aNightOnly;",
+          "uniform float uTime;",
+          "uniform float uIsNight;",
+          "uniform float uAuraVis;",
+          "uniform float uScale;",
+          "varying float vVis;",
+          "void main() {",
+          "  vVis = ((aNightOnly > 0.5 && uIsNight < 0.5) ? 0.0 : 1.0) * uAuraVis;",
+          "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+          "  float dist = max(-mv.z, 1.0);",
+          "  vVis *= (dist < 230.0) ? 1.0 : 0.0;",
+          "  float flicker = sin(uTime * 30.0 + aPhase) * 0.12 + cos(uTime * 47.0 + aPhase * 0.43) * 0.06;",
+          "  float bSc = aSize * (mix(0.65, 1.25, uIsNight) + flicker);",
+          "  gl_PointSize = clamp((bSc * uScale) / dist, 0.0, 260.0) * vVis;",
+          "  gl_Position = (vVis > 0.5) ? (projectionMatrix * mv) : vec4(2.0, 2.0, 2.0, 1.0);",
+          "}"
+        ].join("\n"),
+        fragmentShader: [
+          "uniform sampler2D uMap;",
+          "varying float vVis;",
+          "void main() {",
+          "  if (vVis < 0.5) discard;",
+          "  vec4 t = texture2D(uMap, gl_PointCoord);",
+          "  float a = t.a * 0.62;",
+          "  if (a < 0.01) discard;",
+          "  gl_FragColor = vec4(t.rgb * vec3(1.0, 0.09, 0.06), a);",
+          "}"
+        ].join("\n"),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      });
+      flareAuraPoints = new THREE.Points(auraGeo, flareAuraMat);
+      flareAuraPoints.frustumCulled = false;
+      group.add(flareAuraPoints);
+    }
+
+    return {
+      update: update,
+      setWeather: setWeather,
+      cullForCamera: function (cam) {
+        if (dayHillLayer && window.CMR.CrowdRig && window.CMR.CrowdRig.cullForCamera) {
+          window.CMR.CrowdRig.cullForCamera(dayHillLayer, cam);
+        }
+      }
+    };
   }
 
   window.CMR.IconicRallyFX = {

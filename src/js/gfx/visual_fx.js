@@ -46,12 +46,12 @@
       return { level: "OFF", enabled: false, sunMapSize: 512, sunRange: 20, soft: false, headlightShadow: false, headlightMapSize: 512, headlightFar: 60 };
     }
     if (lvl === "LOW") {
-      return { level: "LOW", enabled: true, sunMapSize: 512, sunRange: isMobS ? 20 : 26, soft: false, headlightShadow: true, headlightMapSize: 512, headlightFar: isMobS ? 65 : 85 };
+      return { level: "LOW", enabled: true, sunMapSize: 512, sunRange: isMobS ? 20 : 26, soft: false, headlightShadow: false, headlightMapSize: 512, headlightFar: isMobS ? 65 : 85 };
     }
     if (lvl === "HIGH") {
-      return { level: "HIGH", enabled: true, sunMapSize: isMobS ? 1024 : 2048, sunRange: isMobS ? 32 : 46, soft: !isMobS, headlightShadow: true, headlightMapSize: isMobS ? 512 : 1024, headlightFar: isMobS ? 105 : 145 };
+      return { level: "HIGH", enabled: true, sunMapSize: isMobS ? 1024 : 2048, sunRange: isMobS ? 32 : 44, soft: !isMobS, headlightShadow: false, headlightMapSize: 512, headlightFar: isMobS ? 105 : 145 };
     }
-    return { level: "MEDIUM", enabled: true, sunMapSize: isMobS ? 512 : 1024, sunRange: isMobS ? 26 : 36, soft: false, headlightShadow: true, headlightMapSize: 512, headlightFar: isMobS ? 85 : 115 };
+    return { level: "MEDIUM", enabled: true, sunMapSize: isMobS ? 512 : 1024, sunRange: isMobS ? 26 : 36, soft: false, headlightShadow: false, headlightMapSize: 512, headlightFar: isMobS ? 85 : 115 };
   }
   var gfxSettings = {
     vegetationDensity: 100, // 0..100% (100% = densidad completa; 0% = sin vegetación/rocas decorativas)
@@ -278,7 +278,7 @@
       var isCircV = !!(ctxRef.track && ctxRef.track.isCircuit);
       var wCurV = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
       var isNightV = !!(wCurV && wCurV.time === "night");
-      ctxRef.renderer.shadowMap.autoUpdate = !(isMob || (isNightV && isCircV && shCfg.level === "LOW"));
+      ctxRef.renderer.shadowMap.autoUpdate = !(isMob || isNightV);
       ctxRef.renderer.shadowMap.needsUpdate = true;
       var wantType = shCfg.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
       if (ctxRef.renderer.shadowMap.type !== wantType) {

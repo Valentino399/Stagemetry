@@ -4,7 +4,7 @@
    ========================================================== */
 (function () {
   window.CMR = window.CMR || {};
-  window.CMR.version = window.CMR.version || "6.2.38";
+  window.CMR.version = window.CMR.version || "6.2.39";
   window.CMR.partsLoaded = window.CMR.partsLoaded || {
     p1: false, p2: false, p3: false, p4: false, p5: false,
     gfx1: false, gfx2: false, gfx3: false, gfx4: false
@@ -115,6 +115,8 @@
     { part: "p5", required: false, src: "js/ui/touch_controls.js",    label: "Controles Táctiles" },
     { part: "p5", required: false, src: "js/ui/identity.js",       label: "Identidad Visual v5 (HUD escalable)" },
     { part: "gfx4", required: false, src: "js/gfx/lite_mode.js",      label: "Modo Liviano (Bajo y Celular)" },
+
+    { part: "p1", required: false, src: "js/core/perf_overlay.js",    label: "Diagnóstico WebGL (?perf=1)" },
 
     // Engine final
     { part: "p1", required: true,  src: "js/core/engine.js",          label: "Motor 3D Principal" }
@@ -263,6 +265,10 @@
     setBootProgress(96);
     if (window.CMR.Engine && window.CMR.Engine.init) {
       window.CMR.Engine.init();
+      try {
+        var bootCtx = window.CMR.Engine.getContext ? window.CMR.Engine.getContext() : null;
+        if (bootCtx && bootCtx.warmupScene) bootCtx.warmupScene();
+      } catch (eBw) {}
     }
     setBootProgress(100);
 

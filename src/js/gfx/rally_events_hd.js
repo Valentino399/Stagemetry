@@ -341,8 +341,15 @@
         retired.root.position.set(cx, cy - 0.04, cz);
         // Ángulo cruzado ligeramente clavado hacia afuera en la cuneta
         var roadYaw = Math.atan2(nd.tan.x, nd.tan.z);
-        retired.root.rotation.set(0.06, roadYaw + outSide * 0.68, outSide * -0.09);
+        var retYaw = roadYaw + outSide * 0.68;
+        retired.root.rotation.set(0.06, retYaw, outSide * -0.09);
         group.add(retired.root);
+        var cwEv = window.CMR.CollisionWorld;
+        if (cwEv && cwEv.addCircle) {
+          var rfX = Math.sin(retYaw) * 1.15, rfZ = Math.cos(retYaw) * 1.15;
+          cwEv.addCircle(cx + rfX, cz + rfZ, 1.05, "vehicle");
+          cwEv.addCircle(cx - rfX, cz - rfZ, 1.05, "vehicle");
+        }
 
         // Triángulo de advertencia ~14 m antes del auto accidentado
         var triIdx = Math.max(4, idx - 4);
@@ -351,9 +358,13 @@
         var tz = tnd.pos.z + tnd.right.z * outSide * (roadHW + 1.85);
         if (isClearOfRoad(tx, tz, roadHW + 1.2)) {
           var tri = createWarningTriangle();
-          tri.position.set(tx, getElevationAt(tx, tz), tz);
+          var triY = getElevationAt(tx, tz);
+          tri.position.set(tx, triY, tz);
           tri.rotation.y = Math.atan2(tnd.tan.x, tnd.tan.z);
           group.add(tri);
+          if (cwEv && cwEv.addBreakable) {
+            cwEv.addBreakable({ x: tx, y: triY, z: tz, radius: 0.34, type: "cone", parts: [{ object: tri }] });
+          }
         }
 
         // Comisario de pista agitando bandera amarilla unos metros antes del auto

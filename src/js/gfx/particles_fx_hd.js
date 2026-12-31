@@ -18,9 +18,23 @@
   var ctxRef = null;
   var MAX_PUFFS = 380;
   var MAX_CHIPS = 180;
+  var sprayTick = 0;
+  function getActiveMaxPuffs() {
+    var b = (window.CMR.Perf && window.CMR.Perf.budget) ? window.CMR.Perf.budget("maxPuffs") : 220;
+    return Math.max(40, Math.min(MAX_PUFFS, b || 220));
+  }
+  function getActiveMaxChips() {
+    var b = (window.CMR.Perf && window.CMR.Perf.budget) ? window.CMR.Perf.budget("maxChips") : 120;
+    return Math.max(20, Math.min(MAX_CHIPS, b || 120));
+  }
+  function getMaxPointPx() {
+    var b = (window.CMR.Perf && window.CMR.Perf.budget) ? window.CMR.Perf.budget("maxPointPx") : 175;
+    return Math.max(90, Math.min(260, b || 175));
+  }
 
   // Buffers del sistema de nubes volumétricas (1 draw call)
   var puffPoints = null;
+  var puffMatRef = null;
   var puffPos, puffCol, puffSize, puffAlpha, puffAngle;
   var puffMeta = [];
   var puffCursor = 0;
@@ -176,7 +190,8 @@
     var puffMat = new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: createSoftCloudTexture() },
-        uScale: { value: window.innerHeight * 0.55 }
+        uScale: { value: window.innerHeight * 0.55 },
+        uMaxPointSize: { value: getMaxPointPx() }
       },
       vertexShader: [
         "attribute vec3 aColor;",
@@ -187,12 +202,13 @@
         "varying float vAlpha;",
         "varying float vAngle;",
         "uniform float uScale;",
+        "uniform float uMaxPointSize;",
         "void main() {",
         "  vColor = aColor;",
         "  vAlpha = aAlpha;",
         "  vAngle = aAngle;",
         "  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);",
-        "  gl_PointSize = clamp((aSize * uScale) / max(1.0, -mvPos.z), 0.0, 260.0);",
+        "  gl_PointSize = clamp((aSize * uScale) / max(1.0, -mvPos.z), 0.0, uMaxPointSize);",
         "  gl_Position = projectionMatrix * mvPos;",
         "}"
       ].join("\n"),
@@ -217,6 +233,7 @@
       blending: THREE.NormalBlending
     });
 
+    puffMatRef = puffMat;
     puffPoints = new THREE.Points(puffGeo, puffMat);
     puffPoints.name = "VolumetricPuffsHD";
     puffPoints.frustumCulled = false;
@@ -325,24 +342,32 @@
     });
   }
 
+  var _wtDefault  = [1.0, 1.0, 1.0];
+  var _wtNight    = [0.34, 0.42, 0.58];
+  var _wtSunWet   = [0.78, 0.68, 0.64];
+  var _wtSunDry   = [1.05, 0.86, 0.72];
+  var _wtStorm    = [0.58, 0.64, 0.72];
+  var _wtRain     = [0.76, 0.82, 0.88];
+  var _wtOvercast = [0.88, 0.90, 0.94];
   // Color de atmósfera para teñir el polvo/nieve de manera natural según el clima
   function getWeatherTint() {
     var w = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
-    if (!w) return [1.0, 1.0, 1.0];
-    if (w.time === "night") return [0.34, 0.42, 0.58];
-    if (w.time === "sunset") return w.precip !== "none" ? [0.78, 0.68, 0.64] : [1.05, 0.86, 0.72];
-    if (w.isStorm) return [0.58, 0.64, 0.72];
-    if (w.precip === "rain") return [0.76, 0.82, 0.88];
-    if (w.cond === "overcast" || w.cond === "fog") return [0.88, 0.90, 0.94];
-    return [1.0, 1.0, 1.0];
+    if (!w) return _wtDefault;
+    if (w.time === "night") return _wtNight;
+    if (w.time === "sunset") return w.precip !== "none" ? _wtSunWet : _wtSunDry;
+    if (w.isStorm) return _wtStorm;
+    if (w.precip === "rain") return _wtRain;
+    if (w.cond === "overcast" || w.cond === "fog") return _wtOvercast;
+    return _wtDefault;
   }
 
   function spawnPuff(x, y, z, vx, vy, vz, r, g, b, size0, grow, alpha, maxLife, drag) {
     var pLvl = (window.CMR.VisualFX && window.CMR.VisualFX.getParticlesLevel) ? window.CMR.VisualFX.getParticlesLevel() : 100;
     if (pLvl <= 0) return;
     if (pLvl < 100 && Math.random() > (pLvl / 100)) return;
-    var i = puffCursor;
-    puffCursor = (puffCursor + 1) % MAX_PUFFS;
+    var maxP = getActiveMaxPuffs();
+    var i = puffCursor % maxP;
+    puffCursor = (i + 1) % maxP;
 
     var tint = getWeatherTint();
     puffPos[i * 3]     = x;
@@ -375,8 +400,9 @@
     var pLvl = (window.CMR.VisualFX && window.CMR.VisualFX.getParticlesLevel) ? window.CMR.VisualFX.getParticlesLevel() : 100;
     if (pLvl <= 0) return;
     if (pLvl < 100 && Math.random() > (pLvl / 100)) return;
-    var i = chipCursor;
-    chipCursor = (chipCursor + 1) % MAX_CHIPS;
+    var maxC = getActiveMaxChips();
+    var i = chipCursor % maxC;
+    chipCursor = (i + 1) % maxC;
 
     chipPos[i * 3]     = x;
     chipPos[i * 3 + 1] = y;
@@ -604,17 +630,25 @@
     m.visible = true;
   }
 
+  var _scSnow   = [0.96, 0.98, 1.00];
+  var _scRainTm = [0.78, 0.86, 0.94];
+  var _scRainMd = [0.32, 0.22, 0.13];
+  var _scTarmac = [0.80, 0.83, 0.88];
+  var _scGrass  = [0.46, 0.44, 0.28];
+  var _scGravel = [0.76, 0.56, 0.34];
+  var _defaultUp = new THREE.Vector3(0, 1, 0);
+
   // Paleta de nubes diferenciada por superficie (grava marrón, nieve blanca, asfalto humo gris, lluvia spray)
   function surfaceCloudColor(surfId, isRain) {
     var wSf = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
     var isSnowWeather = !!(wSf && wSf.surfaceMode === "snow");
-    if (isSnowWeather) return [0.96, 0.98, 1.00];
-    if (isRain && surfId === "tarmac") return [0.78, 0.86, 0.94];
-    if (isRain && (surfId === "gravel" || surfId === "grass" || surfId === "snow")) return [0.32, 0.22, 0.13];
-    if (surfId === "snow") return [0.96, 0.98, 1.00];
-    if (surfId === "tarmac") return [0.80, 0.83, 0.88];
-    if (surfId === "grass")  return [0.46, 0.44, 0.28];
-    return [0.76, 0.56, 0.34];
+    if (isSnowWeather) return _scSnow;
+    if (isRain && surfId === "tarmac") return _scRainTm;
+    if (isRain && (surfId === "gravel" || surfId === "grass" || surfId === "snow")) return _scRainMd;
+    if (surfId === "snow") return _scSnow;
+    if (surfId === "tarmac") return _scTarmac;
+    if (surfId === "grass")  return _scGrass;
+    return _scGravel;
   }
 
   // ----------------------------------------------------------
@@ -623,7 +657,7 @@
   function onImpact(data) {
     if (!data || !data.pos) return;
     var obs = data.obstacleType || "rock";
-    var n = data.normal || new THREE.Vector3(0, 1, 0);
+    var n = data.normal || _defaultUp;
     var spd = data.speed || 8;
     var count = Math.min(28, Math.floor(8 + spd * 1.3));
 
@@ -1099,51 +1133,57 @@
         );
       }
 
-      // SPRAY DENSO DE AGUA PULVERIZADA EN LLUVIA SOBRE ASFALTO MOJADO (100–170+ km/h!)
-      // Estela detrás de las ruedas traseras + vórtice central detrás del difusor trasero!
-      if (phys.grounded && isRain && phys.speedKmh > 52) {
+      // SPRAY DE AGUA PULVERIZADA EN LLUVIA SOBRE ASFALTO MOJADO (throttled ~30 Hz y grow moderado para menor overdraw)
+      sprayTick = (sprayTick + 1) & 1;
+      if (phys.grounded && isRain && phys.speedKmh > 52 && sprayTick === 0) {
         var rainSpdF = Math.min(1.0, (phys.speedKmh - 65.0) / 95.0);
         var rRightX = cosH, rRightZ = -sinH;
-        // 1. Vórtice central del difusor trasero (doble densidad a 120–170 km/h)
-        var diffCount = (phys.speedKmh > 120) ? 2 : 1;
-        for (var dc = 0; dc < diffCount; dc++) {
-          spawnPuff(
-            phys.pos.x - sinH * (2.25 + dc * 0.55) + (Math.random() - 0.5) * 0.95,
-            phys.pos.y - 0.14 + Math.random() * 0.28,
-            phys.pos.z - cosH * (2.25 + dc * 0.55) + (Math.random() - 0.5) * 0.95,
-            phys.vel.x * 0.34 - sinH * (2.8 + rainSpdF * 5.0) + (Math.random() - 0.5) * 2.2,
-            1.15 + rainSpdF * 2.15 + Math.random() * 0.85,
-            phys.vel.z * 0.34 - cosH * (2.8 + rainSpdF * 5.0) + (Math.random() - 0.5) * 2.2,
-            (phys.surface.id === "tarmac" || onBridge) ? 0.84 : 0.38, (phys.surface.id === "tarmac" || onBridge) ? 0.90 : 0.28, (phys.surface.id === "tarmac" || onBridge) ? 0.96 : 0.18,
-            1.25 + rainSpdF * 1.15, 5.2 + rainSpdF * 2.6,
-            0.34 + rainSpdF * 0.36, 0.65 + Math.random() * 0.35, 2.3
-          );
-        }
-        // 2. Chorros laterales de agua pulverizada detrás de ambas ruedas traseras + gotas finas
+        var isWetTarmac = (phys.surface.id === "tarmac" || onBridge);
+        var spR = isWetTarmac ? 0.84 : 0.38;
+        var spG = isWetTarmac ? 0.90 : 0.28;
+        var spB = isWetTarmac ? 0.96 : 0.18;
+        // 1. Pluma central del difusor trasero
+        spawnPuff(
+          phys.pos.x - sinH * 2.25 + (Math.random() - 0.5) * 0.85,
+          phys.pos.y - 0.14 + Math.random() * 0.24,
+          phys.pos.z - cosH * 2.25 + (Math.random() - 0.5) * 0.85,
+          phys.vel.x * 0.34 - sinH * (2.8 + rainSpdF * 5.0) + (Math.random() - 0.5) * 2.0,
+          1.15 + rainSpdF * 2.0 + Math.random() * 0.75,
+          phys.vel.z * 0.34 - cosH * (2.8 + rainSpdF * 5.0) + (Math.random() - 0.5) * 2.0,
+          spR, spG, spB,
+          1.10 + rainSpdF * 0.95, 3.3 + rainSpdF * 0.5,
+          0.32 + rainSpdF * 0.32, 0.58 + Math.random() * 0.28, 2.3
+        );
+        // 2. Dos estelas compactas detrás de las ruedas traseras + gotas finas
         for (var rs = -1; rs <= 1; rs += 2) {
           var wxR = phys.pos.x - sinH * 1.75 + rRightX * rs * 0.92;
           var wzR = phys.pos.z - cosH * 1.75 + rRightZ * rs * 0.92;
           spawnPuff(
             wxR, phys.pos.y - 0.20, wzR,
-            phys.vel.x * 0.28 + rRightX * rs * (1.2 + rainSpdF * 1.8),
-            1.05 + rainSpdF * 1.85,
-            phys.vel.z * 0.28 + rRightZ * rs * (1.2 + rainSpdF * 1.8),
-            (phys.surface.id === "tarmac" || onBridge) ? 0.86 : 0.36, (phys.surface.id === "tarmac" || onBridge) ? 0.92 : 0.25, (phys.surface.id === "tarmac" || onBridge) ? 0.98 : 0.16,
-            0.95 + rainSpdF * 0.90, 4.4 + rainSpdF * 2.2,
-            0.30 + rainSpdF * 0.32, 0.52 + Math.random() * 0.28, 2.5
+            phys.vel.x * 0.28 + rRightX * rs * (1.2 + rainSpdF * 1.6),
+            1.00 + rainSpdF * 1.65,
+            phys.vel.z * 0.28 + rRightZ * rs * (1.2 + rainSpdF * 1.6),
+            spR, spG, spB,
+            0.85 + rainSpdF * 0.75, 3.0 + rainSpdF * 0.6,
+            0.28 + rainSpdF * 0.28, 0.48 + Math.random() * 0.22, 2.5
           );
-          if (Math.random() < (0.45 + rainSpdF * 0.50)) {
+          if (Math.random() < (0.40 + rainSpdF * 0.45)) {
             spawnChip(
               wxR, phys.pos.y - 0.16, wzR,
-              phys.vel.x * 0.35 - sinH * (3.5 + rainSpdF * 6.0) + rRightX * rs * (1.6 + Math.random() * 1.5),
-              1.6 + rainSpdF * 2.4 + Math.random() * 1.1,
-              phys.vel.z * 0.35 - cosH * (3.5 + rainSpdF * 6.0) + rRightZ * rs * (1.6 + Math.random() * 1.5),
+              phys.vel.x * 0.35 - sinH * (3.5 + rainSpdF * 6.0) + rRightX * rs * (1.6 + Math.random() * 1.4),
+              1.6 + rainSpdF * 2.3 + Math.random() * 1.0,
+              phys.vel.z * 0.35 - cosH * (3.5 + rainSpdF * 6.0) + rRightZ * rs * (1.6 + Math.random() * 1.4),
               0.90, 0.95, 1.0,
-              0.16 + rainSpdF * 0.10, 0.35 + Math.random() * 0.22, 16.0
+              0.16 + rainSpdF * 0.10, 0.34 + Math.random() * 0.20, 16.0
             );
           }
         }
       }
+    }
+
+    if (puffMatRef) {
+      puffMatRef.uniforms.uMaxPointSize.value = getMaxPointPx();
+      puffMatRef.uniforms.uScale.value = Math.max(220.0, (window.innerHeight || 720) * 0.55);
     }
 
     // 4. Actualizar solo los buffers con partículas activas (cero subidas GPU desperdiciadas en móvil!)

@@ -165,7 +165,7 @@
       [sideMat, sideMat, whiteMat, darkMat, whiteMat, redMat]
     );
     cabinMain.position.set(0, 0.25, 0);
-    cabinMain.castShadow = true;
+    cabinMain.castShadow = false;
 
     var nose = new THREE.Mesh(new THREE.SphereGeometry(0.92, 14, 10), glassMat);
     nose.scale.set(0.94, 0.78, 1.48);
@@ -356,10 +356,10 @@
     // Luz de impacto del reflector con sombras dinámicas en movimiento (PC: SpotLight desde el helicóptero; móvil: solo haz volumétrico)
     var isMobHeli = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
     if (!isMobHeli) {
-      nose.castShadow = true;
-      tailBoom.castShadow = true;
-      tailFin.castShadow = true;
-      mainRotor.castShadow = true;
+      nose.castShadow = false;
+      tailBoom.castShadow = false;
+      tailFin.castShadow = false;
+      mainRotor.castShadow = false;
       // v5.104 — Sin foco reflector ni SpotLight (los helicópteros de rally/TV no iluminan la pista)
       searchGroundLight = null;
     }
@@ -378,7 +378,7 @@
     if (dStart < 145.0 && ((phys.speedMs || 0) < 6.0 || isPhoto)) {
       var hx = sNd.pos.x + sNd.tan.x * 102.0 + sNd.right.x * 13.5;
       var hz = sNd.pos.z + sNd.tan.z * 102.0 + sNd.right.z * 13.5;
-      var hy = sNd.pos.y + 31.5 + Math.sin(orbitPhase * 2.1) * 0.65;
+      var hy = sNd.pos.y + 36.0 + Math.sin(orbitPhase * 2.1) * 0.65;
       var aimX = (sNd.pos.x - sNd.tan.x * 58.0 - sNd.right.x * 10.0) - hx;
       var aimZ = (sNd.pos.z - sNd.tan.z * 58.0 - sNd.right.z * 10.0) - hz;
       return { x: hx, y: hy, z: hz, yaw: Math.atan2(aimX, aimZ) };
@@ -401,10 +401,16 @@
       prevHeliVel.set(0, 0, 0);
       heliYaw = hov.yaw;
     } else {
+      var snapX = phys.pos.x + cH0 * 18 - sH0 * 14;
+      var snapZ = phys.pos.z - sH0 * 18 - cH0 * 14;
+      var engSnap = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+      var trkSnap = engSnap ? engSnap.track : null;
+      var snapGndY = (trkSnap && trkSnap.getTerrainHeight) ? trkSnap.getTerrainHeight(snapX, snapZ) : phys.pos.y;
+      if (!isFinite(snapGndY)) snapGndY = phys.pos.y;
       heliPos.set(
-        phys.pos.x + cH0 * 18 - sH0 * 14,
-        phys.pos.y + 22,
-        phys.pos.z - sH0 * 18 - cH0 * 14
+        snapX,
+        Math.max(phys.pos.y, snapGndY) + 30.0,
+        snapZ
       );
       heliVel.set(pvx0, 0, pvz0);
       prevHeliVel.copy(heliVel);
@@ -498,47 +504,73 @@
     if (flightMode === "approach") {
       lateralSweep = overtakeSide * 10.5;
       forwardLead  = -19.0;
-      targetAlt    = 22.0;
-      minAltOffset = 18.0;
+      targetAlt    = 29.0;
+      minAltOffset = 24.0;
       springK = 3.4; maxHeliSpd = Math.max(78.0, carSpdMs + 26.0);
     } else if (flightMode === "overtake") {
-      // Pasada rasante diagonal cruzando suavemente sobre la ruta a 9.5–12 m de altura!
+      // Pasada diagonal controlada sobre la ruta (despeje seguro sobre pinos y tribunas)
       var passFrac = Math.max(0, Math.min(1, (overtakeLeadNow + 18.0) / 54.0));
       lateralSweep = overtakeSide * (8.5 - passFrac * 12.0);
       forwardLead  = overtakeLeadNow;
-      targetAlt    = 10.2 + Math.sin(passFrac * Math.PI) * 1.8;
-      minAltOffset = 9.0;
+      targetAlt    = 21.5 + Math.sin(passFrac * Math.PI) * 2.5;
+      minAltOffset = 19.0;
       springK = 4.6; maxHeliSpd = Math.max(84.0, carSpdMs + 30.0);
     } else if (flightMode === "lead_film") {
       lateralSweep = -overtakeSide * (4.5 + Math.sin(flightTimer * 1.4) * 3.0);
       forwardLead  = 31.0 + Math.sin(flightTimer * 0.9) * 1.5;
-      targetAlt    = 11.5 + Math.sin(flightTimer * 1.6) * 1.2;
-      minAltOffset = 10.0;
+      targetAlt    = 22.5 + Math.sin(flightTimer * 1.6) * 1.6;
+      minAltOffset = 20.0;
       springK = 3.8; maxHeliSpd = Math.max(78.0, carSpdMs + 24.0);
     } else if (flightMode === "bank_away") {
       var bFrac = Math.min(1, flightTimer / 2.4);
       lateralSweep = -overtakeSide * (6.0 + bFrac * 24.0);
       forwardLead  = 30.0 - bFrac * 16.0;
-      targetAlt    = 19.0 + bFrac * 14.0;
-      minAltOffset = 11.0;
+      targetAlt    = 28.0 + bFrac * 12.0;
+      minAltOffset = 22.0;
       springK = 3.0; maxHeliSpd = Math.max(74.0, carSpdMs + 22.0);
     } else {
       lateralSweep = Math.sin(orbitPhase) * 18.0 + Math.cos(orbitPhase * 0.43) * 6.0;
       forwardLead  = 14.0 + Math.min(26.0, carSpdMs * 0.78);
-      targetAlt    = inTun ? 34.0 : (19.5 + Math.sin(orbitPhase * 1.45) * 3.8);
-      minAltOffset = 16.0;
+      targetAlt    = inTun ? 42.0 : (29.5 + Math.sin(orbitPhase * 1.45) * 3.8);
+      minAltOffset = 25.0;
     }
 
     var circuitHover = getCircuitHoverTarget(phys);
+    var engCtxF = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+    var trkF = engCtxF ? engCtxF.track : null;
     var baseGroundY = trackInfo ? trackInfo.elevation : phys.pos.y;
+    var groundAtHeli = (trkF && trkF.getTerrainHeight) ? trkF.getTerrainHeight(heliPos.x, heliPos.z) : baseGroundY;
+    if (!isFinite(groundAtHeli)) groundAtHeli = baseGroundY;
+    var circMargin = (trkF && trkF.isCircuit) ? 3.5 : 0.0;
     var tx, ty, tz;
     if (circuitHover) {
-      tx = circuitHover.x; ty = circuitHover.y; tz = circuitHover.z;
-      springK = 2.8; maxHeliSpd = 38.0;
+      tx = circuitHover.x; tz = circuitHover.z;
     } else {
       tx = phys.pos.x + refFwdX * forwardLead + rightX * lateralSweep;
       tz = phys.pos.z + refFwdZ * forwardLead + rightZ * lateralSweep;
-      ty = Math.max(phys.pos.y + minAltOffset, baseGroundY + targetAlt);
+    }
+    var groundAtTarget = (trkF && trkF.getTerrainHeight) ? trkF.getTerrainHeight(tx, tz) : baseGroundY;
+    if (!isFinite(groundAtTarget)) groundAtTarget = baseGroundY;
+    var maxGroundY = Math.max(baseGroundY, groundAtTarget, groundAtHeli);
+    var treeClearY = -1e9;
+    if (window.CMR.SceneryHD && window.CMR.SceneryHD.findNearbyTrees) {
+      var tNearH = window.CMR.SceneryHD.findNearbyTrees(heliPos.x, heliPos.z, 18.0, 6);
+      for (var th = 0; th < tNearH.length; th++) {
+        var topH = tNearH[th].y + 11.5 * (tNearH[th].sc || 1.15) + 6.0;
+        if (topH > treeClearY) treeClearY = topH;
+      }
+      var tNearT = window.CMR.SceneryHD.findNearbyTrees(tx, tz, 18.0, 6);
+      for (var tt = 0; tt < tNearT.length; tt++) {
+        var topT = tNearT[tt].y + 11.5 * (tNearT[tt].sc || 1.15) + 6.0;
+        if (topT > treeClearY) treeClearY = topT;
+      }
+    }
+    var effMinAlt = minAltOffset + circMargin;
+    if (circuitHover) {
+      ty = Math.max(circuitHover.y, maxGroundY + 26.0, treeClearY);
+      springK = 2.8; maxHeliSpd = 38.0;
+    } else {
+      ty = Math.max(phys.pos.y + effMinAlt, baseGroundY + targetAlt + circMargin, maxGroundY + effMinAlt, treeClearY);
     }
 
     var dJump = Math.hypot(tx - heliPos.x, tz - heliPos.z);
@@ -578,8 +610,8 @@
         var underY = (trkW && trkW.getTerrainHeight) ? trkW.getTerrainHeight(heliPos.x, heliPos.z) : baseGroundY;
         var altAGL = heliPos.y - underY;
 
-        if (altAGL < 29.0) {
-          var washStr = Math.max(0.25, Math.min(1.0, (29.0 - altAGL) / 18.0));
+        if (altAGL < 38.0) {
+          var washStr = Math.max(0.25, Math.min(1.0, (38.0 - altAGL) / 22.0));
           washTimer = (flightMode === "overtake" || flightMode === "lead_film") ? 0.055 : 0.085;
           var wIdNow = window.CMR.WeatherSystem ? window.CMR.WeatherSystem.getCurrentId() : "day";
           var ctryId = (trkW && trkW.country) ? trkW.country : "finland";
@@ -668,6 +700,11 @@
     heliPos.x += heliVel.x * dt;
     heliPos.y += heliVel.y * dt;
     heliPos.z += heliVel.z * dt;
+    var hardFloorY = Math.max(phys.pos.y + effMinAlt - 2.0, groundAtHeli + 18.0 + circMargin, treeClearY);
+    if (heliPos.y < hardFloorY) {
+      heliPos.y = hardFloorY;
+      if (heliVel.y < 0) heliVel.y = 0;
+    }
     heliRoot.position.copy(heliPos);
 
     // 2. Orientación (Yaw siguiendo dirección de vuelo/auto + Pitch al acelerar + Roll en curvas!)

@@ -291,6 +291,11 @@
     bMesh.position.set(0, 5.7, 0);
     gantry.add(pL, pR, bMesh);
     group.add(gantry);
+    if (window.CMR.CollisionWorld && window.CMR.CollisionWorld.addCircle) {
+      var pgOff = ROAD_HALF_WIDTH + 1.4;
+      window.CMR.CollisionWorld.addCircle(stNode.pos.x - stNode.right.x * pgOff, stNode.pos.z - stNode.right.z * pgOff, 0.55, "post");
+      window.CMR.CollisionWorld.addCircle(stNode.pos.x + stNode.right.x * pgOff, stNode.pos.z + stNode.right.z * pgOff, 0.55, "post");
+    }
 
     // 4. Carteles Chevron SOLO donde pasan la validación global (nunca sobre la pista!)
     var chevMat = new THREE.MeshStandardMaterial({ map: textures.chevron, roughness: 0.45 });
@@ -314,6 +319,9 @@
         var pst = new THREE.Mesh(postGeo, postMat); pst.position.y = 0.75;
         sg.add(brd, pst);
         group.add(sg);
+        if (window.CMR.CollisionWorld && window.CMR.CollisionWorld.addBreakable) {
+          window.CMR.CollisionWorld.addBreakable({ x: sx, y: sy, z: sz, radius: 0.48, type: "sign", parts: [{ object: sg }] });
+        }
       }
     }
 
@@ -353,6 +361,9 @@
       dummy.rotation.y = (i * 1.7) % 6.28;
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
+      if (window.CMR.CollisionWorld && window.CMR.CollisionWorld.addCircle) {
+        window.CMR.CollisionWorld.addCircle(tr.x, tr.z, 0.40 * tr.s, "tree");
+      }
     }
     for (var i = 0; i < greenList.length; i++) {
       var g = greenList[i];

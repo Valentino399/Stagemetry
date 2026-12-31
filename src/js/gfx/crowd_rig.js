@@ -102,6 +102,12 @@
       thigh: thigh, shin: shin, torso: torso, neck: neck,
       head: head, hat: hat, uArm: uArm, fArm: fArm
     };
+    for (var gk in geoCache) {
+      if (geoCache.hasOwnProperty(gk) && geoCache[gk]) {
+        geoCache[gk].userData = geoCache[gk].userData || {};
+        geoCache[gk].userData.keepShared = true;
+      }
+    }
     return geoCache;
   }
 
@@ -305,9 +311,28 @@
     out.shXR = shXR; out.shZR = shZR; out.elXR = elXR; out.elZR = elZR;
   }
 
+  var _mZero   = new THREE.Matrix4().makeScale(0, 0, 0);
   var _pose = {};
 
   function writeArticulatedSpectator(L, idx, p, excite, headRelYaw, isStormNow) {
+    if (p.nightOnly && !L._isNight) {
+      L.thighLInst.setMatrixAt(idx, _mZero);
+      L.shinLInst.setMatrixAt(idx, _mZero);
+      L.thighRInst.setMatrixAt(idx, _mZero);
+      L.shinRInst.setMatrixAt(idx, _mZero);
+      L.torsoInst.setMatrixAt(idx, _mZero);
+      L.headInst.setMatrixAt(idx, _mZero);
+      L.uArmLInst.setMatrixAt(idx, _mZero);
+      L.fArmLInst.setMatrixAt(idx, _mZero);
+      L.uArmRInst.setMatrixAt(idx, _mZero);
+      L.fArmRInst.setMatrixAt(idx, _mZero);
+      if (p.hatSlot >= 0 && L.hatInst) L.hatInst.setMatrixAt(p.hatSlot, _mZero);
+      if (p.umbSlot >= 0 && L.umbPoleInst && L.umbCanopyInst) {
+        L.umbPoleInst.setMatrixAt(p.umbSlot, _mZero);
+        L.umbCanopyInst.setMatrixAt(p.umbSlot, _mZero);
+      }
+      return;
+    }
     var s = p.scale || p.sc || 1.0;
     var curX = p.x + (p.fleeX || 0);
     var curZ = p.z + (p.fleeZ || 0);
@@ -407,22 +432,21 @@
     }
   }
 
-  function createInstancedCrowd(list, parentGrp, opts) {
-    if (!list || !list.length || (window.CMR && window.CMR._noPeople)) return null;
-    opts = opts || {};
+  function buildSingleCrowdChunk(list, parentGrp, sharedMats, opts) {
     var g = getGeos();
     var n = list.length;
-
-    var useFastMat = !!(opts.fastMat || (window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()));
-    var pantsMat = useFastMat ? new THREE.MeshLambertMaterial({ color: 0x222938 }) : new THREE.MeshStandardMaterial({ color: 0x222938, roughness: 0.92 });
-    var shirtMat = useFastMat ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 });
-    var headMat  = useFastMat ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 });
-    var hatMat   = useFastMat ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 });
+    var pantsMat = sharedMats.pants;
+    var shirtMat = sharedMats.shirt;
+    var headMat  = sharedMats.head;
+    var hatMat   = sharedMats.hat;
 
     var L = {
       list: list,
       grp: parentGrp,
-      mats: { pants: pantsMat, shirt: shirtMat, head: headMat, hat: hatMat },
+      _isNight: !!opts.initNight,
+      _isStorm: !!opts.initStorm,
+      _chunkVis: true,
+      mats: sharedMats,
       thighLInst: new THREE.InstancedMesh(g.thigh, pantsMat, n),
       shinLInst:  new THREE.InstancedMesh(g.shin,  pantsMat, n),
       thighRInst: new THREE.InstancedMesh(g.thigh, pantsMat, n),
@@ -436,7 +460,6 @@
       hatInst: null,
       umbCanopyInst: null,
       umbPoleInst: null,
-      // Alias de compatibilidad
       armRInst: null
     };
     L.armRInst = L.uArmRInst;
@@ -447,7 +470,6 @@
       if (p.phase === undefined) p.phase = ((i * 1.618) % 1) * 6.283;
       if (p.scale === undefined) p.scale = p.sc || 1.0;
       if (p.actStyle === undefined) {
-        // Distribución variada de comportamientos naturales: saltos, aplausos, puños, celulares, saludos
         p.actStyle = (p.hasPhone) ? 3 : ((i * 7 + Math.floor(p.phase * 10)) % 5);
       }
       if (p.hasHat === undefined) p.hasHat = ((i % 3) !== 0);
@@ -457,7 +479,6 @@
 
     if (hatsIdx.length > 0) L.hatInst = new THREE.InstancedMesh(g.hat, hatMat, hatsIdx.length);
     if (umbIdx.length > 0 && opts.umbCanopyMat && opts.umbPoleMat) {
-      // Palo de 0.96m: mango sobresale -0.06m bajo la mano y sube hasta +0.90m (raso a la cúspide de la lona!)
       var poleG = new THREE.CylinderGeometry(0.014, 0.016, 0.96, 6);
       poleG.translate(0, 0.42, 0);
       L.umbPoleInst   = new THREE.InstancedMesh(poleG, opts.umbPoleMat, umbIdx.length);
@@ -505,10 +526,87 @@
       meshes[mi].instanceMatrix.needsUpdate = true;
       if (meshes[mi].instanceColor) meshes[mi].instanceColor.needsUpdate = true;
       meshes[mi].frustumCulled = false;
+      if (meshes[mi] === L.umbPoleInst || meshes[mi] === L.umbCanopyInst) {
+        meshes[mi].visible = initStorm;
+      }
       parentGrp.add(meshes[mi]);
     }
     L._allMeshes = meshes;
     return L;
+  }
+
+  function createInstancedCrowd(list, parentGrp, opts) {
+    if (!list || !list.length || (window.CMR && window.CMR._noPeople)) return null;
+    opts = opts || {};
+    var useFastMat = !!(opts.fastMat || (window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()));
+    var sharedMats = {
+      pants: useFastMat ? new THREE.MeshLambertMaterial({ color: 0x222938 }) : new THREE.MeshStandardMaterial({ color: 0x222938, roughness: 0.92 }),
+      shirt: useFastMat ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 }),
+      head:  useFastMat ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
+      hat:   useFastMat ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 })
+    };
+    if (opts.initNight) {
+      sharedMats.shirt.color.setHex(0xb6becb);
+      sharedMats.head.color.setHex(0xc8cfd9);
+      sharedMats.hat.color.setHex(0xbcc4d0);
+    }
+
+    if (list.length <= 60) {
+      return buildSingleCrowdChunk(list, parentGrp, sharedMats, opts);
+    }
+
+    var CHUNK = 340;
+    var buckets = {}, bKeys = [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      var bk = Math.floor(p.x / CHUNK) + "," + Math.floor(p.z / CHUNK);
+      var b = buckets[bk];
+      if (!b) {
+        b = { list: [], minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9, minZ: 1e9, maxZ: -1e9 };
+        buckets[bk] = b; bKeys.push(bk);
+      }
+      b.list.push(p);
+      if (p.x < b.minX) b.minX = p.x; if (p.x > b.maxX) b.maxX = p.x;
+      if (p.y < b.minY) b.minY = p.y; if (p.y > b.maxY) b.maxY = p.y;
+      if (p.z < b.minZ) b.minZ = p.z; if (p.z > b.maxZ) b.maxZ = p.z;
+    }
+
+    var chunks = [];
+    for (var ki = 0; ki < bKeys.length; ki++) {
+      var bo = buckets[bKeys[ki]];
+      var subL = buildSingleCrowdChunk(bo.list, parentGrp, sharedMats, opts);
+      var cx = (bo.minX + bo.maxX) * 0.5;
+      var cy = (bo.minY + bo.maxY) * 0.5;
+      var cz = (bo.minZ + bo.maxZ) * 0.5;
+      var rad = Math.hypot((bo.maxX - bo.minX) * 0.5, (bo.maxY - bo.minY) * 0.5, (bo.maxZ - bo.minZ) * 0.5) + 8.0;
+      chunks.push({ cx: cx, cz: cz, rad: rad, sphere: new THREE.Sphere(new THREE.Vector3(cx, cy, cz), rad), chunk: subL });
+    }
+    var first = chunks[0].chunk;
+    return {
+      list: list,
+      grp: parentGrp,
+      _isNight: !!opts.initNight,
+      _isStorm: !!opts.initStorm,
+      _chunks: chunks,
+      mats: sharedMats,
+      armRInst: first.armRInst,
+      umbCanopyInst: first.umbCanopyInst,
+      umbPoleInst: first.umbPoleInst
+    };
+  }
+
+  function setChunkMeshesVis(ch, vis, isStorm) {
+    if (ch._chunkVis === vis) return;
+    ch._chunkVis = vis;
+    if (!ch._allMeshes) return;
+    for (var m = 0; m < ch._allMeshes.length; m++) {
+      var mesh = ch._allMeshes[m];
+      if (mesh === ch.umbPoleInst || mesh === ch.umbCanopyInst) {
+        mesh.visible = vis && !!isStorm;
+      } else {
+        mesh.visible = vis;
+      }
+    }
   }
 
   function sampleFootY(getEl, x, z, fallbackY) {
@@ -526,6 +624,35 @@
 
   function animateCrowd(L, dt, px, pz, vxCar, vzCar, carSpd, rightXCar, rightZCar, stormOn, getElevationAt, opts) {
     if (!L || !L.list || !L.list.length) return { score: 0, panAcc: 0, weight: 0 };
+    if (L._chunks && L._chunks.length) {
+      var propDistC = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("propSmallDist") || 280) : 280;
+      var engCh = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
+      var p2Ch = (engCh && engCh.isSplitScreen && engCh.isSplitScreen() && engCh.physics2) ? engCh.physics2 : null;
+      var totScore = 0, totPan = 0, totW = 0;
+      for (var ci = 0; ci < L._chunks.length; ci++) {
+        var cRec = L._chunks[ci];
+        var cdx = cRec.cx - px, cdz = cRec.cz - pz;
+        var cd2 = cdx * cdx + cdz * cdz;
+        if (p2Ch) {
+          var cdx2 = cRec.cx - p2Ch.pos.x, cdz2 = cRec.cz - p2Ch.pos.z;
+          var cd2_2 = cdx2 * cdx2 + cdz2 * cdz2;
+          if (cd2_2 < cd2) cd2 = cd2_2;
+        }
+        var cLim = propDistC + cRec.rad;
+        if (cd2 > cLim * cLim) {
+          setChunkMeshesVis(cRec.chunk, false, stormOn);
+          continue;
+        }
+        setChunkMeshesVis(cRec.chunk, true, stormOn);
+        var cr = animateCrowd(cRec.chunk, dt, px, pz, vxCar, vzCar, carSpd, rightXCar, rightZCar, stormOn, getElevationAt, opts);
+        totScore += cr.score; totPan += cr.panAcc; totW += cr.weight;
+      }
+      if (!L._lastAudioRes) L._lastAudioRes = { score: 0, panAcc: 0, weight: 0 };
+      L._lastAudioRes.score = totScore;
+      L._lastAudioRes.panAcc = totPan;
+      L._lastAudioRes.weight = totW;
+      return L._lastAudioRes;
+    }
     opts = opts || {};
     var isMobC = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
     // v5.27 — LOD por distancia sin saltos: público cercano (<58m) SIEMPRE fluido a 60Hz; lejano cada 3 cuadros!
@@ -549,6 +676,7 @@
 
     for (var i = 0; i < list.length; i++) {
       var sp = list[i];
+      if (sp.nightOnly && !L._isNight) continue;
       var curX = sp.x + (sp.fleeX || 0);
       var curZ = sp.z + (sp.fleeZ || 0);
       var dx = px - curX, dz = pz - curZ;
@@ -799,10 +927,101 @@
     if (L.mats.hat)   L.mats.hat.color.setHex(isNight ? 0xbcc4d0 : 0xffffff);
   }
 
+  function applyNightModeSingle(L, isNight) {
+    if (!L || !L.list) return;
+    var nextN = !!isNight;
+    var changed = (L._isNight !== nextN);
+    L._isNight = nextN;
+    if (!changed) return;
+    var dirty = false;
+    for (var i = 0; i < L.list.length; i++) {
+      var p = L.list[i];
+      if (!p.nightOnly) continue;
+      writeArticulatedSpectator(L, i, p, 0.18, 0, !!L._isStorm);
+      dirty = true;
+    }
+    if (dirty && L._allMeshes) {
+      for (var m = 0; m < L._allMeshes.length; m++) {
+        L._allMeshes[m].instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+
+  function setNightMode(L, isNight) {
+    if (!L) return;
+    L._isNight = !!isNight;
+    setNightTint(L, isNight);
+    if (L._chunks && L._chunks.length) {
+      for (var c = 0; c < L._chunks.length; c++) {
+        applyNightModeSingle(L._chunks[c].chunk, isNight);
+      }
+    } else {
+      applyNightModeSingle(L, isNight);
+    }
+  }
+
+  function setStormVisible(L, visible) {
+    if (!L) return;
+    var vis = !!visible;
+    L._isStorm = vis;
+    if (L._chunks && L._chunks.length) {
+      for (var c = 0; c < L._chunks.length; c++) {
+        var ch = L._chunks[c].chunk;
+        ch._isStorm = vis;
+        if (ch.umbCanopyInst) ch.umbCanopyInst.visible = vis && ch._chunkVis !== false;
+        if (ch.umbPoleInst) ch.umbPoleInst.visible = vis && ch._chunkVis !== false;
+      }
+    } else {
+      if (L.umbCanopyInst) L.umbCanopyInst.visible = vis;
+      if (L.umbPoleInst) L.umbPoleInst.visible = vis;
+    }
+  }
+
+  function refreshStormPoseSingle(L, isStorm) {
+    if (!L || !L.list) return;
+    L._isStorm = !!isStorm;
+    for (var k = 0; k < L.list.length; k++) {
+      writeArticulatedSpectator(L, k, L.list[k], 0, 0, !!isStorm);
+    }
+    if (L.armRInst) L.armRInst.instanceMatrix.needsUpdate = true;
+    if (L.umbCanopyInst && L.umbPoleInst) {
+      L.umbCanopyInst.instanceMatrix.needsUpdate = true;
+      L.umbPoleInst.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  function refreshStormPose(L, isStorm) {
+    if (!L) return;
+    L._isStorm = !!isStorm;
+    if (L._chunks && L._chunks.length) {
+      for (var c = 0; c < L._chunks.length; c++) {
+        refreshStormPoseSingle(L._chunks[c].chunk, isStorm);
+      }
+    } else {
+      refreshStormPoseSingle(L, isStorm);
+    }
+  }
+
+  function cullForCamera(L, cam) {
+    if (!L || !L._chunks || !L._chunks.length || !cam) return;
+    var propDistC = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("propSmallDist") || 280) : 280;
+    var cx = cam.position.x, cz = cam.position.z;
+    for (var i = 0; i < L._chunks.length; i++) {
+      var cRec = L._chunks[i];
+      var dx = cRec.cx - cx, dz = cRec.cz - cz;
+      var lim = propDistC + cRec.rad;
+      setChunkMeshesVis(cRec.chunk, (dx * dx + dz * dz) < lim * lim, !!L._isStorm);
+    }
+  }
+
   window.CMR.CrowdRig = {
     createInstancedCrowd: createInstancedCrowd,
     animateCrowd: animateCrowd,
+    cullForCamera: cullForCamera,
     setNightTint: setNightTint,
+    setNightMode: setNightMode,
+    setStormVisible: setStormVisible,
+    refreshStormPose: refreshStormPose,
     writeArticulatedSpectator: writeArticulatedSpectator,
     createArticulatedActor: createArticulatedActor,
     animateMarshal: animateMarshal,

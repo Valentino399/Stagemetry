@@ -58,6 +58,7 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
     smokeTexCache = new THREE.CanvasTexture(c);
+    smokeTexCache.userData = { keepShared: true };
     return smokeTexCache;
   }
 
@@ -284,7 +285,7 @@
           rockMoundMats.push(dummy.matrix.clone());
           rockMoundCols.push(rCol);
           if (colWorldHub && colWorldHub.addCircle) {
-            colWorldHub.addCircle(rx, rz, 1.95 * rSc, "rock", { propType: "rockMound", isRock: true, scale: rSc, y: ry - 0.65, color: rCol });
+            colWorldHub.addCircle(rx, rz, 2.65 * rSc, "rock", { propType: "rockMound", isRock: true, scale: rSc, y: ry - 0.65, color: rCol });
           }
 
           // Altura real exacta de la meseta superior de la piedra (0 espectadores flotando!)
@@ -358,6 +359,7 @@
           dummy.updateMatrix();
           iglooMats.push(dummy.matrix.clone());
           iglooCols.push(iglooPalette[Math.floor(rand() * iglooPalette.length)]);
+          if (colWorldHub && colWorldHub.addCircle) colWorldHub.addCircle(ix, iz, 1.65 * iSc, "tent");
           reserveClear(ix, iz, 3.6, 6.4);
         }
 
@@ -381,6 +383,7 @@
           dummy.updateMatrix();
           gazeboMats.push(dummy.matrix.clone());
           gazeboCols.push(gazeboPalette[Math.floor(rand() * gazeboPalette.length)]);
+          if (colWorldHub && colWorldHub.addCircle) colWorldHub.addCircle(gx, gzPos, 1.95, "tent");
           reserveClear(gx, gzPos, 4.4, 7.2);
         }
 
@@ -411,6 +414,10 @@
           dummy.rotation.order = "XYZ";
           carMats.push(dummy.matrix.clone());
           carCols.push(carPalette[Math.floor(rand() * carPalette.length)]);
+          if (colWorldHub && colWorldHub.addCircle) {
+            colWorldHub.addCircle(vx + fwdX * 1.10 * cSc, vz + fwdZ * 1.10 * cSc, 1.02 * cSc, "vehicle");
+            colWorldHub.addCircle(vx - fwdX * 1.10 * cSc, vz - fwdZ * 1.10 * cSc, 1.02 * cSc, "vehicle");
+          }
         }
 
         // ------------------------------------------------------
@@ -428,6 +435,7 @@
           dummy.position.set(fx, fy - 0.25, fz);
           dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
           flagPoleMats.push(dummy.matrix.clone());
+          if (colWorldHub && colWorldHub.addCircle) colWorldHub.addCircle(fx, fz, 0.22, "post");
 
           var fPivot = new THREE.Group();
           fPivot.position.set(fx, fy + 3.65, fz);
@@ -454,6 +462,7 @@
             dummy.position.set(smX, smY + 0.05, smZ);
             dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
             fireMats.push(dummy.matrix.clone());
+            if (colWorldHub && colWorldHub.addCircle) colWorldHub.addCircle(smX, smZ, 0.72, "small_rock");
 
             var puffs = [];
             for (var sp = 0; sp < 4; sp++) {

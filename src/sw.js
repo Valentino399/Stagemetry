@@ -1,11 +1,11 @@
 /* ==========================================================
-   STAGEMETRY v6.2.38 — Service Worker (PWA Optimizado)
+   STAGEMETRY v6.2.39 — Service Worker (PWA Optimizado)
    - Habilita la instalación nativa ("Instalar app") en Android/Chrome y escritorio.
    - Cache-First para fuentes, íconos, imágenes, audio MP3 y vendor/three.min.js.
    - Network-First para JS y CSS (siempre la última versión al actualizar, con respaldo offline).
    - Network-First para HTML/navegación (con respaldo offline desde caché).
    ========================================================== */
-var CACHE_NAME = "stagemetry-pwa-v6238";
+var CACHE_NAME = "stagemetry-pwa-v6239";
 var CORE_ASSETS = [
   "./",
   "./index.html",

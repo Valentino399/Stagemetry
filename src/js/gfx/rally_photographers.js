@@ -323,11 +323,8 @@
     var skins  = [0xf2c8a2, 0xe4b287, 0xcf9468, 0xf5d4b6];
     var scarfs = [0xd92027, 0x1d4ed8, 0xf59e0b, 0x16a34a, 0xe2e8f0, 0x181c24];
 
-    // 1 sola luz puntual blanca reciclada para el destello de flash (60 FPS sólidos!)
-    var flashLight = new THREE.PointLight(0xffffff, 0.0, 26, 2.0);
-    flashLight.position.set(0, -999, 0);
-    flashLight.userData.liteOff = true;
-    group.add(flashLight);
+    // v6.2.39: descriptor virtual para el destello de flash -> enrutado al LightPool global (cero PointLights extra)
+    var flashLight = { x: 0, y: -999, z: 0, intensity: 0.0 };
     var flashLightTimer = 0;
 
     var agents = [];
@@ -619,8 +616,14 @@
 
       if (flashLightTimer > 0) {
         flashLightTimer -= dt;
-        if (flashLightTimer <= 0) flashLight.intensity = 0.0;
-        else flashLight.intensity = (opts.isCircuit ? 3.6 : 9.5) * (flashLightTimer / 0.11);
+        if (flashLightTimer <= 0) {
+          flashLight.intensity = 0.0;
+        } else {
+          flashLight.intensity = (opts.isCircuit ? 3.6 : 9.5) * (flashLightTimer / 0.11);
+          if (window.CMR.LightPool && window.CMR.LightPool.request) {
+            window.CMR.LightPool.request(8, flashLight.x, flashLight.y, flashLight.z, 0xffffff, flashLight.intensity, 26, 2.0);
+          }
+        }
       }
 
       var engP = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
@@ -701,7 +704,9 @@
           ag.actor.flashSprite.scale.set(3.4, 3.4, 1);
           ag.actor.flashSprite.material.opacity = 1.0;
 
-          flashLight.position.set(ag.curPos.x, ag.curPos.y + 1.38, ag.curPos.z);
+          flashLight.x = ag.curPos.x;
+          flashLight.y = ag.curPos.y + 1.38;
+          flashLight.z = ag.curPos.z;
           flashLight.intensity = opts.isCircuit ? 3.6 : 9.5;
           flashLightTimer = 0.11;
           if (dist < 48 && window.CMR.SoundEngine && window.CMR.SoundEngine.playCameraShutter) {

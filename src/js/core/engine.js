@@ -143,13 +143,15 @@
     }
   }
 
-  // v5.5 — El alcance de la cámara acompaña a la distancia de dibujado elegida.
-  // Nunca baja de 1180 m: el cielo (1120 m) y las montañas del fondo quedarían cortados.
-  var BACKDROP_FAR = 1180;
+  // v6.2.39 — Alcance dinámico de cámara desde presupuesto del perfil (farDay / farAdverse, sin piso fijo de 1180 m)
   function syncCameraFar() {
     if (!camera) return;
-    var cull = (window.CMR.VisualFX && window.CMR.VisualFX.getCullRadius) ? window.CMR.VisualFX.getCullRadius() : 700;
-    var far = splitActive ? BACKDROP_FAR : Math.max(cull + 180, BACKDROP_FAR);
+    var wCur = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
+    var isAdverse = !!(wCur && (wCur.time === "night" || wCur.precip !== "none" || wCur.cond === "fog" || wCur.cond === "storm"));
+    var farBudget = (window.CMR.Perf && window.CMR.Perf.budget)
+      ? window.CMR.Perf.budget(isAdverse ? "farAdverse" : "farDay")
+      : (isAdverse ? 700 : 840);
+    var far = splitActive ? Math.min(farBudget || 700, 580) : Math.max(360, farBudget || 700);
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     if (camera2 && camera2.far !== far) { camera2.far = far; camera2.updateProjectionMatrix(); }
   }
@@ -181,6 +183,7 @@
       if (window.CMR.WeatherSystem && window.CMR.WeatherSystem.syncForCamera) window.CMR.WeatherSystem.syncForCamera(camera);
       if (window.CMR.StageManager && window.CMR.StageManager.syncTunnelLights && physics) window.CMR.StageManager.syncTunnelLights(physics);
       if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.syncLightsForCamera) window.CMR.CircuitDetailsHD.syncLightsForCamera(camera);
+      if (window.CMR.LightPool && window.CMR.LightPool.flush) window.CMR.LightPool.flush(camera.position.x, camera.position.z);
       renderer.setViewport(0, hh, w, topH);
       renderer.setScissor(0, hh, w, topH);
       renderer.render(scene, camera);
@@ -195,6 +198,7 @@
       if (window.CMR.WeatherSystem && window.CMR.WeatherSystem.syncForCamera) window.CMR.WeatherSystem.syncForCamera(camera2);
       if (window.CMR.StageManager && window.CMR.StageManager.syncTunnelLights && physics2) window.CMR.StageManager.syncTunnelLights(physics2);
       if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.syncLightsForCamera) window.CMR.CircuitDetailsHD.syncLightsForCamera(camera2);
+      if (window.CMR.LightPool && window.CMR.LightPool.flush) window.CMR.LightPool.flush(camera2.position.x, camera2.position.z);
       renderer.setViewport(0, 0, w, hh);
       renderer.setScissor(0, 0, w, hh);
       renderer.render(scene, camera2);
@@ -209,6 +213,11 @@
       renderer.setScissorTest(false);
       var asp = w / h;
       if (Math.abs(camera.aspect - asp) > 0.002) { camera.aspect = asp; camera.updateProjectionMatrix(); }
+      if (window.CMR.LightPool && window.CMR.LightPool.flush) {
+        var fxL = (physics && physics.pos) ? physics.pos.x : camera.position.x;
+        var fzL = (physics && physics.pos) ? physics.pos.z : camera.position.z;
+        window.CMR.LightPool.flush(fxL, fzL);
+      }
       renderer.setViewport(0, 0, w, h);
       renderer.render(scene, camera);
     }
@@ -326,6 +335,7 @@
     sunLight.shadow.normalBias = 0.025;
     scene.add(sunLight);
     scene.add(sunLight.target);
+    if (window.CMR.LightPool && window.CMR.LightPool.init) window.CMR.LightPool.init(scene);
 
     textures = window.CMR.Textures.createRoadTextures();
     textures.chevron = window.CMR.Textures.createChevronTexture();
@@ -349,7 +359,14 @@
     if (!window.CMR.ParticlesHD) initDustPool();
 
     syncCameraFar();
-    window.CMR.Events.on("gfx:settingsChanged", syncCameraFar);
+    window.CMR.Events.on("gfx:settingsChanged", function () {
+      syncCameraFar();
+      if (renderer && scene) {
+        if (carVisual && carVisual.warmupMirrors) carVisual.warmupMirrors(renderer, scene);
+        if (splitActive && carVisual2 && carVisual2.warmupMirrors) carVisual2.warmupMirrors(renderer, scene);
+      }
+    });
+    window.CMR.Events.on("weather:changed", syncCameraFar);
 
     var resizeTimer = null;
     var lastResizeW = window.innerWidth, lastResizeH = window.innerHeight;
@@ -468,6 +485,19 @@
     dom["g-dot"].style.top  = (32 + gy) + "px";
   }
 
+  var telemetryAcc = 0, fallbackHudAcc = 0;
+  var camVisTick = 0, lastCamVisX = 1e9, lastCamVisZ = 1e9;
+  function syncCameraVisibility(cam) {
+    if (!cam || !cam.position || !window.CMR.StageManager || !window.CMR.StageManager.syncVisibilityForCamera) return;
+    camVisTick++;
+    var dx = cam.position.x - lastCamVisX, dz = cam.position.z - lastCamVisZ;
+    if ((dx * dx + dz * dz) > 225 || (camVisTick % 4 === 0)) {
+      lastCamVisX = cam.position.x;
+      lastCamVisZ = cam.position.z;
+      window.CMR.StageManager.syncVisibilityForCamera(cam);
+    }
+  }
+
   function updateHud(dt, input, trackInfo) {
     if (!(track && track.isCircuit)) {
       if (physics.speedKmh > 2 || lapTime > 0) lapTime += dt;
@@ -485,7 +515,11 @@
       lastProg = trackInfo.rawU || 0;
     }
 
-    updateTelemetry();
+    telemetryAcc += dt;
+    if (telemetryAcc >= 0.055) {
+      telemetryAcc = 0;
+      updateTelemetry();
+    }
 
     if (window.CMR.CustomHud && window.CMR.CustomHud.update) {
       window.CMR.CustomHud.update(dt, physics, input, trackInfo, {
@@ -494,17 +528,20 @@
       return;
     }
 
-    if (dom["hud-lap"]) dom["hud-lap"].textContent = lap;
-    if (dom["hud-time"]) dom["hud-time"].textContent = formatTime(lapTime);
-    if (dom["hud-best"]) dom["hud-best"].textContent = formatTime(bestLap);
-    if (dom["hud-progress"]) dom["hud-progress"].textContent = Math.round(prog * 100) + "%";
-
-    if (dom["hud-surface"]) {
-      dom["hud-surface"].textContent = physics.surface.label;
-      dom["hud-surface"].className = "surface-badge " + physics.surface.id;
+    fallbackHudAcc += dt;
+    if (fallbackHudAcc >= 0.055) {
+      fallbackHudAcc = 0;
+      if (dom["hud-lap"]) dom["hud-lap"].textContent = lap;
+      if (dom["hud-time"]) dom["hud-time"].textContent = formatTime(lapTime);
+      if (dom["hud-best"]) dom["hud-best"].textContent = formatTime(bestLap);
+      if (dom["hud-progress"]) dom["hud-progress"].textContent = Math.round(prog * 100) + "%";
+      if (dom["hud-surface"]) {
+        dom["hud-surface"].textContent = physics.surface.label;
+        dom["hud-surface"].className = "surface-badge " + physics.surface.id;
+      }
+      if (dom["hud-fps"]) dom["hud-fps"].textContent = currentFps;
+      if (dom["hud-input-mode"]) dom["hud-input-mode"].textContent = input.mode;
     }
-    if (dom["hud-fps"]) dom["hud-fps"].textContent = currentFps;
-    if (dom["hud-input-mode"]) dom["hud-input-mode"].textContent = input.mode;
     if (dom["hud-speed"]) dom["hud-speed"].textContent = Math.round(physics.speedKmh);
     if (dom["hud-gear"]) dom["hud-gear"].textContent = physics.gear === -1 ? "R" : physics.gear;
     if (dom["hud-rpm"]) dom["hud-rpm"].textContent = Math.round(physics.rpm);
@@ -519,8 +556,12 @@
     requestAnimationFrame(loop);
     if (document.hidden || contextLost) { lastTime = 0; return; }
     if (!lastTime) lastTime = now;
+    var rawDtMs = (!lastTime ? 0 : (now - lastTime));
     var frameDt = Math.min((now - lastTime) / 1000, window.CMR.Config.MAX_FRAME_DT);
     lastTime = now;
+
+    var perfOv = window.CMR.PerfOverlay;
+    var perfOn = !!(perfOv && perfOv.isActive && perfOv.isActive());
 
     fpsFrames++; fpsAccum += frameDt;
     if (fpsAccum >= 0.4) {
@@ -537,26 +578,38 @@
         window.CMR.SkyDome.updateFollow(activeCam, 0);
       if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(activeCam, 0);
       }
+      syncCameraVisibility(activeCam);
+      if (window.CMR.LightPool && window.CMR.LightPool.reset) window.CMR.LightPool.reset();
       if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.syncLightsForCamera) window.CMR.CircuitDetailsHD.syncLightsForCamera(activeCam);
+      if (window.CMR.LightPool && window.CMR.LightPool.flush) window.CMR.LightPool.flush(activeCam.position.x, activeCam.position.z);
       if (renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = true;
+      if (perfOn) perfOv.beginFrame(renderer);
       renderer.render(scene, activeCam);
+      if (perfOn) perfOv.recordFrame(rawDtMs, renderer, scene, activeCam);
       return;
     }
 
     if (replayModeActive) {
+      if (window.CMR.LightPool && window.CMR.LightPool.reset) window.CMR.LightPool.reset();
       if (window.CMR.TVReplay && window.CMR.TVReplay.update) {
         window.CMR.TVReplay.update(frameDt);
       }
       var repCam = replayCamera || camera;
       if (window.CMR.SkyDome && window.CMR.SkyDome.updateFollow) {
         window.CMR.SkyDome.updateFollow(repCam, frameDt);
-      if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(repCam, frameDt);
+        if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(repCam, frameDt);
       }
+      syncCameraVisibility(repCam);
+      if (window.CMR.StageManager && window.CMR.StageManager.syncTunnelLights && physics) window.CMR.StageManager.syncTunnelLights(physics);
+      if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.syncLightsForCamera) window.CMR.CircuitDetailsHD.syncLightsForCamera(repCam);
+      if (window.CMR.LightPool && window.CMR.LightPool.flush) window.CMR.LightPool.flush(repCam.position.x, repCam.position.z);
       shadowFrameTick++;
       if (renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate && (shadowFrameTick & 1) === 0) {
         renderer.shadowMap.needsUpdate = true;
       }
+      if (perfOn) perfOv.beginFrame(renderer);
       renderer.render(scene, repCam);
+      if (perfOn) perfOv.recordFrame(rawDtMs, renderer, scene, repCam);
       return;
     }
 
@@ -569,14 +622,18 @@
       updateSunShadowTransform(physics.pos);
       if (window.CMR.SkyDome && window.CMR.SkyDome.updateFollow) window.CMR.SkyDome.updateFollow(camera, 0);
       if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(camera, 0);
+      if (window.CMR.LightPool && window.CMR.LightPool.reset) window.CMR.LightPool.reset();
       if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.syncLightsForCamera) window.CMR.CircuitDetailsHD.syncLightsForCamera(camera);
+      if (window.CMR.LightPool && window.CMR.LightPool.flush) window.CMR.LightPool.flush(camera.position.x, camera.position.z);
       shadowFrameTick++;
       var fbSettling = !!(window.CMR.Flashback && window.CMR.Flashback.isSettling && window.CMR.Flashback.isSettling());
       if (renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate && (fbSettling || (shadowFrameTick & 1) === 0)) {
         renderer.shadowMap.needsUpdate = true;
       }
+      if (perfOn) perfOv.beginFrame(renderer);
       renderer.setRenderTarget(null);
       renderer.render(scene, camera);
+      if (perfOn) perfOv.recordFrame(rawDtMs, renderer, scene, camera);
       return;
     }
 
@@ -663,6 +720,7 @@
       }
     }
 
+    if (window.CMR.LightPool && window.CMR.LightPool.reset) window.CMR.LightPool.reset();
     if (!splitActive && !startHoldActive && window.CMR.PitStopHD && window.CMR.PitStopHD.update) {
       window.CMR.PitStopHD.update(frameDt, physics, input, carVisual);
     }
@@ -868,6 +926,7 @@
       }
     }
 
+    if (perfOn) perfOv.beginFrame(renderer);
     if (!splitActive && carVisual && carVisual.renderRearMirror && camRig && camRig.getMode) {
       try {
         carVisual.renderRearMirror(renderer, scene, camRig.getMode().id === "cockpit");
@@ -876,6 +935,7 @@
       }
     }
     renderMainFrame();
+    if (perfOn) perfOv.recordFrame(rawDtMs, renderer, scene, camera);
   }
 
   window.CMR.Engine = {
@@ -935,7 +995,7 @@
           physics2 = new window.CMR.RallyRigidPhysics(spec2 || physics.spec, { silentEvents: true });
           if (physics.colliderQuery && physics2.setColliderQuery) physics2.setColliderQuery(physics.colliderQuery);
           if (window.CMR.CarBuilder && window.CMR.CarBuilder.create) {
-            carVisual2 = window.CMR.CarBuilder.create(physics2.spec);
+            carVisual2 = window.CMR.CarBuilder.create(physics2.spec, { noLights: true });
           } else {
             carVisual2 = window.CMR.BaseCarVisual.create(physics2.spec);
           }
@@ -1154,10 +1214,165 @@
         },
         warmupScene: function () {
           if (!renderer || !scene || !camera) return;
-          if (window.CMR.SkyDome && window.CMR.SkyDome.updateFollow) window.CMR.SkyDome.updateFollow(camera, 0);
-          if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(camera, 0);
-          if (renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = true;
-          try { if (renderer.compile) renderer.compile(scene, camera); } catch (eC) {}
+          var savedVis = [];
+          var savedFc = [];
+          var savedLights = [];
+          var seenTex = {};
+          var focusX = (physics && physics.pos) ? physics.pos.x : 0;
+          var focusZ = (physics && physics.pos) ? physics.pos.z : 0;
+          var prevShadow = renderer.shadowMap ? renderer.shadowMap.enabled : false;
+          var prevAutoSh = renderer.shadowMap ? renderer.shadowMap.autoUpdate : false;
+          var prevCamPos = camera.position.clone();
+          var prevCamQuat = camera.quaternion.clone();
+          var prevCamUp = camera.up.clone();
+          var prevCamNear = camera.near;
+          var prevCamFar = camera.far;
+          var prevCamFov = camera.fov;
+
+          function isNearFocus(obj) {
+            if (!obj || !obj.position) return true;
+            var dx = obj.position.x - focusX, dz = obj.position.z - focusZ;
+            return (dx * dx + dz * dz) <= 62500; // <= 250m
+          }
+
+          try {
+            if (window.CMR.SkyDome && window.CMR.SkyDome.updateFollow) window.CMR.SkyDome.updateFollow(camera, 0);
+            if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(camera, 0);
+
+            // 1. Subir texturas y activar temporalmente objetos ocultos y luces con intensity === 0 (sin tocar castShadow ni visible de luces)
+            scene.traverse(function (o) {
+              if (!o) return;
+              if (o.isLight) {
+                if ((o.isPointLight || o.isSpotLight) && o.intensity === 0) {
+                  savedLights.push({ obj: o, intensity: o.intensity });
+                  o.intensity = 0.02;
+                }
+                return;
+              }
+              if (o.visible === false) {
+                // Evitar forzar miles de chunks lejanos si son mallas de pista/escenario fuera de radio
+                var keepTemp = (o.isPoints || o.isLineSegments || o.isSprite || o.isGroup || !o.geometry || isNearFocus(o));
+                if (keepTemp) {
+                  savedVis.push(o);
+                  o.visible = true;
+                }
+              }
+              if (o.frustumCulled && (o.isMesh || o.isInstancedMesh || o.isPoints || o.isSprite || o.isLineSegments)) {
+                var isCarTree = false;
+                var p = o;
+                while (p) {
+                  if ((carVisual && p === carVisual.root) || (carVisual2 && p === carVisual2.root)) { isCarTree = true; break; }
+                  p = p.parent;
+                }
+                if (isCarTree || isNearFocus(o)) {
+                  savedFc.push(o);
+                  o.frustumCulled = false;
+                }
+              }
+              if (o.material) {
+                var mats = Array.isArray(o.material) ? o.material : [o.material];
+                for (var mi = 0; mi < mats.length; mi++) {
+                  var m = mats[mi];
+                  if (!m) continue;
+                  for (var mk in m) {
+                    var tv = m[mk];
+                    if (tv && tv.isTexture && tv.uuid && !seenTex[tv.uuid]) {
+                      seenTex[tv.uuid] = true;
+                      if (renderer.initTexture) {
+                        try { renderer.initTexture(tv); } catch (eTex) {}
+                      }
+                    }
+                  }
+                  if (m.uniforms) {
+                    for (var uk in m.uniforms) {
+                      var uv = m.uniforms[uk] && m.uniforms[uk].value;
+                      if (uv && uv.isTexture && uv.uuid && !seenTex[uv.uuid]) {
+                        seenTex[uv.uuid] = true;
+                        if (renderer.initTexture) {
+                          try { renderer.initTexture(uv); } catch (eUTex) {}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            });
+
+            // 2. Forzar visibilidad del cockpit y subgrupos del auto jugador para compilar 100% de sus materiales/shaders
+            var carRootsW = [carVisual, carVisual2];
+            for (var cw = 0; cw < carRootsW.length; cw++) {
+              var cvW = carRootsW[cw];
+              if (!cvW || !cvW.root) continue;
+              cvW.root.traverse(function (co) {
+                if (co.visible === false && !co.isLight) {
+                  savedVis.push(co);
+                  co.visible = true;
+                }
+                if (co.frustumCulled) {
+                  savedFc.push(co);
+                  co.frustumCulled = false;
+                }
+              });
+            }
+
+            if (renderer.shadowMap) {
+              renderer.shadowMap.autoUpdate = false;
+              renderer.shadowMap.needsUpdate = prevShadow;
+            }
+            if (physics && physics.pos) updateSunShadowTransform(physics.pos);
+
+            // 3. Compilación y render oculto hacia adelante (con sombras del perfil activo)
+            if (renderer.compile) {
+              try { renderer.compile(scene, camera); } catch (eC1) {}
+            }
+            renderer.render(scene, camera);
+
+            // 4. Pasada trasera (180°) para compilar e inicializar props/chunks detrás del auto
+            if (physics && physics.pos) {
+              var hdW = physics.heading || 0;
+              var bx = -Math.sin(hdW), bz = -Math.cos(hdW);
+              camera.position.set(physics.pos.x - bx * 6.0, physics.pos.y + 2.2, physics.pos.z - bz * 6.0);
+              camera.lookAt(physics.pos.x + bx * 14.0, physics.pos.y + 0.9, physics.pos.z + bz * 14.0);
+              camera.updateMatrixWorld(true);
+              renderer.render(scene, camera);
+            }
+
+            // 5. Ajuste fino #1: compilar variantes SIN sombras (renderer.shadowMap.enabled = false) y calentar espejos
+            if (renderer.shadowMap) renderer.shadowMap.enabled = false;
+            if (carVisual && carVisual.warmupMirrors) carVisual.warmupMirrors(renderer, scene);
+            if (carVisual2 && carVisual2.warmupMirrors) carVisual2.warmupMirrors(renderer, scene);
+            if (prevShadow && renderer.compile) {
+              try { renderer.compile(scene, camera); } catch (eC2) {}
+            }
+          } catch (eWarm) {
+            console.warn("[CMR Engine] warmupScene partial warning:", eWarm);
+          } finally {
+            // 6. Restaurar estado exacto inicial
+            for (var li = 0; li < savedLights.length; li++) {
+              savedLights[li].obj.intensity = savedLights[li].intensity;
+            }
+            for (var fi = 0; fi < savedFc.length; fi++) {
+              savedFc[fi].frustumCulled = true;
+            }
+            for (var vi = 0; vi < savedVis.length; vi++) {
+              savedVis[vi].visible = false;
+            }
+            if (renderer.shadowMap) {
+              renderer.shadowMap.enabled = prevShadow;
+              renderer.shadowMap.autoUpdate = prevAutoSh;
+              renderer.shadowMap.needsUpdate = prevShadow;
+            }
+            camera.near = prevCamNear;
+            camera.far = prevCamFar;
+            camera.fov = prevCamFov;
+            camera.position.copy(prevCamPos);
+            camera.quaternion.copy(prevCamQuat);
+            camera.up.copy(prevCamUp);
+            camera.updateProjectionMatrix();
+            if (camRig && physics) camRig.snapTo(physics, carVisual);
+            if (window.CMR.SkyDome && window.CMR.SkyDome.updateFollow) window.CMR.SkyDome.updateFollow(camera, 0);
+            if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(camera, 0);
+          }
           renderMainFrame();
         },
         resetCarToSpawn: function (skipRender) {

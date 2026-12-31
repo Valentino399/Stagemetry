@@ -15,7 +15,7 @@
 (function () {
   window.CMR = window.CMR || {};
 
-  var hudLite = false, hudFrame = 0, hudDtAcc = 0;
+  var hudLite = false, hudFrame = 0, hudDtAcc = 0, hudSlowAcc = 0, hudMapPending = false, _mapPt = [0, 0];
   var cachedBestStageId = null, cachedBestText = "";
   var lastTimeStr = "", lastProgStr = "", lastLapVal = -1;
   var mobCluster = null;
@@ -691,7 +691,9 @@
         var dz = wz - phys.pos.z;
         var fwd   =  dx * sinH + dz * cosH;
         var right = -dx * cosH + dz * sinH;
-        return [anchorX + right * smoothMapZoom, anchorY - fwd * smoothMapZoom];
+        _mapPt[0] = anchorX + right * smoothMapZoom;
+        _mapPt[1] = anchorY - fwd * smoothMapZoom;
+        return _mapPt;
       }
 
       // Cono sutil de visión delantera (gradiente cacheado por contexto + tema)
@@ -815,7 +817,11 @@
     } else {
       // MODO MAPA COMPLETO DEL TRAMO dentro del disco circular
       var scale = (R * 1.56) / mapBounds.span;
-      function toScr(x, z) { return [cx + (x - mapBounds.cx) * scale, cy - (z - mapBounds.cz) * scale]; }
+      function toScr(x, z) {
+        _mapPt[0] = cx + (x - mapBounds.cx) * scale;
+        _mapPt[1] = cy - (z - mapBounds.cz) * scale;
+        return _mapPt;
+      }
 
       ctx.beginPath();
       for (var i = 0; i < cachedPts.length; i += 2) {
@@ -828,13 +834,14 @@
       ctx.lineWidth = 6;  ctx.strokeStyle = th.roadAhead;   ctx.stroke();
 
       var meFull = toScr(phys.pos.x, phys.pos.z);
+      var meFullX = meFull[0], meFullY = meFull[1];
       if (endIdx > 1) {
         ctx.beginPath();
         for (var j = 0; j <= endIdx; j += 2) {
           var pt2 = toScr(cachedPts[j].pos.x, cachedPts[j].pos.z);
           if (j === 0) ctx.moveTo(pt2[0], pt2[1]); else ctx.lineTo(pt2[0], pt2[1]);
         }
-        ctx.lineTo(meFull[0], meFull[1]);
+        ctx.lineTo(meFullX, meFullY);
         ctx.lineWidth = 6; ctx.strokeStyle = th.roadDone; ctx.stroke();
       }
 
@@ -963,40 +970,46 @@
     drawMinimapTo: drawMinimapTo,
     getTotalLength: function () { return mapBounds ? mapBounds.totalLength : 0; },
     update: function (dt, phys, input, trackInfo, meta) {
-      var stDef = window.CMR.StageManager ? window.CMR.StageManager.getCurrentStageDef() : null;
-      var cState = (window.CMR.StageManager && window.CMR.StageManager.getCircuitState)
-        ? window.CMR.StageManager.getCircuitState() : null;
-      var isCircHud = !!(cState && cState.isCircuit);
-      var displayTime = isCircHud ? cState.lapTime : (stDef ? window.CMR.StageManager.getStageTime() : meta.lapTime);
+      hudSlowAcc += dt;
+      var doSlow = (hudSlowAcc >= 0.055);
+      if (doSlow) {
+        hudSlowAcc = 0;
+        hudMapPending = true;
+        var stDef = window.CMR.StageManager ? window.CMR.StageManager.getCurrentStageDef() : null;
+        var cState = (window.CMR.StageManager && window.CMR.StageManager.getCircuitState)
+          ? window.CMR.StageManager.getCircuitState() : null;
+        var isCircHud = !!(cState && cState.isCircuit);
+        var displayTime = isCircHud ? cState.lapTime : (stDef ? window.CMR.StageManager.getStageTime() : meta.lapTime);
 
-      var tStr = formatTime(displayTime);
-      if (dom["hud-time"] && tStr !== lastTimeStr) { lastTimeStr = tStr; dom["hud-time"].textContent = tStr; }
-      var lapDisp = isCircHud ? (cState.lap + "/" + cState.totalLaps) : meta.lap;
-      if (dom["hud-lap"] && lapDisp !== lastLapVal) { lastLapVal = lapDisp; dom["hud-lap"].textContent = lapDisp; }
-      var pStr = isCircHud
-        ? ("VUELTA " + cState.lap + "/" + cState.totalLaps)
-        : (Math.round((trackInfo.progress || 0) * 100) + "%");
-      if (dom["hud-progress"] && pStr !== lastProgStr) { lastProgStr = pStr; dom["hud-progress"].textContent = pStr; }
+        var tStr = formatTime(displayTime);
+        if (dom["hud-time"] && tStr !== lastTimeStr) { lastTimeStr = tStr; dom["hud-time"].textContent = tStr; }
+        var lapDisp = isCircHud ? (cState.lap + "/" + cState.totalLaps) : meta.lap;
+        if (dom["hud-lap"] && lapDisp !== lastLapVal) { lastLapVal = lapDisp; dom["hud-lap"].textContent = lapDisp; }
+        var pStr = isCircHud
+          ? ("VUELTA " + cState.lap + "/" + cState.totalLaps)
+          : (Math.round((trackInfo.progress || 0) * 100) + "%");
+        if (dom["hud-progress"] && pStr !== lastProgStr) { lastProgStr = pStr; dom["hud-progress"].textContent = pStr; }
 
-      if (dom["hud-best"]) {
-        if (isCircHud) {
-          var totT = window.CMR.StageManager ? window.CMR.StageManager.getStageTime() : 0;
-          var bestTxtC = cState.bestLap !== null
-            ? ("MEJ " + formatTime(cState.bestLap) + " · TOT " + formatTime(totT))
-            : ("TOT " + formatTime(totT));
-          if (bestTxtC !== cachedBestText) { cachedBestText = bestTxtC; dom["hud-best"].textContent = bestTxtC; }
-        } else if (stDef) {
-          if (cachedBestStageId !== stDef.id) {
-            cachedBestStageId = stDef.id;
-            var rec = (window.CMR.Storage && window.CMR.Storage.getBestTime)
-              ? window.CMR.Storage.getBestTime(stDef.id)
-              : null;
-            cachedBestText = rec ? formatTime(rec) : ("ORO " + formatTime((window.CMR.Storage && window.CMR.Storage.getTargetTimes) ? window.CMR.Storage.getTargetTimes(stDef).gold : stDef.targetTimes.gold));
-            dom["hud-best"].textContent = cachedBestText;
+        if (dom["hud-best"]) {
+          if (isCircHud) {
+            var totT = window.CMR.StageManager ? window.CMR.StageManager.getStageTime() : 0;
+            var bestTxtC = cState.bestLap !== null
+              ? ("MEJ " + formatTime(cState.bestLap) + " · TOT " + formatTime(totT))
+              : ("TOT " + formatTime(totT));
+            if (bestTxtC !== cachedBestText) { cachedBestText = bestTxtC; dom["hud-best"].textContent = bestTxtC; }
+          } else if (stDef) {
+            if (cachedBestStageId !== stDef.id) {
+              cachedBestStageId = stDef.id;
+              var rec = (window.CMR.Storage && window.CMR.Storage.getBestTime)
+                ? window.CMR.Storage.getBestTime(stDef.id)
+                : null;
+              cachedBestText = rec ? formatTime(rec) : ("ORO " + formatTime((window.CMR.Storage && window.CMR.Storage.getTargetTimes) ? window.CMR.Storage.getTargetTimes(stDef).gold : stDef.targetTimes.gold));
+              dom["hud-best"].textContent = cachedBestText;
+            }
+          } else {
+            cachedBestStageId = null;
+            dom["hud-best"].textContent = formatTime(meta.bestLap);
           }
-        } else {
-          cachedBestStageId = null;
-          dom["hud-best"].textContent = formatTime(meta.bestLap);
         }
       }
 
@@ -1006,7 +1019,10 @@
       var isMobHud = touchOn || !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
       if (touchOn) {
         if ((hudFrame & 1) === 0) updateMobileCluster(phys, input);
-        if ((hudFrame % 3) === 1) drawMinimap(phys, trackInfo);
+        if (hudMapPending) {
+          drawMinimap(phys, trackInfo);
+          hudMapPending = false;
+        }
         hudDtAcc = 0;
         return;
       }
@@ -1014,14 +1030,18 @@
         if ((hudFrame & 1) === 0) {
           drawAnalogDial(phys, input, hudDtAcc);
           hudDtAcc = 0;
-        } else {
+        } else if (hudMapPending) {
           drawMinimap(phys, trackInfo);
+          hudMapPending = false;
         }
         return;
       }
       if (window.CMR.Perf && window.CMR.Perf.isLite() && (hudFrame & 1)) return;
       drawAnalogDial(phys, input, hudDtAcc);
-      drawMinimap(phys, trackInfo);
+      if (hudMapPending) {
+        drawMinimap(phys, trackInfo);
+        hudMapPending = false;
+      }
       hudDtAcc = 0;
     }
   };

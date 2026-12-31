@@ -24,6 +24,7 @@
   var activeTunnelLights = [];
   var activeTunnelLamps = [];
   var activeTerrainTiles = [];
+  var activeStageCullChunks = [];
   var lastCullX = 0, lastCullZ = 0;
   var activePropsCtrl = null;
   var activePhotoCtrl = null;
@@ -250,6 +251,7 @@
     }
 
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.encoding = THREE.sRGBEncoding;
@@ -293,6 +295,7 @@
     vg.addColorStop(1.0, "rgba(10,12,15,0.45)");
     ctx.fillStyle = vg; ctx.fillRect(0, 0, 256, 256);
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
     rawRockTunTexCache[key] = tex;
@@ -324,6 +327,7 @@
       }
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(0.14, 0.14);
     tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
@@ -404,6 +408,7 @@
     ctx.fillRect(0, 0, 512, 512);
 
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
     galleryConcreteTexCache = tex;
@@ -456,6 +461,7 @@
       ctx.fillRect(14, 0, 8, 256); ctx.fillRect(234, 0, 8, 256);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
     tex.anisotropy = 4;
@@ -498,6 +504,7 @@
       ctx.fillRect((g * 67) % 256, (g * 131) % 128, 2, 2);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
     stoneWallTexCache = tex;
@@ -557,6 +564,7 @@
     ctx.globalCompositeOperation = "source-over";
 
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     icePatchTexCache = tex;
     return tex;
@@ -615,6 +623,7 @@
     ctx.globalCompositeOperation = "source-over";
 
     var texW = new THREE.CanvasTexture(c);
+    if (texW) { texW.userData = texW.userData || {}; texW.userData.keepShared = true; }
     texW.encoding = THREE.sRGBEncoding;
     waterPuddleTexCache = texW;
     return texW;
@@ -669,6 +678,7 @@
     ctx.globalCompositeOperation = "source-over";
 
     var texM = new THREE.CanvasTexture(c);
+    if (texM) { texM.userData = texM.userData || {}; texM.userData.keepShared = true; }
     texM.encoding = THREE.sRGBEncoding;
     mudPuddleTexCache = texM;
     return texM;
@@ -692,6 +702,7 @@
       ctx.fillRect((i * 47) % 240, 14 + ((i * 29) % 98), 24 + (i % 3) * 14, 3);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.encoding = THREE.sRGBEncoding;
     return tex;
@@ -712,6 +723,7 @@
       ctx.fillRect(0, y, 64, 64);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.encoding = THREE.sRGBEncoding;
     curbTexCache[key] = tex;
@@ -732,6 +744,7 @@
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
     tunnelGlowTex = new THREE.CanvasTexture(c);
+    if (tunnelGlowTex) { tunnelGlowTex.userData = tunnelGlowTex.userData || {}; tunnelGlowTex.userData.keepShared = true; }
     return tunnelGlowTex;
   }
 
@@ -750,6 +763,7 @@
     ctx.textBaseline = "middle";
     ctx.fillText(label || "TÚNEL RALLY", 256, 48);
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
@@ -2713,7 +2727,8 @@
     var G_N = TILE_SEGS + 1 + PAD * 2;
     var CELL_W = TILE_SIZE / TILE_SEGS;
 
-    activeTerrainTiles = [];
+    var myTerrainTiles = [];
+    activeTerrainTiles = myTerrainTiles;
     for (var ti = 0; ti < tileList.length; ti++) {
       var tx = tileList[ti][0], tz = tileList[ti][1];
       var tOriginX = tx * TILE_SIZE;
@@ -3044,7 +3059,7 @@
       group.add(tileMesh);
       var tSph = tileGeo.boundingSphere ? tileGeo.boundingSphere.clone() : new THREE.Sphere(new THREE.Vector3(tCenterX, 0, tCenterZ), TILE_SIZE * 0.85);
       tSph.radius += hasSkirt ? 82.0 : 28.0;
-      activeTerrainTiles.push({ mesh: tileMesh, cx: tCenterX, cz: tCenterZ, sphere: tSph });
+      myTerrainTiles.push({ mesh: tileMesh, cx: tCenterX, cz: tCenterZ, sphere: tSph });
     }
 
     // 2. Cinta de Carretera 3-bandas (Borde Izq -> Centro Bombeado -> Borde Der) con Peralte, Ancho Variable y Parches
@@ -3099,7 +3114,21 @@
       }
     }
 
+    var myStageCullChunks = [];
+    activeStageCullChunks = myStageCullChunks;
+    var nRibbonChunks = Math.max(1, Math.round(totalLength / 350.0));
+    var segsPerRibbon = Math.max(16, Math.ceil((pts.length - 1) / nRibbonChunks));
+    var roadChunkData = [], shChunkData = [], vgChunkData = [];
+    function getRChunk(arr, idx) {
+      if (!arr[idx]) arr[idx] = { pos: [], uvs: [], cols: [], idx: [], vc: 0 };
+      return arr[idx];
+    }
+
     for (var i = 0; i < pts.length - 1; i++) {
+      var rci = Math.floor(i / segsPerRibbon);
+      var rcD = getRChunk(roadChunkData, rci);
+      var scD = getRChunk(shChunkData, rci);
+      var vcD = getRChunk(vgChunkData, rci);
       var a = pts[i], b = pts[i + 1];
       var aHW = a.halfWidth || roadHW;
       var bHW = b.halfWidth || roadHW;
@@ -3137,15 +3166,15 @@
         var eJitBL = (_edgeUseNoise && !_edgeIsUrban) ? (1.0 + 0.08 * fbm2D(blx * 0.11, blz * 0.11, _edgeSeed + 19.0, 1)) : 1.0;
         var eJitBR = (_edgeUseNoise && !_edgeIsUrban) ? (1.0 + 0.08 * fbm2D(brx * 0.11, brz * 0.11, _edgeSeed + 23.0, 1)) : 1.0;
 
-        roadPos.push(
+        rcD.pos.push(
           alx, aLy, alz,  a.pos.x, aCy, a.pos.z,  arx, aRy, arz,
           blx, bLy, blz,  b.pos.x, bCy, b.pos.z,  brx, bRy, brz
         );
-        roadUvs.push(
+        rcD.uvs.push(
           0, i * 0.55,  0.5, i * 0.55,  1, i * 0.55,
           0, (i + 1) * 0.55,  0.5, (i + 1) * 0.55,  1, (i + 1) * 0.55
         );
-        roadCols.push(
+        rcD.cols.push(
           wearA * edgeTint * eJitAL, wearA * edgeTint * eJitAL, wearA * edgeTint * eJitAL,
           wearA, wearA, wearA,
           wearA * edgeTint * eJitAR, wearA * edgeTint * eJitAR, wearA * edgeTint * eJitAR,
@@ -3153,11 +3182,11 @@
           wearB, wearB, wearB,
           wearB * edgeTint * eJitBR, wearB * edgeTint * eJitBR, wearB * edgeTint * eJitBR
         );
-        roadIdx.push(
-          vc, vc + 1, vc + 3,   vc + 1, vc + 4, vc + 3,
-          vc + 1, vc + 2, vc + 4,   vc + 2, vc + 5, vc + 4
+        rcD.idx.push(
+          rcD.vc, rcD.vc + 1, rcD.vc + 3,   rcD.vc + 1, rcD.vc + 4, rcD.vc + 3,
+          rcD.vc + 1, rcD.vc + 2, rcD.vc + 4,   rcD.vc + 2, rcD.vc + 5, rcD.vc + 4
         );
-        vc += 6;
+        rcD.vc += 6;
       }
 
       if (!isInTunnel(a.u, -0.001) && !isInBridge(segMidU, -0.0004) && !insideRbShoulder) {
@@ -3172,23 +3201,23 @@
         var aShLy = aLy - 0.10, aShRy = aRy - 0.10;
         var bShLy = bLy - 0.10, bShRy = bRy - 0.10;
 
-        shPos.push(aslx, aShLy, aslz, alx, aLy - 0.008, alz, bslx, bShLy, bslz, blx, bLy - 0.008, blz);
-        shUvs.push(0, i * 0.55, 1, i * 0.55, 0, (i + 1) * 0.55, 1, (i + 1) * 0.55);
-        pushShoulderVertexCol(shCols, aslx, aslz, true);
-        pushShoulderVertexCol(shCols, alx, alz, false);
-        pushShoulderVertexCol(shCols, bslx, bslz, true);
-        pushShoulderVertexCol(shCols, blx, blz, false);
-        shIdx.push(svc, svc + 1, svc + 2, svc + 1, svc + 3, svc + 2);
-        svc += 4;
+        scD.pos.push(aslx, aShLy, aslz, alx, aLy - 0.008, alz, bslx, bShLy, bslz, blx, bLy - 0.008, blz);
+        scD.uvs.push(0, i * 0.55, 1, i * 0.55, 0, (i + 1) * 0.55, 1, (i + 1) * 0.55);
+        pushShoulderVertexCol(scD.cols, aslx, aslz, true);
+        pushShoulderVertexCol(scD.cols, alx, alz, false);
+        pushShoulderVertexCol(scD.cols, bslx, bslz, true);
+        pushShoulderVertexCol(scD.cols, blx, blz, false);
+        scD.idx.push(scD.vc, scD.vc + 1, scD.vc + 2, scD.vc + 1, scD.vc + 3, scD.vc + 2);
+        scD.vc += 4;
 
-        shPos.push(arx, aRy - 0.008, arz, asrx, aShRy, asrz, brx, bRy - 0.008, brz, bsrx, bShRy, bsrz);
-        shUvs.push(0, i * 0.55, 1, i * 0.55, 0, (i + 1) * 0.55, 1, (i + 1) * 0.55);
-        pushShoulderVertexCol(shCols, arx, arz, false);
-        pushShoulderVertexCol(shCols, asrx, asrz, true);
-        pushShoulderVertexCol(shCols, brx, brz, false);
-        pushShoulderVertexCol(shCols, bsrx, bsrz, true);
-        shIdx.push(svc, svc + 1, svc + 2, svc + 1, svc + 3, svc + 2);
-        svc += 4;
+        scD.pos.push(arx, aRy - 0.008, arz, asrx, aShRy, asrz, brx, bRy - 0.008, brz, bsrx, bShRy, bsrz);
+        scD.uvs.push(0, i * 0.55, 1, i * 0.55, 0, (i + 1) * 0.55, 1, (i + 1) * 0.55);
+        pushShoulderVertexCol(scD.cols, arx, arz, false);
+        pushShoulderVertexCol(scD.cols, asrx, asrz, true);
+        pushShoulderVertexCol(scD.cols, brx, brz, false);
+        pushShoulderVertexCol(scD.cols, bsrx, bsrz, true);
+        scD.idx.push(scD.vc, scD.vc + 1, scD.vc + 2, scD.vc + 1, scD.vc + 3, scD.vc + 2);
+        scD.vc += 4;
 
         // Talud/terraplén ANCLADO a la altura real del terreno exterior (0 carreteras flotando en el aire!)
         var avlx = a.pos.x - a.right.x * aVOut, avlz = a.pos.z - a.right.z * aVOut;
@@ -3203,42 +3232,62 @@
 
         var slAL = Math.abs(aShLy - aVgLy) / 5.2, slBL = Math.abs(bShLy - bVgLy) / 5.2;
         var slAR = Math.abs(aShRy - aVgRy) / 5.2, slBR = Math.abs(bShRy - bVgRy) / 5.2;
-        vgPos.push(
+        vcD.pos.push(
           avlx, aVgLy, avlz,
           aslx, aShLy, aslz,
           bvlx, bVgLy, bvlz,
           bslx, bShLy, bslz
         );
-        vgUvs.push(0, i * 0.25, 1, i * 0.25, 0, (i + 1) * 0.25, 1, (i + 1) * 0.25);
-        pushVergeVertexCol(vgCols, avlx, avlz, true, slAL);
-        pushVergeVertexCol(vgCols, aslx, aslz, false, 0.0);
-        pushVergeVertexCol(vgCols, bvlx, bvlz, true, slBL);
-        pushVergeVertexCol(vgCols, bslx, bslz, false, 0.0);
-        vgIdx.push(vgc, vgc + 1, vgc + 2, vgc + 1, vgc + 3, vgc + 2);
-        vgc += 4;
+        vcD.uvs.push(0, i * 0.25, 1, i * 0.25, 0, (i + 1) * 0.25, 1, (i + 1) * 0.25);
+        pushVergeVertexCol(vcD.cols, avlx, avlz, true, slAL);
+        pushVergeVertexCol(vcD.cols, aslx, aslz, false, 0.0);
+        pushVergeVertexCol(vcD.cols, bvlx, bvlz, true, slBL);
+        pushVergeVertexCol(vcD.cols, bslx, bslz, false, 0.0);
+        vcD.idx.push(vcD.vc, vcD.vc + 1, vcD.vc + 2, vcD.vc + 1, vcD.vc + 3, vcD.vc + 2);
+        vcD.vc += 4;
 
-        vgPos.push(
+        vcD.pos.push(
           asrx, aShRy, asrz,
           avrx, aVgRy, avrz,
           bsrx, bShRy, bsrz,
           bvrx, bVgRy, bvrz
         );
-        vgUvs.push(0, i * 0.25, 1, i * 0.25, 0, (i + 1) * 0.25, 1, (i + 1) * 0.25);
-        pushVergeVertexCol(vgCols, asrx, asrz, false, 0.0);
-        pushVergeVertexCol(vgCols, avrx, avrz, true, slAR);
-        pushVergeVertexCol(vgCols, bsrx, bsrz, false, 0.0);
-        pushVergeVertexCol(vgCols, bvrx, bvrz, true, slBR);
-        vgIdx.push(vgc, vgc + 1, vgc + 2, vgc + 1, vgc + 3, vgc + 2);
-        vgc += 4;
+        vcD.uvs.push(0, i * 0.25, 1, i * 0.25, 0, (i + 1) * 0.25, 1, (i + 1) * 0.25);
+        pushVergeVertexCol(vcD.cols, asrx, asrz, false, 0.0);
+        pushVergeVertexCol(vcD.cols, avrx, avrz, true, slAR);
+        pushVergeVertexCol(vcD.cols, bsrx, bsrz, false, 0.0);
+        pushVergeVertexCol(vcD.cols, bvrx, bvrz, true, slBR);
+        vcD.idx.push(vcD.vc, vcD.vc + 1, vcD.vc + 2, vcD.vc + 1, vcD.vc + 3, vcD.vc + 2);
+        vcD.vc += 4;
       }
     }
 
-    var roadGeo = new THREE.BufferGeometry();
-    roadGeo.setAttribute("position", new THREE.Float32BufferAttribute(roadPos, 3));
-    roadGeo.setAttribute("uv", new THREE.Float32BufferAttribute(roadUvs, 2));
-    roadGeo.setAttribute("color", new THREE.Float32BufferAttribute(roadCols, 3));
-    roadGeo.setIndex(roadIdx);
-    roadGeo.computeVertexNormals();
+    function addChunkedRibbonMeshes(chunksArr, mat, cat) {
+      var firstMesh = null;
+      for (var k = 0; k < chunksArr.length; k++) {
+        var cd = chunksArr[k];
+        if (!cd || !cd.pos.length) continue;
+        var g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(cd.pos, 3));
+        g.setAttribute("uv", new THREE.Float32BufferAttribute(cd.uvs, 2));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(cd.cols, 3));
+        g.setIndex(cd.idx);
+        g.computeVertexNormals();
+        g.computeBoundingSphere();
+        var m = new THREE.Mesh(g, mat);
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        group.add(m);
+        if (!firstMesh) firstMesh = m;
+        var sp = g.boundingSphere;
+        myStageCullChunks.push({
+          mesh: m, cx: sp.center.x, cz: sp.center.z, rad: sp.radius + 10.0,
+          sphere: sp.clone(), baseCast: false, category: cat || "road"
+        });
+      }
+      return firstMesh;
+    }
+
     // Tinte realista de calzada diferenciado por país + NormalMap PBR directo desde la carga inicial!
     var roadTintHex = 0xffffff;
     if (isUrbanStage) roadTintHex = 0xd8dee6;                    // Asfalto gris urbano realista de ciudad!
@@ -3292,60 +3341,41 @@
     var roadOrigTint = isCircuitStage ? 0xffffff : roadTintHex;
     var roadMat = new THREE.MeshStandardMaterial(roadMatCfg);
     roadMat.userData = { isRoadSurface: true };
-    var roadMesh = new THREE.Mesh(roadGeo, roadMat);
-    roadMesh.receiveShadow = true;
-    group.add(roadMesh);
+    var roadGeo = null;
+    var roadMesh = addChunkedRibbonMeshes(roadChunkData, roadMat, "road");
 
     var shMesh = null, shOrigMap = null, shOrigCol = 0xffffff;
-    if (shPos.length > 0) {
-      var shGeo = new THREE.BufferGeometry();
-      shGeo.setAttribute("position", new THREE.Float32BufferAttribute(shPos, 3));
-      shGeo.setAttribute("uv", new THREE.Float32BufferAttribute(shUvs, 2));
-      shGeo.setAttribute("color", new THREE.Float32BufferAttribute(shCols, 3));
-      shGeo.setIndex(shIdx);
-      shGeo.computeVertexNormals();
-      shOrigMap = isCircuitStage ? createCircuitGrassTexture() : (isUrbanStage ? textures.tarmac : ((country.id === "sweden" || country.id === "monaco") ? textures.snow : textures.gravel));
-      shOrigCol = isCircuitStage ? 0xffffff
-        : (isUrbanStage ? 0x8a909a
-        : (country.id === "spain" ? 0xb5a388
-        : (country.id === "argentina" ? 0xd0b48d
-        : (country.id === "monaco" ? 0xb2bfd0
-        : (country.id === "uk" ? 0x8b7e68
-        : (country.id === "japan" ? 0x727b74
-        : (country.id === "usa" ? 0xb09876
-        : (country.id === "australia" ? 0xb45634
-        : (country.id === "portugal" ? 0xc29364
-        : (country.id === "italy" ? 0xc8b28c
-        : (country.id === "greece" ? 0xc4b292
-        : (country.id === "germany" ? 0x8d927e
-        : (country.id === "finland" ? 0xb4a488 : 0xe8f0f8)))))))))))));
-      shMesh = new THREE.Mesh(shGeo, isMobStage
-        ? new THREE.MeshLambertMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, roughness: 0.96, side: THREE.DoubleSide }));
-      shMesh.receiveShadow = true;
-      group.add(shMesh);
-    }
+    shOrigMap = isCircuitStage ? createCircuitGrassTexture() : (isUrbanStage ? textures.tarmac : ((country.id === "sweden" || country.id === "monaco") ? textures.snow : textures.gravel));
+    shOrigCol = isCircuitStage ? 0xffffff
+      : (isUrbanStage ? 0x8a909a
+      : (country.id === "spain" ? 0xb5a388
+      : (country.id === "argentina" ? 0xd0b48d
+      : (country.id === "monaco" ? 0xb2bfd0
+      : (country.id === "uk" ? 0x8b7e68
+      : (country.id === "japan" ? 0x727b74
+      : (country.id === "usa" ? 0xb09876
+      : (country.id === "australia" ? 0xb45634
+      : (country.id === "portugal" ? 0xc29364
+      : (country.id === "italy" ? 0xc8b28c
+      : (country.id === "greece" ? 0xc4b292
+      : (country.id === "germany" ? 0x8d927e
+      : (country.id === "finland" ? 0xb4a488 : 0xe8f0f8)))))))))))));
+    var shMat = isMobStage
+      ? new THREE.MeshLambertMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, roughness: 0.96, side: THREE.DoubleSide });
+    shMesh = addChunkedRibbonMeshes(shChunkData, shMat, "road");
 
     var vgMesh = null, vgOrigCol = new THREE.Color(sTint[0] * 0.92, sTint[1] * 0.92, sTint[2] * 0.92);
-    if (vgPos.length > 0) {
-      var vgGeo = new THREE.BufferGeometry();
-      vgGeo.setAttribute("position", new THREE.Float32BufferAttribute(vgPos, 3));
-      vgGeo.setAttribute("uv", new THREE.Float32BufferAttribute(vgUvs, 2));
-      vgGeo.setAttribute("color", new THREE.Float32BufferAttribute(vgCols, 3));
-      vgGeo.setIndex(vgIdx);
-      vgGeo.computeVertexNormals();
-      vgMesh = new THREE.Mesh(vgGeo, isMobStage
-        ? new THREE.MeshLambertMaterial({ map: textures.grass, color: vgOrigCol.clone(), vertexColors: true, side: THREE.DoubleSide })
-        : new THREE.MeshStandardMaterial({ map: textures.grass, color: vgOrigCol.clone(), vertexColors: true, roughness: 0.97, side: THREE.DoubleSide }));
-      vgMesh.receiveShadow = true;
-      group.add(vgMesh);
-    }
+    var vgMat = isMobStage
+      ? new THREE.MeshLambertMaterial({ map: textures.grass, color: vgOrigCol.clone(), vertexColors: true, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({ map: textures.grass, color: vgOrigCol.clone(), vertexColors: true, roughness: 0.97, side: THREE.DoubleSide });
+    vgMesh = addChunkedRibbonMeshes(vgChunkData, vgMat, "road");
 
     var puddlesGroup = buildPuddles3D(group, pts, stagePuddles, evalRoadCrossY);
 
     // 2B. Pianos rojo/blanco SOLO en circuitos cerrados de asfalto (nunca en tramos de rally!)
     if (isCircuitStage && country.surface === "tarmac") {
-      buildApexCurbs(group, pts, roadHW, isInTunnel, isInBridge, getFordDepthAt, true, stageDef.kerbColors);
+      buildApexCurbs(group, pts, roadHW, isInTunnel, isInBridge, getFordDepthAt, true, stageDef.kerbColors, myStageCullChunks);
     }
 
     // 3. ESTRUCTURAS 3D DE TÚNELES (Bóveda, Portales de Hormigón, Costillas, Luces y Colisiones)
@@ -3355,7 +3385,7 @@
     var tunnelWeatherCtrl = null;
     if (tunnels.length > 0) {
       try {
-        tunnelWeatherCtrl = buildTunnels3D(group, pts, tunnels, tunnelHW, TUNNEL_HEIGHT, colWorld, getTerrainMeshElevation);
+        tunnelWeatherCtrl = buildTunnels3D(group, pts, tunnels, tunnelHW, TUNNEL_HEIGHT, colWorld, getTerrainMeshElevation, myStageCullChunks);
         if (window.CMR.TunnelFXHD && window.CMR.TunnelFXHD.build) {
           myTunnelFxCtrl = window.CMR.TunnelFXHD.build(group, pts, SAMPLES, tunnels, tunnelHW, TUNNEL_HEIGHT);
         }
@@ -3654,7 +3684,7 @@
         window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
       }
     } else {
-      buildRallyStakes(group, pts, roadHW + 1.25, isClearOfRoad, isInTunnel, getTerrainHeight, isInRoadOpening, colWorld, isInWallZone);
+      buildRallyStakes(group, pts, roadHW + 1.25, isClearOfRoad, isInTunnel, getTerrainHeight, isInRoadOpening, colWorld, isInWallZone, myStageCullChunks);
       if (window.CMR.SceneryHD && window.CMR.SceneryHD.buildDetailedGuardrails) {
         window.CMR.SceneryHD.buildDetailedGuardrails(group, pts, roadHW + 1.15, country.id, isClearOfRoad, colWorld, scOpts);
       }
@@ -3689,22 +3719,49 @@
       }
     }
     if (chevBoardMats.length > 0) {
-      var cBrdInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.0, 0.88, 0.08), new THREE.MeshStandardMaterial({ map: textures.chevron, roughness: 0.45 }), chevBoardMats.length);
-      var cPstInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 1.95, 6), new THREE.MeshStandardMaterial({ color: 0x555c66, metalness: 0.5 }), chevPostMats.length);
-      for (var ciB = 0; ciB < chevBoardMats.length; ciB++) {
-        cBrdInst.setMatrixAt(ciB, chevBoardMats[ciB]);
-        cPstInst.setMatrixAt(ciB, chevPostMats[ciB]);
-      }
-      cBrdInst.frustumCulled = false;
-      cPstInst.frustumCulled = false;
-      group.add(cBrdInst, cPstInst);
-      if (colWorld && colWorld.addBreakable) {
-        for (var ciBr = 0; ciBr < chevCoords.length; ciBr++) {
-          var cc = chevCoords[ciBr];
-          colWorld.addBreakable({
-            x: cc.x, y: cc.y, z: cc.z, radius: 0.72, type: "sign",
-            parts: [{ mesh: cBrdInst, index: ciBr }, { mesh: cPstInst, index: ciBr }]
-          });
+      var chevBrdGeo = new THREE.BoxGeometry(2.0, 0.88, 0.08);
+      var chevBrdMat = new THREE.MeshStandardMaterial({ map: textures.chevron, roughness: 0.45 });
+      var chevPstGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.95, 6);
+      var chevPstMat = new THREE.MeshStandardMaterial({ color: 0x555c66, metalness: 0.5 });
+      var chevBrdSlots = [], chevPstSlots = [];
+      var chevBrdObj = (window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced)
+        ? window.CMR.SpatialChunks.chunkInstanced(chevBrdGeo, chevBrdMat, chevBoardMats, null, { chunkSize: 340, category: "propSmall", cullList: myStageCullChunks, slotMapOut: chevBrdSlots })
+        : null;
+      var chevPstObj = (window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced)
+        ? window.CMR.SpatialChunks.chunkInstanced(chevPstGeo, chevPstMat, chevPostMats, null, { chunkSize: 340, category: "propSmall", cullList: myStageCullChunks, slotMapOut: chevPstSlots })
+        : null;
+      if (chevBrdObj && chevPstObj) {
+        group.add(chevBrdObj, chevPstObj);
+        if (colWorld && colWorld.addBreakable) {
+          for (var ciBr = 0; ciBr < chevCoords.length; ciBr++) {
+            var cc = chevCoords[ciBr];
+            var bs = chevBrdSlots[ciBr], ps = chevPstSlots[ciBr];
+            if (bs && ps) {
+              colWorld.addBreakable({
+                x: cc.x, y: cc.y, z: cc.z, radius: 0.72, type: "sign",
+                parts: [bs, ps]
+              });
+            }
+          }
+        }
+      } else {
+        var cBrdInst = new THREE.InstancedMesh(chevBrdGeo, chevBrdMat, chevBoardMats.length);
+        var cPstInst = new THREE.InstancedMesh(chevPstGeo, chevPstMat, chevPostMats.length);
+        for (var ciB = 0; ciB < chevBoardMats.length; ciB++) {
+          cBrdInst.setMatrixAt(ciB, chevBoardMats[ciB]);
+          cPstInst.setMatrixAt(ciB, chevPostMats[ciB]);
+        }
+        cBrdInst.frustumCulled = false;
+        cPstInst.frustumCulled = false;
+        group.add(cBrdInst, cPstInst);
+        if (colWorld && colWorld.addBreakable) {
+          for (var ciBr2 = 0; ciBr2 < chevCoords.length; ciBr2++) {
+            var cc2 = chevCoords[ciBr2];
+            colWorld.addBreakable({
+              x: cc2.x, y: cc2.y, z: cc2.z, radius: 0.72, type: "sign",
+              parts: [{ mesh: cBrdInst, index: ciBr2 }, { mesh: cPstInst, index: ciBr2 }]
+            });
+          }
         }
       }
     }
@@ -3931,7 +3988,7 @@
             wm.mat.roughness = wm.wetRough !== undefined ? wm.wetRough : 0.24;
             wm.mat.metalness = wm.wetMetal !== undefined ? wm.wetMetal : 0.14;
             if (wm.mat.color) wm.mat.color.setHex(wm.wetColor !== undefined ? wm.wetColor : 0x7b8594);
-            if ("envMap" in wm.mat) { wm.mat.envMap = envMap; wm.mat.envMapIntensity = 0.95; }
+            if ("envMap" in wm.mat) { wm.mat.envMap = null; }
           } else {
             wm.mat.roughness = wm.dryRough !== undefined ? wm.dryRough : 0.85;
             wm.mat.metalness = wm.dryMetal !== undefined ? wm.dryMetal : 0.02;
@@ -4081,6 +4138,40 @@
         var padU = (maxDist || 65.0) / Math.max(100, totalLength);
         return isInTunnel(nr.u, padU);
       },
+      getNearestTunnelSegments: function (x, z, maxDist, outArr) {
+        if (!tunnels.length || !outArr || !outArr.length) return 0;
+        var nr = findNearestGlobal(x, z);
+        if (!nr) return 0;
+        var rMax = maxDist || 65.0;
+        var lenTot = Math.max(100, totalLength);
+        var padU = rMax / lenTot;
+        if (!isInTunnel(nr.u, padU)) return 0;
+        var spanU = 55.0 / lenTot;
+        var nOut = 0;
+        for (var ti = 0; ti < tunnels.length && nOut < outArr.length; ti++) {
+          var tDef = tunnels[ti];
+          if (!tDef) continue;
+          var t0 = tDef.uStart !== undefined ? tDef.uStart : tDef[0];
+          var t1 = tDef.uEnd !== undefined ? tDef.uEnd : tDef[1];
+          if (typeof t0 !== "number" || typeof t1 !== "number") continue;
+          if (nr.u < t0 - padU || nr.u > t1 + padU) continue;
+          var segA = Math.max(t0, nr.u - spanU);
+          var segB = Math.min(t1, nr.u + spanU);
+          if (segB <= segA + 1e-5) { segA = t0; segB = t1; }
+          var lastIdx = pts.length - 1;
+          var pA = pts[Math.max(0, Math.min(lastIdx, Math.round(segA * lastIdx)))];
+          var pB = pts[Math.max(0, Math.min(lastIdx, Math.round(segB * lastIdx)))];
+          if (!pA || !pB || !pA.pos || !pB.pos) continue;
+          var slot = outArr[nOut];
+          slot.active = true;
+          slot.ax = pA.pos.x; slot.ay = pA.pos.y; slot.az = pA.pos.z;
+          slot.bx = pB.pos.x; slot.by = pB.pos.y; slot.bz = pB.pos.z;
+          slot.halfW = tunnelHW + 0.85;
+          slot.ceilH = TUNNEL_HEIGHT + 1.8;
+          nOut++;
+        }
+        return nOut;
+      },
       getStartSpawn: function () {
         if (isCircuitStage && pts && pts.length > 24) {
           var gridSlot = 10; // Última parrilla (P11) detrás de los 10 rivales IA
@@ -4102,43 +4193,50 @@
         if (zone === "snow")   return spawnAt(split2Idx);
         return spawnAt(startIdx);
       },
-      dispose: function () {
-        scene.remove(group);
-        releaseStageGpuResources(group, textures);
-        for (var td = 0; td < activeTerrainTiles.length; td++) {
-          var tm = activeTerrainTiles[td].mesh;
-          if (tm && tm.geometry) tm.geometry.dispose();
-        }
-        if (roadGeo) roadGeo.dispose();
-        if (myPropsCtrl && myPropsCtrl.dispose) myPropsCtrl.dispose();
-        if (myPhotoCtrl && myPhotoCtrl.dispose) myPhotoCtrl.dispose();
-        if (myTapeMgr && myTapeMgr.dispose) myTapeMgr.dispose();
-        if (myCmrWorldCtrl && myCmrWorldCtrl.dispose) myCmrWorldCtrl.dispose();
-        // Solo limpiar punteros globales si este sigue siendo el tramo activo (nunca borrar el tramo recién cargado!)
-        if (activeStageBuildToken === myBuildToken) {
-          activeTunnelLights = [];
-          activeTunnelLamps = [];
-          activeTerrainTiles = [];
-          activePropsCtrl = null;
-          activePhotoCtrl = null;
-          activeTunnelFxCtrl = null;
-          activeEventsCtrl = null;
-          activeSceneryCtrl = null;
-          activeRuralCtrl = null;
-          activeIconicCtrl = null;
-          activeTapeMgr = null;
-          activeHubsCtrl = null;
-          activeUrbanCtrl = null;
-          activeCmrWorldCtrl = null;
-    activeRoundaboutsCtrl = null;
-          activeFordWaterTex = null;
-          activeGantryClocks = [];
-          activeCircuitLights = null;
-          window.CMR._noPeople = false;
-          if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.clear) window.CMR.CircuitDetailsHD.clear();
-          if (window.CMR.PitStopHD && window.CMR.PitStopHD.clear) window.CMR.PitStopHD.clear();
-        }
-      }
+      dispose: (function () {
+        var disposed = false;
+        return function () {
+          if (disposed) return;
+          disposed = true;
+          scene.remove(group);
+          releaseStageGpuResources(group, textures);
+          for (var td = 0; td < myTerrainTiles.length; td++) {
+            var tm = myTerrainTiles[td].mesh;
+            if (tm && tm.geometry && !(tm.geometry.userData && tm.geometry.userData.keepShared)) tm.geometry.dispose();
+          }
+          myTerrainTiles.length = 0;
+          if (typeof roadGeo !== "undefined" && roadGeo && roadGeo.dispose) roadGeo.dispose();
+          if (myPropsCtrl && myPropsCtrl.dispose) myPropsCtrl.dispose();
+          if (myPhotoCtrl && myPhotoCtrl.dispose) myPhotoCtrl.dispose();
+          if (myTapeMgr && myTapeMgr.dispose) myTapeMgr.dispose();
+          if (myCmrWorldCtrl && myCmrWorldCtrl.dispose) myCmrWorldCtrl.dispose();
+          // Solo limpiar punteros globales si este sigue siendo el tramo activo (nunca borrar el tramo recién cargado!)
+          if (activeStageBuildToken === myBuildToken) {
+            activeTunnelLights = [];
+            activeTunnelLamps = [];
+            activeTerrainTiles = [];
+            activeStageCullChunks = [];
+            activePropsCtrl = null;
+            activePhotoCtrl = null;
+            activeTunnelFxCtrl = null;
+            activeEventsCtrl = null;
+            activeSceneryCtrl = null;
+            activeRuralCtrl = null;
+            activeIconicCtrl = null;
+            activeTapeMgr = null;
+            activeHubsCtrl = null;
+            activeUrbanCtrl = null;
+            activeCmrWorldCtrl = null;
+            activeRoundaboutsCtrl = null;
+            activeFordWaterTex = null;
+            activeGantryClocks = [];
+            activeCircuitLights = null;
+            window.CMR._noPeople = false;
+            if (window.CMR.CircuitDetailsHD && window.CMR.CircuitDetailsHD.clear) window.CMR.CircuitDetailsHD.clear();
+            if (window.CMR.PitStopHD && window.CMR.PitStopHD.clear) window.CMR.PitStopHD.clear();
+          }
+        };
+      })()
     };
   }
 
@@ -4171,12 +4269,14 @@
     }
     var geos = {}, mats = {}, texs = {};
     root.traverse(function (o) {
-      if (o.geometry && o.geometry.uuid) geos[o.geometry.uuid] = o.geometry;
+      if (o.geometry && o.geometry.uuid && !(o.geometry.userData && o.geometry.userData.keepShared)) {
+        geos[o.geometry.uuid] = o.geometry;
+      }
       var ml = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (var i = 0; i < ml.length; i++) {
         var m = ml[i];
         if (!m || !m.uuid) continue;
-        mats[m.uuid] = m;
+        if (!(m.userData && m.userData.keepShared)) mats[m.uuid] = m;
         for (var key in m) {
           var v = m[key];
           if (v && v.isTexture && keep.indexOf(v) < 0 && !(v.userData && v.userData.keepShared)) texs[v.uuid] = v;
@@ -4199,7 +4299,7 @@
   // ==========================================================
   // CONSTRUCTOR DE TÚNELES 3D ABOVEDADOS + PORTALES + ILUMINACIÓN
   // ==========================================================
-  function buildTunnels3D(group, pts, tunnels, tunnelHW, tunnelH, colWorld, getTerrY) {
+  function buildTunnels3D(group, pts, tunnels, tunnelHW, tunnelH, colWorld, getTerrY, cullList) {
     // Perfil interior abovedado (baja -0.60m bajo la calzada -> 0 grieta en la junta con el piso!)
     var profile = [
       [-tunnelHW,          -0.60],
@@ -4279,15 +4379,7 @@
       depthWrite: false
     });
 
-    // 2 luces puntuales en PC, 1 reciclada en celular (menos carga en todos los shaders de terreno/bosque!)
-    var nTunLights = isMobTun ? 1 : 2;
-    for (var pl = 0; pl < nTunLights; pl++) {
-      var ptLight = new THREE.PointLight(0xffa64d, 0.0, 25, 1.75);
-      ptLight.position.set(0, -999, 0);
-      ptLight.userData.liteOff = (pl >= 1); // nivel Bajo: una sola luz de túnel
-      group.add(ptLight);
-      activeTunnelLights.push(ptLight);
-    }
+    // v6.2.39: las luminarias del túnel solicitan cupo dinámico al LightPool global (cero PointLights fijos extra por escena)
 
     var ribMatrices = [];
     var lampMatrices = [];
@@ -4956,76 +5048,37 @@
       curbMesh.receiveShadow = true;
       group.add(curbMesh);
     }
-    if (galleryColMats.length > 0) {
-      var colInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.30, 0.34, 6.0, 12), galleryPillarMat, galleryColMats.length);
-      for (var gcI = 0; gcI < galleryColMats.length; gcI++) colInst.setMatrixAt(gcI, galleryColMats[gcI]);
-      colInst.castShadow = !isMobTun;
-      colInst.receiveShadow = true;
-      colInst.frustumCulled = false;
-      group.add(colInst);
-    }
-    if (galleryBaseMats.length > 0) {
-      var gbInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.84, 0.32, 0.84), galleryCurbMat, galleryBaseMats.length);
-      for (var gbI = 0; gbI < galleryBaseMats.length; gbI++) gbInst.setMatrixAt(gbI, galleryBaseMats[gbI]);
-      gbInst.receiveShadow = true;
-      gbInst.frustumCulled = false;
-      group.add(gbInst);
-    }
-    if (galleryBeamMats.length > 0) {
-      var gbmInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10.0, 0.34, 0.48), galleryPillarMat, galleryBeamMats.length);
-      for (var gbmI = 0; gbmI < galleryBeamMats.length; gbmI++) gbmInst.setMatrixAt(gbmI, galleryBeamMats[gbmI]);
-      gbmInst.receiveShadow = true;
-      gbmInst.frustumCulled = false;
-      group.add(gbmInst);
-    }
-    if (railPostMats.length > 0) {
-      var rpInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.78, 0.12), lampHousingMat, railPostMats.length);
-      for (var rpI = 0; rpI < railPostMats.length; rpI++) rpInst.setMatrixAt(rpI, railPostMats[rpI]);
-      rpInst.frustumCulled = false;
-      group.add(rpInst);
-    }
-    if (lampHousingMats.length > 0) {
-      var lhInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.14, 3.25), lampHousingMat, lampHousingMats.length);
-      for (var lhI = 0; lhI < lampHousingMats.length; lhI++) lhInst.setMatrixAt(lhI, lampHousingMats[lhI]);
-      lhInst.frustumCulled = false;
-      group.add(lhInst);
-    }
-    if (tunnelArchMats.length > 0) {
-      var taInst = new THREE.InstancedMesh(new THREE.BoxGeometry(10.0, 0.28, 0.50), ribMat, tunnelArchMats.length);
-      for (var taI = 0; taI < tunnelArchMats.length; taI++) taInst.setMatrixAt(taI, tunnelArchMats[taI]);
-      taInst.frustumCulled = false;
-      group.add(taInst);
-    }
-    if (whiteReflectorMats.length > 0) {
-      var wrInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.22, 0.10), whiteReflectorMat, whiteReflectorMats.length);
-      for (var wrI = 0; wrI < whiteReflectorMats.length; wrI++) wrInst.setMatrixAt(wrI, whiteReflectorMats[wrI]);
-      wrInst.frustumCulled = false;
-      group.add(wrInst);
-    }
-    if (galleryHaunchMats.length > 0) {
-      var hInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.10, 0.52, 0.92), galleryCurbMat, galleryHaunchMats.length);
-      for (var ghI = 0; ghI < galleryHaunchMats.length; ghI++) hInst.setMatrixAt(ghI, galleryHaunchMats[ghI]);
-      hInst.frustumCulled = false;
-      group.add(hInst);
-    }
-    if (reflectorMats.length > 0) {
-      var refInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 0.24, 0.10), reflectorMat, reflectorMats.length);
-      for (var ri = 0; ri < reflectorMats.length; ri++) refInst.setMatrixAt(ri, reflectorMats[ri]);
-      refInst.frustumCulled = false;
-      group.add(refInst);
-    }
-    if (lampMatrices.length > 0) {
-      var lampInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.45, 0.14, 3.0), amberLampMat, lampMatrices.length);
-      for (var lm = 0; lm < lampMatrices.length; lm++) lampInst.setMatrixAt(lm, lampMatrices[lm]);
-      lampInst.frustumCulled = false;
-      group.add(lampInst);
-    }
-    if (ribMatrices.length > 0) {
-      var ribInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.36, 3.6, 0.55), ribMat, ribMatrices.length);
-      for (var rm = 0; rm < ribMatrices.length; rm++) ribInst.setMatrixAt(rm, ribMatrices[rm]);
-      ribInst.frustumCulled = false;
-      group.add(ribInst);
-    }
+    var _addTunInst = function (geo, mat, mats, castSh, recvSh) {
+      if (!mats || !mats.length) return;
+      var inst;
+      if (cullList && window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced) {
+        inst = window.CMR.SpatialChunks.chunkInstanced(geo, mat, mats, null, {
+          chunkSize: 360,
+          category: "structure",
+          cullList: cullList,
+          castShadow: !!castSh,
+          receiveShadow: !!recvSh
+        });
+      } else {
+        inst = new THREE.InstancedMesh(geo, mat, mats.length);
+        for (var ti = 0; ti < mats.length; ti++) inst.setMatrixAt(ti, mats[ti]);
+        inst.castShadow = !!castSh;
+        inst.receiveShadow = !!recvSh;
+        inst.frustumCulled = false;
+      }
+      if (inst) group.add(inst);
+    };
+    _addTunInst(new THREE.CylinderGeometry(0.30, 0.34, 6.0, 12), galleryPillarMat, galleryColMats, !isMobTun, true);
+    _addTunInst(new THREE.BoxGeometry(0.84, 0.32, 0.84), galleryCurbMat, galleryBaseMats, false, true);
+    _addTunInst(new THREE.BoxGeometry(10.0, 0.34, 0.48), galleryPillarMat, galleryBeamMats, false, true);
+    _addTunInst(new THREE.BoxGeometry(0.10, 0.78, 0.12), lampHousingMat, railPostMats, false, false);
+    _addTunInst(new THREE.BoxGeometry(0.62, 0.14, 3.25), lampHousingMat, lampHousingMats, false, false);
+    _addTunInst(new THREE.BoxGeometry(10.0, 0.28, 0.50), ribMat, tunnelArchMats, false, false);
+    _addTunInst(new THREE.BoxGeometry(0.08, 0.22, 0.10), whiteReflectorMat, whiteReflectorMats, false, false);
+    _addTunInst(new THREE.BoxGeometry(1.10, 0.52, 0.92), galleryCurbMat, galleryHaunchMats, false, false);
+    _addTunInst(new THREE.BoxGeometry(0.10, 0.24, 0.10), reflectorMat, reflectorMats, false, false);
+    _addTunInst(new THREE.BoxGeometry(0.45, 0.14, 3.0), amberLampMat, lampMatrices, false, false);
+    _addTunInst(new THREE.BoxGeometry(0.36, 3.6, 0.55), ribMat, ribMatrices, false, false);
     return { outerShellMat: outerShellMat, concreteMat: concreteMat, concreteBoxMat: concreteBoxMat, galleryWallMat: galleryWallMat };
   }
 
@@ -6843,12 +6896,14 @@
     };
   }
 
-  function buildApexCurbs(group, pts, roadHW, isInTunnelFn, isInBridgeFn, getFordDepthFn, isClosed, kerbColors) {
-    var pos = [], uvs = [], idx = [], vc = 0;
+  function buildApexCurbs(group, pts, roadHW, isInTunnelFn, isInBridgeFn, getFordDepthFn, isClosed, kerbColors, cullList) {
+    var curbChunks = {};
+    var curbKeys = [];
     var curbW = isClosed ? 1.35 : 0.85;
     var i0 = isClosed ? 0 : 4;
     var i1 = isClosed ? (pts.length - 1) : (pts.length - 5);
     var curvMin = isClosed ? 0.055 : 0.12;
+    var CHUNK_LEN = 350;
     for (var i = i0; i < i1; i++) {
       var a = pts[i], b = pts[i + 1];
       if (isInTunnelFn && isInTunnelFn(a.u, 0.006)) continue;
@@ -6856,6 +6911,13 @@
       if (getFordDepthFn && getFordDepthFn(a.u) > 0.02) continue;
       if (Math.abs(a.curvature) < curvMin) continue;
 
+      var ck = Math.floor((a.dist !== undefined ? a.dist : (i * 4.0)) / CHUNK_LEN);
+      var ch = curbChunks[ck];
+      if (!ch) {
+        ch = { pos: [], uvs: [], idx: [], vc: 0 };
+        curbChunks[ck] = ch;
+        curbKeys.push(ck);
+      }
       var inSide = a.curvature > 0 ? 1 : -1;
       var aHW = a.halfWidth || roadHW;
       var bHW = b.halfWidth || roadHW;
@@ -6873,27 +6935,41 @@
         var aCY = Math.tan(a.camber || 0) * (curS * aHW);
         var bCY = Math.tan(b.camber || 0) * (curS * bHW);
         var y1 = 0.09, y2 = 0.04;
-        pos.push(
+        ch.pos.push(
           a.pos.x + a.right.x * ao1, a.pos.y + aCY + y1, a.pos.z + a.right.z * ao1,
           a.pos.x + a.right.x * ao2, a.pos.y + aCY + y2, a.pos.z + a.right.z * ao2,
           b.pos.x + b.right.x * bo1, b.pos.y + bCY + y1, b.pos.z + b.right.z * bo1,
           b.pos.x + b.right.x * bo2, b.pos.y + bCY + y2, b.pos.z + b.right.z * bo2
         );
-        uvs.push(0, i * 0.7, 1, i * 0.7, 0, (i + 1) * 0.7, 1, (i + 1) * 0.7);
-        if (curS > 0) idx.push(vc, vc + 1, vc + 2, vc + 1, vc + 3, vc + 2);
-        else idx.push(vc, vc + 2, vc + 1, vc + 1, vc + 2, vc + 3);
-        vc += 4;
+        ch.uvs.push(0, i * 0.7, 1, i * 0.7, 0, (i + 1) * 0.7, 1, (i + 1) * 0.7);
+        if (curS > 0) ch.idx.push(ch.vc, ch.vc + 1, ch.vc + 2, ch.vc + 1, ch.vc + 3, ch.vc + 2);
+        else ch.idx.push(ch.vc, ch.vc + 2, ch.vc + 1, ch.vc + 1, ch.vc + 2, ch.vc + 3);
+        ch.vc += 4;
       }
     }
-    if (pos.length > 0) {
-      var geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      var mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: getCurbTexture(kerbColors), roughness: 0.75 }));
-      mesh.receiveShadow = true;
-      group.add(mesh);
+    if (curbKeys.length > 0) {
+      var curbMat = new THREE.MeshStandardMaterial({ map: getCurbTexture(kerbColors), roughness: 0.75 });
+      for (var cki = 0; cki < curbKeys.length; cki++) {
+        var cd = curbChunks[curbKeys[cki]];
+        if (!cd || !cd.pos.length) continue;
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(cd.pos, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(cd.uvs, 2));
+        geo.setIndex(cd.idx);
+        geo.computeVertexNormals();
+        geo.computeBoundingSphere();
+        var mesh = new THREE.Mesh(geo, curbMat);
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        group.add(mesh);
+        if (cullList && geo.boundingSphere) {
+          var sp = geo.boundingSphere;
+          cullList.push({
+            mesh: mesh, cx: sp.center.x, cz: sp.center.z, rad: sp.radius + 10.0,
+            sphere: sp.clone(), baseCast: false, category: "road"
+          });
+        }
+      }
     }
   }
 
@@ -7539,6 +7615,7 @@
               dummy.scale.set(rSc * 1.25, rSc * 0.72, rSc);
               dummy.updateMatrix();
               bankRockMats.push(dummy.matrix.clone());
+              if (colWorld && colWorld.addCircle) colWorld.addCircle(rx, rz, rSc * 1.12, "rock");
 
               // Matorrales de ribera anclados al mínimo del terreno y validando tile (0 arbustos flotando!)
               var bCnt = isFarEnd ? 2 : 1;
@@ -7750,6 +7827,8 @@
               dummy.scale.set(rSc * 1.25, rSc * 0.65, rSc);
               dummy.updateMatrix();
               creekRockMats.push(dummy.matrix.clone());
+              var cwFord = window.CMR.CollisionWorld;
+              if (cwFord && cwFord.addCircle) cwFord.addCircle(rx, rz, rSc * 1.10, "rock");
 
               var bx = rx + ((rand ? rand() : 0.5) - 0.5) * 3.0;
               var bz = rz + ((rand ? rand() : 0.5) - 0.5) * 3.0;
@@ -8404,7 +8483,7 @@
     return pGroup;
   }
 
-  function buildRallyStakes(group, pts, offset, isClearOfRoad, isInTunnelFn, getGroundY, isInOpeningFn, colWorldRef, isInWallFn) {
+  function buildRallyStakes(group, pts, offset, isClearOfRoad, isInTunnelFn, getGroundY, isInOpeningFn, colWorldRef, isInWallFn, cullList) {
     var geo = new THREE.BoxGeometry(0.14, 1.35, 0.14);
     var mat = new THREE.MeshStandardMaterial({ color: 0xe62e2d, roughness: 0.45 });
     var mats = [];
@@ -8430,45 +8509,58 @@
       }
     }
     if (mats.length > 0) {
-      var inst = new THREE.InstancedMesh(geo, mat, mats.length);
-      for (var m = 0; m < mats.length; m++) inst.setMatrixAt(m, mats[m]);
-      inst.frustumCulled = false;
-      group.add(inst);
+      var inst;
+      var stakeSlots = [];
+      if (cullList && window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced) {
+        inst = window.CMR.SpatialChunks.chunkInstanced(geo, mat, mats, null, {
+          chunkSize: 340,
+          category: "propSmall",
+          cullList: cullList,
+          slotMapOut: stakeSlots
+        });
+      } else {
+        inst = new THREE.InstancedMesh(geo, mat, mats.length);
+        for (var m = 0; m < mats.length; m++) inst.setMatrixAt(m, mats[m]);
+        inst.frustumCulled = false;
+      }
+      if (inst) group.add(inst);
       if (colWorldRef && colWorldRef.addBreakable) {
         for (var mb = 0; mb < coords.length; mb++) {
           colWorldRef.addBreakable({
             x: coords[mb].x, y: coords[mb].y, z: coords[mb].z, radius: 0.30, type: "stake",
-            parts: [{ mesh: inst, index: mb }]
+            parts: [stakeSlots[mb] || { mesh: inst, index: mb }]
           });
         }
       }
     }
   }
 
-  // Actualiza las 2 luces dinámicas del túnel para que siempre iluminen las 2 luminarias más cercanas al auto
+  // Actualiza hasta 2 luminarias del túnel más cercanas al auto vía LightPool global (1 en Bajo/móvil)
   function updateTunnelLights(phys) {
-    if (!phys || !phys.pos || !activeTunnelLights.length || !activeTunnelLamps.length) return;
+    if (!phys || !phys.pos || !activeTunnelLamps.length) return;
+    if (!window.CMR.LightPool || !window.CMR.LightPool.request) return;
     var best1 = -1, best2 = -1, d1 = 1600, d2 = 1600;
+    var px = phys.pos.x, pz = phys.pos.z;
     for (var i = 0; i < activeTunnelLamps.length; i++) {
       var lp = activeTunnelLamps[i];
-      var dx = lp.x - phys.pos.x, dz = lp.z - phys.pos.z;
+      var dx = lp.x - px, dz = lp.z - pz;
       var dd = dx * dx + dz * dz;
       if (dd < d1) { d2 = d1; best2 = best1; d1 = dd; best1 = i; }
       else if (dd < d2) { d2 = dd; best2 = i; }
     }
-    var picks = [best1, best2];
-    for (var l = 0; l < activeTunnelLights.length; l++) {
-      var lt = activeTunnelLights[l];
-      var idx = picks[l];
-      if (idx >= 0) {
-        var lpP = activeTunnelLamps[idx];
-        lt.position.copy(lpP);
-        var distL = Math.hypot(lpP.x - phys.pos.x, lpP.z - phys.pos.z);
-        var fadeL = Math.max(0.0, Math.min(1.0, (40.0 - distL) / 14.0));
-        lt.intensity = 1.05 * fadeL * fadeL * (3.0 - 2.0 * fadeL);
-      } else {
-        lt.intensity = 0.0;
-      }
+    var maxTunReq = ((window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()) ||
+      (window.CMR.Perf && window.CMR.Perf.budget && window.CMR.Perf.budget("maxPointLights") <= 1)) ? 1 : 2;
+    if (best1 >= 0) {
+      var lp0 = activeTunnelLamps[best1];
+      var fade0 = Math.max(0.0, Math.min(1.0, (40.0 - Math.sqrt(d1)) / 14.0));
+      var int0 = 1.05 * fade0 * fade0 * (3.0 - 2.0 * fade0);
+      if (int0 > 0.01) window.CMR.LightPool.request(7, lp0.x, lp0.y, lp0.z, 0xffa64d, int0, 25, 1.75);
+    }
+    if (maxTunReq > 1 && best2 >= 0) {
+      var lp1 = activeTunnelLamps[best2];
+      var fade1 = Math.max(0.0, Math.min(1.0, (40.0 - Math.sqrt(d2)) / 14.0));
+      var int1 = 1.05 * fade1 * fade1 * (3.0 - 2.0 * fade1);
+      if (int1 > 0.01) window.CMR.LightPool.request(7, lp1.x, lp1.y, lp1.z, 0xffa64d, int1, 25, 1.75);
     }
   }
 
@@ -8741,6 +8833,14 @@
       }
 
       if (stageId === "proving_ground") {
+        var prevPg = activeBuiltTrack || (ctxRef && ctxRef.track ? ctxRef.track : null);
+        if (prevPg && prevPg.dispose) {
+          try { prevPg.dispose(); } catch (eDispPg) {}
+        }
+        activeBuiltTrack = null;
+        if (ctxRef && ctxRef.renderer && ctxRef.renderer.renderLists && ctxRef.renderer.renderLists.dispose) {
+          ctxRef.renderer.renderLists.dispose();
+        }
         if (window.CMR.CollisionWorld) window.CMR.CollisionWorld.clear();
         ctxRef.physics.setColliderQuery(null);
         if (ctxRef.physics2 && ctxRef.physics2.setColliderQuery) ctxRef.physics2.setColliderQuery(null);
@@ -8749,6 +8849,12 @@
         currentLoadedId = "proving_ground";
         builtStageKey = "proving_ground";
         ctxRef.replaceTrack(pg);
+        if (window.CMR.CollisionWorld && ctxRef.physics.setColliderQuery) {
+          ctxRef.physics.setColliderQuery(window.CMR.CollisionWorld.queryAndResolve);
+          if (ctxRef.physics2 && ctxRef.physics2.setColliderQuery) {
+            ctxRef.physics2.setColliderQuery(window.CMR.CollisionWorld.queryAndResolve);
+          }
+        }
         currentStageDef = null;
         resetStageStateUI();
         if (preserve) applyPreservedRun(false);
@@ -8814,6 +8920,15 @@
         return;
       }
 
+      // v6.2.39 — Liberar el tramo anterior ANTES de construir el nuevo (evita duplicar VRAM y sobrescribir activeTerrainTiles)
+      var prevTrack = activeBuiltTrack || (ctxRef && ctxRef.track ? ctxRef.track : null);
+      if (prevTrack && prevTrack.dispose) {
+        try { prevTrack.dispose(); } catch (eDispPrev) {}
+      }
+      activeBuiltTrack = null;
+      if (ctxRef && ctxRef.renderer && ctxRef.renderer.renderLists && ctxRef.renderer.renderLists.dispose) {
+        ctxRef.renderer.renderLists.dispose();
+      }
       var built = buildStage3D(def, ctxRef.scene, ctxRef.textures);
       activeBuiltTrack = built;
       currentLoadedId = stageId;
@@ -9111,19 +9226,23 @@
     updateTunnelLights(phys);
 
     // 1. Culling dinámico de chunks de terreno adaptado al nivel GFX (ALTA: 700m | MEDIA: 540m | TURBO: 400m)
-    if (activeTerrainTiles.length > 0) {
+    if (activeTerrainTiles.length > 0 || activeStageCullChunks.length > 0) {
       tileCullTick++;
       // v5.2 — Si el auto salta de lugar (teletransporte, reinicio), recalcular al instante para no ver objetos flotando
       var jumpDx = phys.pos.x - lastCullX, jumpDz = phys.pos.z - lastCullZ;
       var jumped = (jumpDx * jumpDx + jumpDz * jumpDz) > 900;
       lastCullX = phys.pos.x; lastCullZ = phys.pos.z;
       if (jumped || tileCullTick % 3 === 0) {
-        var baseCullR = (window.CMR.VisualFX && window.CMR.VisualFX.getCullRadius) ? window.CMR.VisualFX.getCullRadius() : 700;
-        var isMobCull = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
-        var isLowMobC = !!(window.CMR.Perf && window.CMR.Perf.isLowGfx && window.CMR.Perf.isLowGfx());
-        // v5.39 — Sumar la media diagonal del tile (~132m) porque d2t se mide al CENTRO del chunk de 180x180m:
-        // así el borde cercano del terreno SIEMPRE queda más lejos que `edgeCullR` y ningún árbol/roca flota al fondo!
-        var edgeCullR = isMobCull ? (isLowMobC ? Math.max(baseCullR, 460) : Math.max(baseCullR, 520)) : Math.max(baseCullR, 860);
+        if (activeTerrainTiles.length > 0) {
+        var baseCullR = (window.CMR.VisualFX && window.CMR.VisualFX.getCullRadius) ? window.CMR.VisualFX.getCullRadius()
+          : ((window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("cullRadius") || 680) : 680);
+        var wCurT = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
+        var isAdvT = !!(wCurT && (wCurT.time === "night" || wCurT.precip !== "none" || wCurT.cond === "fog" || wCurT.cond === "storm"));
+        var edgeCullR = baseCullR;
+        if (isAdvT && window.CMR.Perf && window.CMR.Perf.budget) {
+          var farAdvT = window.CMR.Perf.budget("farAdverse");
+          if (farAdvT && farAdvT < edgeCullR) edgeCullR = farAdvT;
+        }
         var cullR = edgeCullR + 132;
         var cullR2 = cullR * cullR;
         var px = phys.pos.x, pz = phys.pos.z;
@@ -9131,7 +9250,7 @@
         var camT = (engCtxT && engCtxT.camera) ? engCtxT.camera : null;
         var isSplitT = !!(engCtxT && engCtxT.isSplitScreen && engCtxT.isSplitScreen() && engCtxT.physics2);
         if (isSplitT) {
-          var splitEdge = Math.min(Math.max(baseCullR, 420), 520);
+          var splitEdge = Math.min(edgeCullR, 480);
           cullR = splitEdge + 132;
           cullR2 = cullR * cullR;
         }
@@ -9169,6 +9288,10 @@
             tl.mesh.visible = true;
           }
         }
+        }
+        if (activeStageCullChunks.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks) {
+          window.CMR.SpatialChunks.cullChunks(activeStageCullChunks, phys);
+        }
       }
     }
 
@@ -9182,6 +9305,7 @@
     if (activePhotoCtrl && activePhotoCtrl.update) activePhotoCtrl.update(payload.dt, phys);
     if (activeEventsCtrl && activeEventsCtrl.update) activeEventsCtrl.update(payload.dt, phys);
     if (activeRuralCtrl && activeRuralCtrl.update) activeRuralCtrl.update(payload.dt, phys);
+    if (activeUrbanCtrl && activeUrbanCtrl.update) activeUrbanCtrl.update(payload.dt, phys);
     if (activeRoundaboutsCtrl && activeRoundaboutsCtrl.update) activeRoundaboutsCtrl.update(payload.dt, phys);
     if (activeIconicCtrl && activeIconicCtrl.update) activeIconicCtrl.update(payload.dt, phys);
     if (activeCmrWorldCtrl && activeCmrWorldCtrl.update) activeCmrWorldCtrl.update(payload.dt, phys);
@@ -9555,6 +9679,42 @@
     if (prEl) prEl.textContent = isLiveCirc ? ("VUELTA " + circuitLap + "/" + circuitTotalLaps) : (Math.round(currentProgress * 100) + "%");
   }
 
+  var _circuitStateOut = { isCircuit: false, lap: 1, totalLaps: 1, lapsLeft: 0, passedS1: false, lapTime: 0, bestLap: null, lapTimes: [] };
+
+  function syncVisibilityForCamera(cam) {
+    if (!cam || !cam.position) return;
+    if (activeTerrainTiles.length > 0) {
+      var baseCullR = (window.CMR.VisualFX && window.CMR.VisualFX.getCullRadius) ? window.CMR.VisualFX.getCullRadius()
+        : ((window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("cullRadius") || 680) : 680);
+      var wCurC = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
+      var isAdvC = !!(wCurC && (wCurC.time === "night" || wCurC.precip !== "none" || wCurC.cond === "fog" || wCurC.cond === "storm"));
+      var edgeCullR = baseCullR;
+      if (isAdvC && window.CMR.Perf && window.CMR.Perf.budget) {
+        var farAdvC = window.CMR.Perf.budget("farAdverse");
+        if (farAdvC && farAdvC < edgeCullR) edgeCullR = farAdvC;
+      }
+      var cullR = edgeCullR + 132;
+      var cullR2 = cullR * cullR;
+      var cpx = cam.position.x, cpz = cam.position.z;
+      for (var t = 0; t < activeTerrainTiles.length; t++) {
+        var tl = activeTerrainTiles[t];
+        var ddx = tl.cx - cpx, ddz = tl.cz - cpz;
+        tl.mesh.visible = (ddx * ddx + ddz * ddz) < cullR2;
+      }
+    }
+    if (activeStageCullChunks.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks) {
+      window.CMR.SpatialChunks.cullChunks(activeStageCullChunks, null, cam);
+    }
+    if (activeSceneryCtrl && activeSceneryCtrl.cullForCamera) activeSceneryCtrl.cullForCamera(cam);
+    if (activePropsCtrl && activePropsCtrl.cullForCamera) activePropsCtrl.cullForCamera(cam);
+    if (activeTapeMgr && activeTapeMgr.cullForCamera) activeTapeMgr.cullForCamera(cam);
+    if (activeCmrWorldCtrl && activeCmrWorldCtrl.cullForCamera) activeCmrWorldCtrl.cullForCamera(cam);
+    if (activeRuralCtrl && activeRuralCtrl.cullForCamera) activeRuralCtrl.cullForCamera(cam);
+    if (activeUrbanCtrl && activeUrbanCtrl.cullForCamera) activeUrbanCtrl.cullForCamera(cam);
+    if (activeRoundaboutsCtrl && activeRoundaboutsCtrl.cullForCamera) activeRoundaboutsCtrl.cullForCamera(cam);
+    if (activeIconicCtrl && activeIconicCtrl.cullForCamera) activeIconicCtrl.cullForCamera(cam);
+  }
+
   window.CMR.StageManager = {
     loadStage: loadStage,
     loadNextStage: loadNextStage,
@@ -9564,6 +9724,7 @@
     openSelector: openStageModal,
     closeSelector: closeStageModal,
     syncTunnelLights: updateTunnelLights,
+    syncVisibilityForCamera: syncVisibilityForCamera,
     getCurrentStageDef: function () { return currentStageDef; },
     getCurrentLoadedId: function () { return currentLoadedId; },
     getStageTime: function () { return stageTime; },
@@ -9575,17 +9736,15 @@
     captureTimingState: captureTimingState,
     restoreTimingState: restoreTimingState,
     getCircuitState: function () {
-      var activeIsCirc = !!(circuitMode && currentStageDef && (currentStageDef.isCircuit || currentStageDef.closed));
-      return {
-        isCircuit: activeIsCirc,
-        lap: circuitLap,
-        totalLaps: circuitTotalLaps,
-        lapsLeft: Math.max(0, circuitTotalLaps - circuitLap),
-        passedS1: circuitPassedS1,
-        lapTime: circuitLapTime,
-        bestLap: circuitBestLap,
-        lapTimes: circuitLapTimes.slice()
-      };
+      _circuitStateOut.isCircuit = !!(circuitMode && currentStageDef && (currentStageDef.isCircuit || currentStageDef.closed));
+      _circuitStateOut.lap = circuitLap;
+      _circuitStateOut.totalLaps = circuitTotalLaps;
+      _circuitStateOut.lapsLeft = Math.max(0, circuitTotalLaps - circuitLap);
+      _circuitStateOut.passedS1 = circuitPassedS1;
+      _circuitStateOut.lapTime = circuitLapTime;
+      _circuitStateOut.bestLap = circuitBestLap;
+      _circuitStateOut.lapTimes = circuitLapTimes;
+      return _circuitStateOut;
     }
   };
 

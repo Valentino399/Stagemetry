@@ -354,6 +354,12 @@
       coolerM:  new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.45 }),
       chairM:   new THREE.MeshStandardMaterial({ color: 0x222832, roughness: 0.85 })
     };
+    for (var sk in sharedTentAssets) {
+      if (sharedTentAssets.hasOwnProperty(sk) && sharedTentAssets[sk]) {
+        sharedTentAssets[sk].userData = sharedTentAssets[sk].userData || {};
+        sharedTentAssets[sk].userData.keepShared = true;
+      }
+    }
     return sharedTentAssets;
   }
 
@@ -654,6 +660,86 @@
     var flagPoleMats = [];
     var flagClothMeshes = [];
 
+    function mergeStaticPropsByMaterialAndChunk(srcGroup, targetGroup, cullList, chunkSize) {
+      if (!srcGroup) return;
+      var cs = chunkSize || 340;
+      srcGroup.updateMatrixWorld(true);
+      var buckets = {};
+      var bKeys = [];
+      var wp = new THREE.Vector3();
+      var toDispose = [];
+      var seenDisp = {};
+      srcGroup.traverse(function (o) {
+        if (!o || !o.isMesh || !o.geometry || !o.material || Array.isArray(o.material)) return;
+        var srcGeo = o.geometry;
+        if (!srcGeo.attributes || !srcGeo.attributes.position) return;
+        if (!seenDisp[srcGeo.uuid] && !(srcGeo.userData && srcGeo.userData.keepShared)) {
+          seenDisp[srcGeo.uuid] = true;
+          toDispose.push(srcGeo);
+        }
+        wp.setFromMatrixPosition(o.matrixWorld);
+        var bk = Math.floor(wp.x / cs) + "," + Math.floor(wp.z / cs) + "|" + o.material.uuid;
+        var b = buckets[bk];
+        if (!b) {
+          b = { mat: o.material, geos: [], totalVerts: 0, hasUv: true, anyUv: false };
+          buckets[bk] = b;
+          bKeys.push(bk);
+        }
+        var g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+        g.applyMatrix4(o.matrixWorld);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (g.attributes.uv) b.anyUv = true;
+        else b.hasUv = false;
+        b.totalVerts += g.attributes.position.count;
+        b.geos.push(g);
+      });
+      for (var ki = 0; ki < bKeys.length; ki++) {
+        var bkObj = buckets[bKeys[ki]];
+        var nV = bkObj.totalVerts;
+        if (!nV) continue;
+        var posArr = new Float32Array(nV * 3);
+        var normArr = new Float32Array(nV * 3);
+        var writeUv = bkObj.hasUv || (bkObj.anyUv && !!bkObj.mat.map) || !!bkObj.mat.map;
+        var uvArr = writeUv ? new Float32Array(nV * 2) : null;
+        var vOff = 0;
+        for (var gi = 0; gi < bkObj.geos.length; gi++) {
+          var gg = bkObj.geos[gi];
+          var cnt = gg.attributes.position.count;
+          posArr.set(gg.attributes.position.array, vOff * 3);
+          normArr.set(gg.attributes.normal.array, vOff * 3);
+          if (uvArr && gg.attributes.uv) {
+            uvArr.set(gg.attributes.uv.array, vOff * 2);
+          }
+          vOff += cnt;
+          gg.dispose();
+        }
+        var mGeo = new THREE.BufferGeometry();
+        mGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+        mGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+        if (uvArr) mGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+        mGeo.computeBoundingSphere();
+        var mMesh = new THREE.Mesh(mGeo, bkObj.mat);
+        mMesh.castShadow = false;
+        mMesh.receiveShadow = true;
+        mMesh.frustumCulled = false;
+        targetGroup.add(mMesh);
+        if (cullList && mGeo.boundingSphere) {
+          var sp = mGeo.boundingSphere;
+          cullList.push({
+            mesh: mMesh, cx: sp.center.x, cz: sp.center.z, rad: sp.radius + 10.0,
+            sphere: sp.clone(), baseCast: false, category: "propSmall"
+          });
+        }
+      }
+      for (var di = 0; di < toDispose.length; di++) {
+        if (toDispose[di] && toDispose[di].dispose) toDispose[di].dispose();
+      }
+    }
+
+    var staticPropsBatchGroup = new THREE.Group();
+    var propCullChunks = [];
+    var propCullTick = 0;
+
     var endZones = [
       { idxStart: Math.max(1, startIdx - 28), idxEnd: Math.min(pts.length - 2, startIdx + 12), isFinish: false, anchor: Math.max(3, startIdx - 10) },
       { idxStart: Math.max(1, finishIdx - 8), idxEnd: Math.min(pts.length - 2, finishIdx + 38), isFinish: true,  anchor: Math.min(pts.length - 6, finishIdx + 14) }
@@ -717,7 +803,7 @@
           var tent = createDetailedServiceTent(mainRoofHex);
           tent.position.set(tx, ty, tz);
           tent.rotation.y = aYaw + (sideT > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
-          group.add(tent);
+          staticPropsBatchGroup.add(tent);
           if (colWorld) colWorld.addCircle(tx, tz, 2.35, "tent");
 
           // Segundo gazebo estructural (3x4.5 beige arena / naranja o 3x3 pagoda prensa negro) al lado del paddock!
@@ -732,7 +818,7 @@
             });
             gz2.position.set(tx2, ty2, tz2);
             gz2.rotation.y = Math.atan2(anExtra.tan.x, anExtra.tan.z) + (sideT > 0 ? -Math.PI * 0.5 : Math.PI * 0.5);
-            group.add(gz2);
+            staticPropsBatchGroup.add(gz2);
             if (colWorld) colWorld.addCircle(tx2, tz2, 1.85, "tent");
           }
         }
@@ -754,7 +840,7 @@
           veh.position.set(vx, Math.min(vyC, vyF, vyB, vyR, vyL) - 0.25, vz);
           veh.rotation.order = "YXZ";
           veh.rotation.set(-Math.atan2(vyF - vyB, 3.6), vYaw, Math.atan2(vyR - vyL, 1.8) * 0.75);
-          group.add(veh);
+          staticPropsBatchGroup.add(veh);
           if (colWorld) {
             colWorld.addCircle(vx + fX * 1.05, vz + fZ * 1.05, 1.05, "vehicle");
             colWorld.addCircle(vx - fX * 1.05, vz - fZ * 1.05, 1.05, "vehicle");
@@ -1106,7 +1192,7 @@
 
         builtTent.mesh.position.set(txC, fpT.minY - 0.16, tzC);
         builtTent.mesh.rotation.y = tYaw;
-        group.add(builtTent.mesh);
+        staticPropsBatchGroup.add(builtTent.mesh);
         if (colWorld) colWorld.addCircle(txC, tzC, Math.max(1.25, Math.max(builtTent.halfW, builtTent.halfD) * 0.85), "tent");
         anyPlaced = true;
       }
@@ -1247,6 +1333,7 @@
             woodpileMats.push(dummy.matrix.clone());
           }
         }
+        if (colWorld) colWorld.addCircle(wx, wz, 1.15, "wood");
       }
     }
 
@@ -1409,6 +1496,8 @@
     });
     propWeatherMats.push({ mat: woodFenceMat, origHex: fenceOrigHex, snowMix: 0.68, rainMix: 0.38 });
 
+    mergeStaticPropsByMaterialAndChunk(staticPropsBatchGroup, group, propCullChunks, 340);
+
     var seenTentMat = {};
     group.traverse(function (o) {
       if (o.isMesh && o.material && o.material.userData && o.material.userData.weatherRoofHex !== undefined && !seenTentMat[o.material.uuid]) {
@@ -1495,8 +1584,8 @@
       makeInstanced(new THREE.BoxGeometry(0.48, 0.72, 0.30), new THREE.MeshLambertMaterial({ color: 0xf97316 }), exVestMats, null, false, true),
       makeInstanced(new THREE.BoxGeometry(0.28, 0.30, 0.28), new THREE.MeshLambertMaterial({ color: 0xf1c27d }), exHeadMats, null, false, true),
       makeInstanced(new THREE.CylinderGeometry(0.58, 0.58, 1.15, 8), new THREE.MeshLambertMaterial({ color: 0xd4a942 }), exBaleMats, null, false, true),
-      makeInstanced(new THREE.BoxGeometry(2.1, 1.9, 4.6), new THREE.MeshLambertMaterial({ color: 0xf4f6f8 }), exVanMats, null, true, true),
-      makeInstanced(new THREE.BoxGeometry(1.85, 1.35, 4.1), new THREE.MeshLambertMaterial({ color: 0x3b4859 }), exSpecCarMats, null, true, true)
+      makeInstanced(new THREE.BoxGeometry(2.1, 1.9, 4.6), new THREE.MeshLambertMaterial({ color: 0xf4f6f8 }), exVanMats, null, false, true),
+      makeInstanced(new THREE.BoxGeometry(1.85, 1.35, 4.1), new THREE.MeshLambertMaterial({ color: 0x3b4859 }), exSpecCarMats, null, false, true)
     ];
     for (var ei = 0; ei < exInsts.length; ei++) { if (exInsts[ei]) group.add(exInsts[ei]); }
 
@@ -1515,13 +1604,14 @@
       }
     }
 
-    function buildCrowdLayer(list, parentGrp, includeUmbrellas) {
+    function buildCrowdLayer(list, parentGrp, includeUmbrellas, initNight) {
       if (!list.length || !window.CMR.CrowdRig) return null;
       return window.CMR.CrowdRig.createInstancedCrowd(list, parentGrp, {
         includeUmbrellas: includeUmbrellas,
         umbCanopyMat: umbCanopyMat,
         umbPoleMat: umbPoleMat,
-        initStorm: isStormWeather(opts.defaultWeather || null)
+        initStorm: isStormWeather(opts.defaultWeather || null),
+        initNight: !!initNight
       });
     }
 
@@ -1539,17 +1629,21 @@
       spectators = thinCrowd(spectators);
       nightSpectators = thinCrowd(nightSpectators);
     }
-    var baseCrowdLayer = buildCrowdLayer(spectators, group, true);
+    for (var nsI = 0; nsI < nightSpectators.length; nsI++) {
+      nightSpectators[nsI].nightOnly = true;
+      spectators.push(nightSpectators[nsI]);
+    }
+    var currentStorm = isStormWeather(opts.defaultWeather || null);
+    var currentNight = isNightWeather(opts.defaultWeather || null);
+    var baseCrowdLayer = buildCrowdLayer(spectators, group, true, currentNight);
     var nightCrowdGroup = new THREE.Group();
-    nightCrowdGroup.name = "NightExtraCrowdHD";
+    nightCrowdGroup.name = "NightPhonesOverlayHD";
     group.add(nightCrowdGroup);
-    var nightCrowdLayer = buildCrowdLayer(nightSpectators, nightCrowdGroup, false);
 
     // Pantallas de celulares y linternas brillando entre la multitud nocturna (1 solo Points draw call!)
     var phonePos = [], phoneCol = [];
-    var allForPhones = spectators.concat(nightSpectators);
-    for (var pi0 = 0; pi0 < allForPhones.length; pi0++) {
-      var spP = allForPhones[pi0];
+    for (var pi0 = 0; pi0 < spectators.length; pi0++) {
+      var spP = spectators[pi0];
       if (!spP.hasPhone) continue;
       phonePos.push(spP.x + Math.sin(spP.yaw) * 0.25, spP.y + 1.48 * spP.scale, spP.z + Math.cos(spP.yaw) * 0.25);
       var warmP = (pi0 % 3 === 0);
@@ -1564,24 +1658,29 @@
       phG.addColorStop(0.45, "rgba(255,245,225,0.55)");
       phG.addColorStop(1, "rgba(255,245,225,0.0)");
       phCtx.fillStyle = phG; phCtx.fillRect(0, 0, 32, 32);
+      var phTex = new THREE.CanvasTexture(phC);
+      phTex.userData = { keepShared: true };
       var phGeo = new THREE.BufferGeometry();
       phGeo.setAttribute("position", new THREE.Float32BufferAttribute(phonePos, 3));
       phGeo.setAttribute("color", new THREE.Float32BufferAttribute(phoneCol, 3));
       nightPhonesPoints = new THREE.Points(phGeo, new THREE.PointsMaterial({
-        map: new THREE.CanvasTexture(phC), size: 1.15, vertexColors: true,
+        map: phTex, size: 1.15, vertexColors: true,
         transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
       }));
       nightCrowdGroup.add(nightPhonesPoints);
     }
 
-    var currentStorm = isStormWeather(opts.defaultWeather || null);
-    var currentNight = isNightWeather(opts.defaultWeather || null);
     function applyWeatherVis(isStorm, isNight) {
       currentStorm = !!isStorm;
       currentNight = !!isNight;
-      if (baseCrowdLayer && baseCrowdLayer.umbCanopyInst) {
+      if (window.CMR.CrowdRig && window.CMR.CrowdRig.setStormVisible) {
+        window.CMR.CrowdRig.setStormVisible(baseCrowdLayer, currentStorm);
+      } else if (baseCrowdLayer && baseCrowdLayer.umbCanopyInst) {
         baseCrowdLayer.umbCanopyInst.visible = currentStorm;
         baseCrowdLayer.umbPoleInst.visible   = currentStorm;
+      }
+      if (window.CMR.CrowdRig && window.CMR.CrowdRig.setNightMode) {
+        window.CMR.CrowdRig.setNightMode(baseCrowdLayer, currentNight);
       }
       nightCrowdGroup.visible = currentNight;
     }
@@ -1618,13 +1717,17 @@
       if (stormChanged || nt !== currentNight) {
         applyWeatherVis(st, nt);
         if (stormChanged && baseCrowdLayer) {
-          for (var k = 0; k < baseCrowdLayer.list.length; k++) {
-            writeLayerSpectator(baseCrowdLayer, k, baseCrowdLayer.list[k], 0, 0, baseCrowdLayer.list[k].yaw, currentStorm);
-          }
-          baseCrowdLayer.armRInst.instanceMatrix.needsUpdate = true;
-          if (baseCrowdLayer.umbCanopyInst && baseCrowdLayer.umbPoleInst) {
-            baseCrowdLayer.umbCanopyInst.instanceMatrix.needsUpdate = true;
-            baseCrowdLayer.umbPoleInst.instanceMatrix.needsUpdate = true;
+          if (window.CMR.CrowdRig && window.CMR.CrowdRig.refreshStormPose) {
+            window.CMR.CrowdRig.refreshStormPose(baseCrowdLayer, currentStorm);
+          } else {
+            for (var k = 0; k < baseCrowdLayer.list.length; k++) {
+              writeLayerSpectator(baseCrowdLayer, k, baseCrowdLayer.list[k], 0, 0, baseCrowdLayer.list[k].yaw, currentStorm);
+            }
+            baseCrowdLayer.armRInst.instanceMatrix.needsUpdate = true;
+            if (baseCrowdLayer.umbCanopyInst && baseCrowdLayer.umbPoleInst) {
+              baseCrowdLayer.umbCanopyInst.instanceMatrix.needsUpdate = true;
+              baseCrowdLayer.umbPoleInst.instanceMatrix.needsUpdate = true;
+            }
           }
         }
       }
@@ -1669,6 +1772,10 @@
       }
 
       if (phys) {
+        propCullTick++;
+        if (propCullChunks.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks && propCullTick % 3 === 0) {
+          window.CMR.SpatialChunks.cullChunks(propCullChunks, phys);
+        }
         var px = phys.pos.x, pz = phys.pos.z;
         var cRightX = -Math.cos(phys.heading || 0), cRightZ = Math.sin(phys.heading || 0);
         frameCrowdScore = 0; frameCrowdPanAcc = 0; frameCrowdWeight = 0;
@@ -1676,9 +1783,6 @@
         var vzCar = (phys.vel && phys.vel.z) ? phys.vel.z : 0;
         var carSpd = phys.speedMs || Math.hypot(vxCar, vzCar);
         animateCrowdLayer(baseCrowdLayer, dt, px, pz, vxCar, vzCar, carSpd, cRightX, cRightZ, currentStorm);
-        if (currentNight) {
-          animateCrowdLayer(nightCrowdLayer, dt, px, pz, vxCar, vzCar, carSpd, cRightX, cRightZ, false);
-        }
         if (frameCrowdScore > 0.03 && window.CMR.SoundEngine && window.CMR.SoundEngine.reportCrowdProximity) {
           var normCrowd = Math.min(1.0, frameCrowdScore / 2.8);
           var avgPan = frameCrowdWeight > 0.001 ? (frameCrowdPanAcc / frameCrowdWeight) : 0.0;
@@ -1690,6 +1794,14 @@
     var ctrl = {
       update: update,
       setWeather: setWeather,
+      cullForCamera: function (cam) {
+        if (propCullChunks.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks) {
+          window.CMR.SpatialChunks.cullChunks(propCullChunks, null, cam);
+        }
+        if (baseCrowdLayer && window.CMR.CrowdRig && window.CMR.CrowdRig.cullForCamera) {
+          window.CMR.CrowdRig.cullForCamera(baseCrowdLayer, cam);
+        }
+      },
       stats: { spectators: spectators.length, cabins: cabinWallMats.length, flags: animatedFlags.length }
     };
     activePropsInstance = ctrl;

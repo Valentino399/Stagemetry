@@ -647,8 +647,10 @@
   function updateFollow(camera, dt) {
     if (dt) waterTime += dt;
     if (horizonGroup && camera) {
-      // Sigue la cámara en XZ -> horizonte 360° infinito sin salirse nunca del perímetro!
+      var targetHorR = Math.max(320, (camera.far || 840) * 0.94);
+      var hScale = targetHorR / 1120.0;
       horizonGroup.position.set(camera.position.x, camera.position.y * 0.25 - 10.0, camera.position.z);
+      horizonGroup.scale.set(hScale, Math.max(0.55, hScale), hScale);
     }
     for (var i = 0; i < activeWaterMaterials.length; i++) {
       activeWaterMaterials[i].uniforms.uTime.value = waterTime;

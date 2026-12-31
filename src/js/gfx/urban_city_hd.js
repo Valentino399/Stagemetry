@@ -156,12 +156,14 @@
     }
 
     var albTex = new THREE.CanvasTexture(cAlb);
+    if (albTex) { albTex.userData = albTex.userData || {}; albTex.userData.keepShared = true; }
     albTex.encoding = THREE.sRGBEncoding;
     albTex.wrapS = THREE.RepeatWrapping;
     albTex.wrapT = THREE.ClampToEdgeWrapping;
     albTex.anisotropy = 4;
 
     var emTex = new THREE.CanvasTexture(cEm);
+    if (emTex) { emTex.userData = emTex.userData || {}; emTex.userData.keepShared = true; }
     emTex.encoding = THREE.sRGBEncoding;
     emTex.wrapS = THREE.RepeatWrapping;
     emTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -188,6 +190,7 @@
       ctx.fillRect(rx, ry, 2, 2);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 1);
@@ -206,13 +209,20 @@
     g.addColorStop(1.0, "rgba(255,195,110,0.0)");
     ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.encoding = THREE.sRGBEncoding;
     texCache.lampHalo = tex;
     return tex;
   }
 
+  var _urbanCullList = [];
   function makeInst(geo, mat, mats, cols, recvSh) {
     if (!mats || !mats.length) return null;
+    if (window.CMR.SpatialChunks && window.CMR.SpatialChunks.chunkInstanced) {
+      return window.CMR.SpatialChunks.chunkInstanced(geo, mat, mats, cols, {
+        chunkSize: 340, receiveShadow: !!recvSh, castShadow: false, category: "scenery", cullList: _urbanCullList
+      });
+    }
     var inst = new THREE.InstancedMesh(geo, mat, mats.length);
     var cTmp = cols ? new THREE.Color() : null;
     for (var i = 0; i < mats.length; i++) {
@@ -232,6 +242,8 @@
 
   function populateUrbanCity(group, pts, totalLength, country, roadHW, getElevationAt, isClearOfRoad, colWorld, rand, opts) {
     opts = opts || {};
+    _urbanCullList = [];
+    var cullList = _urbanCullList;
     var stageDef = opts.stageDef || {};
     if (!stageDef.urban) return null;
 
@@ -483,6 +495,7 @@
             dummy.position.set(gcx - nd.right.x * side * 0.15, gFy + 1.12, gcz - nd.right.z * side * 0.15);
             dummy.updateMatrix();
             parkCarCabMats.push(dummy.matrix.clone());
+            if (colWorld) colWorld.addCircle(gcx, gcz, 1.55, "vehicle");
           }
         }
 
@@ -771,8 +784,17 @@
     }
     setWeather(opts.defaultWeather || "day");
 
+    var urbanCullTick = 0;
     return {
       setWeather: setWeather,
+      update: function (dt, phys) {
+        if (!cullList.length || !window.CMR.SpatialChunks) return;
+        urbanCullTick++;
+        if ((urbanCullTick % 3) === 0) window.CMR.SpatialChunks.cullChunks(cullList, phys);
+      },
+      cullForCamera: function (cam) {
+        if (cullList.length && window.CMR.SpatialChunks) window.CMR.SpatialChunks.cullChunks(cullList, null, cam);
+      },
       stats: { buildings: placedBldgs.length, lamps: lampPoleMats.length, parkedCars: parkCarBodyMats.length }
     };
   }

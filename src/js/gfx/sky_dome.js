@@ -343,6 +343,7 @@
     var tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.userData = { keepShared: true };
     skyCache[cacheKey] = tex;
     return tex;
   }
@@ -357,6 +358,7 @@
         pmremGen.compileEquirectangularShader();
       }
       var envRT = pmremGen.fromEquirectangular(tex);
+      if (envRT.texture) envRT.texture.userData = { keepShared: true };
       envCache[envKey] = envRT.texture;
       return envCache[envKey];
     } catch (e) {
@@ -578,19 +580,24 @@
     var stepDt = (dt !== undefined) ? dt : 0.016;
     driftAccum += stepDt;
 
+    var targetSkyR = Math.max(320, (camera.far || 840) * 0.94);
+    var skyScale = targetSkyR / 1120.0;
     if (skyMesh) {
       skyMesh.position.copy(camera.position);
+      skyMesh.scale.setScalar(skyScale);
       // Mantener skyMesh fijo en Y para que el disco del sol/luna coincida exactamente con las sombras dinámicas
       skyMesh.rotation.y = 0;
     }
     if (starField && starField.visible) {
       starField.position.copy(camera.position);
+      starField.scale.setScalar(skyScale);
       starField.rotation.y = driftAccum * 0.0012;
       if (starMat) starMat.uniforms.uTime.value = driftAccum;
 
       // Estrella fugaz esporádica en noches despejadas (cada 8–15s)
       if (shootLine && (currentPresetId === "night" || currentPresetId === "night_snowy") && stepDt > 0) {
         shootLine.position.copy(camera.position);
+        shootLine.scale.setScalar(skyScale);
         if (!shootState.active) {
           shootState.timer -= stepDt;
           if (shootState.timer <= 0) {
@@ -637,6 +644,7 @@
       var windX = driftAccum * 5.2;
       var windZ = driftAccum * 1.9;
       cloudsInst.position.set(camera.position.x, camera.position.y * 0.25, camera.position.z);
+      cloudsInst.scale.setScalar(skyScale < 0.85 ? Math.min(1.0, skyScale * 1.12) : 1.0);
       // Actualizar desplazamiento wrap suave cada 4 frames para 0 costo CPU
       if (stepDt > 0 && ((Math.floor(driftAccum * 60) % 3) === 0)) {
         var span = 1360;
@@ -660,7 +668,7 @@
     apply: apply,
     updateFollow: updateFollow,
     getEnvMap: function () { return currentEnvMap; },
-    getSunDirection: function () { return currentSunDir.clone(); },
+    getSunDirection: function (target) { return target ? target.copy(currentSunDir) : currentSunDir; },
     setPlace: function (placeId) { currentPlaceId = placeId || null; },
     getPreset: function (id) { return SKY_PRESETS[id] || SKY_PRESETS.day; }
   };

@@ -14,11 +14,17 @@
   var rainLines = null;
   var snowPoints = null;
   var isMobWeather = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
-  var rainCount = isMobWeather ? 900 : 1500;
-  var snowCount = isMobWeather ? 720 : 1200;
-  var boxRadius = 44;
-  var boxHeight = 28;
+  var MAX_RAIN = 1300;
+  var MAX_SNOW = 1000;
+  var boxW = 44.0, boxH = 18.0, boxD = 44.0;
+  var rainMat = null, snowMat = null;
   var windPhase = 0;
+  var precipTime = 0;
+  var driftX = 0, driftZ = 0;
+  var _tunOut = [
+    { active: false, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, halfW: 8.0, ceilH: 8.0 },
+    { active: false, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, halfW: 8.0, ceilH: 8.0 }
+  ];
   var tunnelDimFactor = 0.0;
   var baseSunInt = 2.15;
   var baseHemiInt = 0.44;
@@ -136,39 +142,229 @@
     return new THREE.CanvasTexture(c);
   }
 
+  function getActiveRainCount() {
+    var b = (window.CMR.Perf && window.CMR.Perf.budget) ? window.CMR.Perf.budget("rainMax") : 1000;
+    return Math.max(120, Math.min(MAX_RAIN, b || (isMobWeather ? 500 : 1000)));
+  }
+  function getActiveSnowCount() {
+    var b = (window.CMR.Perf && window.CMR.Perf.budget) ? window.CMR.Perf.budget("snowMax") : 800;
+    return Math.max(100, Math.min(MAX_SNOW, b || (isMobWeather ? 420 : 800)));
+  }
+
+  var TUNNEL_CLIP_GLSL = [
+    "float insideTunnelSeg(vec3 p, vec3 a, vec3 b, float halfW, float ceilH) {",
+    "  vec2 ab = b.xz - a.xz;",
+    "  float len2 = max(dot(ab, ab), 0.0001);",
+    "  float t = clamp(dot(p.xz - a.xz, ab) / len2, 0.0, 1.0);",
+    "  vec3 q = mix(a, b, t);",
+    "  float dxz = length(p.xz - q.xz);",
+    "  return (dxz < halfW && p.y < q.y + ceilH && p.y > q.y - 3.0) ? 1.0 : 0.0;",
+    "}"
+  ].join("\n");
+
+  function syncTunnelUniforms(mat, x, z, trk) {
+    if (!mat) return;
+    var u = mat.uniforms;
+    var n = 0;
+    if (trk && typeof trk.getNearestTunnelSegments === "function") {
+      n = trk.getNearestTunnelSegments(x, z, 65.0, _tunOut);
+    }
+    var s0 = (n > 0 && _tunOut[0].active) ? _tunOut[0] : null;
+    var s1 = (n > 1 && _tunOut[1].active) ? _tunOut[1] : null;
+    if (s0) {
+      u.uTunA0.value.set(s0.ax, s0.ay, s0.az);
+      u.uTunB0.value.set(s0.bx, s0.by, s0.bz);
+      u.uTunParams0.value.set(s0.halfW, s0.ceilH, 1.0);
+    } else {
+      u.uTunParams0.value.set(0.0, 0.0, 0.0);
+    }
+    if (s1) {
+      u.uTunA1.value.set(s1.ax, s1.ay, s1.az);
+      u.uTunB1.value.set(s1.bx, s1.by, s1.bz);
+      u.uTunParams1.value.set(s1.halfW, s1.ceilH, 1.0);
+    } else {
+      u.uTunParams1.value.set(0.0, 0.0, 0.0);
+    }
+  }
+
+  function makeSharedPrecipUniforms() {
+    return {
+      uCamPos: { value: new THREE.Vector3() },
+      uCarPos: { value: new THREE.Vector3() },
+      uBoxSize: { value: new THREE.Vector3(boxW, boxH, boxD) },
+      uTime: { value: 0.0 },
+      uFallSpeed: { value: 54.0 },
+      uDrift: { value: new THREE.Vector2(0.0, 0.0) },
+      uStreak: { value: new THREE.Vector3(0.09, -1.45, 0.09) },
+      uColor: { value: new THREE.Color(0xd0e4f8) },
+      uOpacity: { value: 0.44 },
+      uTunA0: { value: new THREE.Vector3() },
+      uTunB0: { value: new THREE.Vector3() },
+      uTunParams0: { value: new THREE.Vector3(0.0, 0.0, 0.0) },
+      uTunA1: { value: new THREE.Vector3() },
+      uTunB1: { value: new THREE.Vector3() },
+      uTunParams1: { value: new THREE.Vector3(0.0, 0.0, 0.0) }
+    };
+  }
+
   function buildPrecipitation(scene) {
     precipGroup = new THREE.Group();
     precipGroup.name = "WeatherPrecipitationHD";
 
-    var rainPos = new Float32Array(rainCount * 6);
-    for (var i = 0; i < rainCount; i++) {
-      var x = (Math.random() - 0.5) * boxRadius * 2;
-      var y = Math.random() * boxHeight;
-      var z = (Math.random() - 0.5) * boxRadius * 2;
-      var idx = i * 6;
-      rainPos[idx] = x; rainPos[idx + 1] = y; rainPos[idx + 2] = z;
-      rainPos[idx + 3] = x + 0.08; rainPos[idx + 4] = y - 1.0; rainPos[idx + 5] = z + 0.08;
+    // Volumen GPU wrap-around para lluvia (LineSegments sin updates CPU por frame!)
+    var rainPos = new Float32Array(MAX_RAIN * 6);
+    var rainEnd = new Float32Array(MAX_RAIN * 2);
+    var rainSpd = new Float32Array(MAX_RAIN * 2);
+    for (var i = 0; i < MAX_RAIN; i++) {
+      var rx = Math.random();
+      var ry = Math.random();
+      var rz = Math.random();
+      var rs = 0.85 + Math.random() * 0.35;
+      var i6 = i * 6;
+      rainPos[i6] = rx; rainPos[i6 + 1] = ry; rainPos[i6 + 2] = rz;
+      rainPos[i6 + 3] = rx; rainPos[i6 + 4] = ry; rainPos[i6 + 5] = rz;
+      rainEnd[i * 2] = 0.0;
+      rainEnd[i * 2 + 1] = 1.0;
+      rainSpd[i * 2] = rs;
+      rainSpd[i * 2 + 1] = rs;
     }
     var rGeo = new THREE.BufferGeometry();
     rGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
-    rainLines = new THREE.LineSegments(rGeo, new THREE.LineBasicMaterial({
-      color: 0xd0e4f8, transparent: true, opacity: 0.44, depthWrite: false
-    }));
+    rGeo.setAttribute("aEnd", new THREE.BufferAttribute(rainEnd, 1));
+    rGeo.setAttribute("aSpeed", new THREE.BufferAttribute(rainSpd, 1));
+    rGeo.setDrawRange(0, getActiveRainCount() * 2);
+    rainMat = new THREE.ShaderMaterial({
+      uniforms: makeSharedPrecipUniforms(),
+      vertexShader: [
+        "attribute float aEnd;",
+        "attribute float aSpeed;",
+        "uniform vec3 uCamPos;",
+        "uniform vec3 uCarPos;",
+        "uniform vec3 uBoxSize;",
+        "uniform float uTime;",
+        "uniform float uFallSpeed;",
+        "uniform vec2 uDrift;",
+        "uniform vec3 uStreak;",
+        "uniform vec3 uTunA0; uniform vec3 uTunB0; uniform vec3 uTunParams0;",
+        "uniform vec3 uTunA1; uniform vec3 uTunB1; uniform vec3 uTunParams1;",
+        "varying float vClip;",
+        TUNNEL_CLIP_GLSL,
+        "void main() {",
+        "  vec3 f = vec3(",
+        "    fract(position.x + uDrift.x / uBoxSize.x),",
+        "    fract(position.y - (uTime * uFallSpeed * aSpeed) / uBoxSize.y),",
+        "    fract(position.z + uDrift.y / uBoxSize.z)",
+        "  );",
+        "  vec3 wp = uCamPos + vec3((f.x - 0.5) * uBoxSize.x, f.y * uBoxSize.y - 5.0, (f.z - 0.5) * uBoxSize.z);",
+        "  vec2 dCar = wp.xz - uCarPos.xz;",
+        "  float dCar2 = dot(dCar, dCar);",
+        "  if (dCar2 < 3.61 && wp.y < uCarPos.y + 3.2 && wp.y > uCarPos.y - 1.5) {",
+        "    float inv = 1.92 / max(sqrt(dCar2), 0.05);",
+        "    wp.xz = uCarPos.xz + (dCar2 > 0.001 ? dCar * inv : vec2(1.92, 0.0));",
+        "  }",
+        "  wp += uStreak * aEnd;",
+        "  float clipT = 0.0;",
+        "  if (uTunParams0.z > 0.5) clipT = max(clipT, insideTunnelSeg(wp, uTunA0, uTunB0, uTunParams0.x, uTunParams0.y));",
+        "  if (uTunParams1.z > 0.5) clipT = max(clipT, insideTunnelSeg(wp, uTunA1, uTunB1, uTunParams1.x, uTunParams1.y));",
+        "  vClip = clipT;",
+        "  gl_Position = (clipT > 0.5) ? vec4(2.0, 2.0, 2.0, 1.0) : (projectionMatrix * viewMatrix * vec4(wp, 1.0));",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform vec3 uColor;",
+        "uniform float uOpacity;",
+        "varying float vClip;",
+        "void main() {",
+        "  if (vClip > 0.5) discard;",
+        "  gl_FragColor = vec4(uColor, uOpacity);",
+        "}"
+      ].join("\n"),
+      transparent: true,
+      depthWrite: false
+    });
+    rainLines = new THREE.LineSegments(rGeo, rainMat);
     rainLines.visible = false;
     rainLines.frustumCulled = false;
     precipGroup.add(rainLines);
 
-    var snowPos = new Float32Array(snowCount * 3);
-    for (var j = 0; j < snowCount; j++) {
-      snowPos[j * 3]     = (Math.random() - 0.5) * boxRadius * 2;
-      snowPos[j * 3 + 1] = Math.random() * boxHeight;
-      snowPos[j * 3 + 2] = (Math.random() - 0.5) * boxRadius * 2;
+    // Volumen GPU wrap-around para nieve (Points con aleteo sinusoidal y oclusión en túneles!)
+    var snowPos = new Float32Array(MAX_SNOW * 3);
+    var snowSpd = new Float32Array(MAX_SNOW);
+    var snowPhase = new Float32Array(MAX_SNOW);
+    for (var j = 0; j < MAX_SNOW; j++) {
+      snowPos[j * 3]     = Math.random();
+      snowPos[j * 3 + 1] = Math.random();
+      snowPos[j * 3 + 2] = Math.random();
+      snowSpd[j]         = 0.72 + Math.random() * 0.55;
+      snowPhase[j]       = Math.random() * 6.28318;
     }
     var sGeo = new THREE.BufferGeometry();
     sGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
-    snowPoints = new THREE.Points(sGeo, new THREE.PointsMaterial({
-      color: 0xffffff, map: makeSnowSprite(), size: 0.42, transparent: true, opacity: 0.88, depthWrite: false
-    }));
+    sGeo.setAttribute("aSpeed", new THREE.BufferAttribute(snowSpd, 1));
+    sGeo.setAttribute("aPhase", new THREE.BufferAttribute(snowPhase, 1));
+    sGeo.setDrawRange(0, getActiveSnowCount());
+    var sUniforms = makeSharedPrecipUniforms();
+    sUniforms.uMap = { value: makeSnowSprite() };
+    sUniforms.uSize = { value: 0.42 };
+    sUniforms.uScale = { value: Math.max(220.0, (window.innerHeight || 720) * 0.55) };
+    sUniforms.uColor.value.setHex(0xffffff);
+    sUniforms.uOpacity.value = 0.86;
+    snowMat = new THREE.ShaderMaterial({
+      uniforms: sUniforms,
+      vertexShader: [
+        "attribute float aSpeed;",
+        "attribute float aPhase;",
+        "uniform vec3 uCamPos;",
+        "uniform vec3 uCarPos;",
+        "uniform vec3 uBoxSize;",
+        "uniform float uTime;",
+        "uniform float uFallSpeed;",
+        "uniform vec2 uDrift;",
+        "uniform float uSize;",
+        "uniform float uScale;",
+        "uniform vec3 uTunA0; uniform vec3 uTunB0; uniform vec3 uTunParams0;",
+        "uniform vec3 uTunA1; uniform vec3 uTunB1; uniform vec3 uTunParams1;",
+        "varying float vClip;",
+        TUNNEL_CLIP_GLSL,
+        "void main() {",
+        "  vec3 f = vec3(",
+        "    fract(position.x + (uDrift.x + sin(uTime * 1.4 + aPhase) * 1.35) / uBoxSize.x),",
+        "    fract(position.y - (uTime * uFallSpeed * aSpeed) / uBoxSize.y),",
+        "    fract(position.z + (uDrift.y + cos(uTime * 1.15 + aPhase * 0.82) * 1.15) / uBoxSize.z)",
+        "  );",
+        "  vec3 wp = uCamPos + vec3((f.x - 0.5) * uBoxSize.x, f.y * uBoxSize.y - 5.0, (f.z - 0.5) * uBoxSize.z);",
+        "  vec2 dCar = wp.xz - uCarPos.xz;",
+        "  float dCar2 = dot(dCar, dCar);",
+        "  if (dCar2 < 3.61 && wp.y < uCarPos.y + 3.2 && wp.y > uCarPos.y - 1.5) {",
+        "    float inv = 1.92 / max(sqrt(dCar2), 0.05);",
+        "    wp.xz = uCarPos.xz + (dCar2 > 0.001 ? dCar * inv : vec2(1.92, 0.0));",
+        "  }",
+        "  float clipT = 0.0;",
+        "  if (uTunParams0.z > 0.5) clipT = max(clipT, insideTunnelSeg(wp, uTunA0, uTunB0, uTunParams0.x, uTunParams0.y));",
+        "  if (uTunParams1.z > 0.5) clipT = max(clipT, insideTunnelSeg(wp, uTunA1, uTunB1, uTunParams1.x, uTunParams1.y));",
+        "  vClip = clipT;",
+        "  vec4 mv = viewMatrix * vec4(wp, 1.0);",
+        "  gl_PointSize = clamp((uSize * uScale) / max(1.0, -mv.z), 1.5, 24.0) * (1.0 - clipT);",
+        "  gl_Position = (clipT > 0.5) ? vec4(2.0, 2.0, 2.0, 1.0) : (projectionMatrix * mv);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform sampler2D uMap;",
+        "uniform vec3 uColor;",
+        "uniform float uOpacity;",
+        "varying float vClip;",
+        "void main() {",
+        "  if (vClip > 0.5) discard;",
+        "  vec4 t = texture2D(uMap, gl_PointCoord);",
+        "  float a = t.a * uOpacity;",
+        "  if (a < 0.02) discard;",
+        "  gl_FragColor = vec4(t.rgb * uColor, a);",
+        "}"
+      ].join("\n"),
+      transparent: true,
+      depthWrite: false
+    });
+    snowPoints = new THREE.Points(sGeo, snowMat);
     snowPoints.visible = false;
     snowPoints.frustumCulled = false;
     precipGroup.add(snowPoints);
@@ -215,19 +411,25 @@
     }
     if (window.CMR.SkyDome && window.CMR.SkyDome.setPlace) window.CMR.SkyDome.setPlace(placeId);
 
-    // v5.39 — Si el radio de dibujado es corto (ej. BAJO/MEDIO en móvil), reforzar suavemente la niebla
-    // para que los chunks lejanos de terreno se fundan en la bruma antes de ocultarse (sin cortes rectos!)
+    // v6.2.39 — Compensación automática de niebla en noche/precipitación y pisos por perfil
     var effFogDens = hd.fogDensity;
-    if (window.CMR.VisualFX && window.CMR.VisualFX.getCullRadius) {
-      var curCullR = window.CMR.VisualFX.getCullRadius();
-      var isMobF = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
-      if (isMobF && curCullR <= 560) {
-        var minFog = (curCullR <= 440) ? 0.0033 : 0.0024;
-        if (effFogDens < minFog) effFogDens = minFog;
-      }
+    var isNFog = (w.time === "night");
+    var hasPrecipFog = (w.precip !== "none");
+    if (isNFog && hasPrecipFog) effFogDens *= 1.22;
+    else if (hasPrecipFog) effFogDens *= 1.16;
+    else if (isNFog) effFogDens *= 1.14;
+    var qIdF = (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : "HIGH";
+    if (qIdF === "LOW" && effFogDens < 0.0034) effFogDens = 0.0034;
+    else if (qIdF === "MEDIUM" && effFogDens < 0.0028) effFogDens = 0.0028;
+
+    if (ctxRef.scene.background && ctxRef.scene.background.isColor) ctxRef.scene.background.setHex(hd.fogColor);
+    else ctxRef.scene.background = new THREE.Color(hd.fogColor);
+    if (ctxRef.scene.fog && ctxRef.scene.fog.isFogExp2) {
+      ctxRef.scene.fog.color.setHex(hd.fogColor);
+      ctxRef.scene.fog.density = effFogDens;
+    } else {
+      ctxRef.scene.fog = new THREE.FogExp2(hd.fogColor, effFogDens);
     }
-    ctxRef.scene.background = new THREE.Color(hd.fogColor);
-    ctxRef.scene.fog = new THREE.FogExp2(hd.fogColor, effFogDens);
     // HorizonWorld se sincroniza en visual_fx.js (weather:changed) justo después de SkyDome.apply para usar sunDir fresco
 
     baseSunInt = hd.sunIntensity;
@@ -252,7 +454,7 @@
       var isCircW = !!(stDef && (stDef.isCircuit || stDef.closed));
       var isSplitNowW = !!(ctxRef.isSplitScreen && ctxRef.isSplitScreen());
       var shLvlW = (window.CMR.VisualFX && window.CMR.VisualFX.getShadowLevel) ? window.CMR.VisualFX.getShadowLevel() : "MEDIUM";
-      var wantAutoSh = !(isMobW || isSplitNowW || (w.time === "night" && isCircW && shLvlW === "LOW"));
+      var wantAutoSh = !(isMobW || isSplitNowW || w.time === "night");
       if (ctxRef.renderer.shadowMap.autoUpdate !== wantAutoSh) {
         ctxRef.renderer.shadowMap.autoUpdate = wantAutoSh;
         ctxRef.renderer.shadowMap.needsUpdate = true;
@@ -261,16 +463,21 @@
 
     activeWantRain = (w.precip === "rain");
     activeWantSnow = (w.precip === "snow");
-    if (rainLines) {
+    if (rainLines && rainMat) {
       rainLines.visible = activeWantRain;
-      rainLines.material.opacity = (w.intensity >= 2) ? 0.68 : 0.44;
-      rainLines.material.color.setHex(w.time === "night" ? 0x9cb8d8 : 0xd0e4f8);
+      rainLines.geometry.setDrawRange(0, getActiveRainCount() * 2);
+      rainMat.uniforms.uOpacity.value = (w.intensity >= 2) ? 0.68 : 0.44;
+      rainMat.uniforms.uColor.value.setHex(w.time === "night" ? 0x9cb8d8 : 0xd0e4f8);
+      rainMat.uniforms.uFallSpeed.value = (w.intensity >= 2) ? 74.0 : 52.0;
     }
-    if (snowPoints) {
+    if (snowPoints && snowMat) {
       snowPoints.visible = activeWantSnow;
-      snowPoints.material.size = (w.intensity >= 2) ? 0.56 : 0.42;
-      snowPoints.material.opacity = (w.intensity >= 2) ? 0.96 : 0.86;
-      snowPoints.material.color.setHex(w.time === "night" ? 0xb8cce2 : 0xffffff);
+      snowPoints.geometry.setDrawRange(0, getActiveSnowCount());
+      snowMat.uniforms.uSize.value = (w.intensity >= 2) ? 0.56 : 0.42;
+      snowMat.uniforms.uOpacity.value = (w.intensity >= 2) ? 0.96 : 0.86;
+      snowMat.uniforms.uColor.value.setHex(w.time === "night" ? 0xb8cce2 : 0xffffff);
+      snowMat.uniforms.uFallSpeed.value = (w.intensity >= 2) ? 9.0 : 4.8;
+      snowMat.uniforms.uScale.value = Math.max(220.0, (window.innerHeight || 720) * 0.55);
     }
     lightningFlash = 0.0;
     lightningTimer = 3.5 + Math.random() * 5.0;
@@ -316,19 +523,31 @@
 
   function syncForCamera(cam) {
     if (!precipGroup || !cam || (!activeWantRain && !activeWantSnow)) return;
-    precipGroup.position.set(cam.position.x, cam.position.y - 3.5, cam.position.z);
     var trk = ctxRef ? ctxRef.track : null;
     var inT = !!(trk && typeof trk.isPointInTunnel === "function" && trk.isPointInTunnel(cam.position.x, cam.position.z, 0.005));
-    if (rainLines) rainLines.visible = activeWantRain && !inT;
-    if (snowPoints) snowPoints.visible = activeWantSnow && !inT;
+    if (rainLines && rainMat) {
+      rainLines.visible = activeWantRain && !inT;
+      if (rainLines.visible) {
+        rainMat.uniforms.uCamPos.value.copy(cam.position);
+        syncTunnelUniforms(rainMat, cam.position.x, cam.position.z, trk);
+      }
+    }
+    if (snowPoints && snowMat) {
+      snowPoints.visible = activeWantSnow && !inT;
+      if (snowPoints.visible) {
+        snowMat.uniforms.uCamPos.value.copy(cam.position);
+        snowMat.uniforms.uScale.value = Math.max(220.0, (window.innerHeight || 720) * 0.55);
+        syncTunnelUniforms(snowMat, cam.position.x, cam.position.z, trk);
+      }
+    }
   }
 
   function onFrame(payload) {
     if (!precipGroup || !payload) return;
-    var isSplitW = !!(window.CMR.SplitScreen && window.CMR.SplitScreen.isActive && window.CMR.SplitScreen.isActive());
     var dt = Math.min(0.06, payload.dt || 0.016);
     var phys = payload.physics;
     windPhase += dt;
+    precipTime += dt;
 
     var curW = lastResolvedWeather || (window.CMR.StageData ? window.CMR.StageData.getWeather(currentWeatherId, activeCountryId()) : null);
     var wantRain = !!(curW && curW.precip === "rain");
@@ -336,7 +555,7 @@
     var isHeavy = !!(curW && curW.intensity >= 2);
     var windM = (curW && curW.windMult) ? curW.windMult : 1.0;
 
-    // Relámpagos en tormenta fuerte
+    // Relámpagos en tormenta fuerte (solo vía sunLight/hemiLight/fog — cero luces extra!)
     var prevFlash = lightningFlash;
     if (curW && curW.lightning) {
       lightningTimer -= dt;
@@ -391,84 +610,36 @@
       }
     }
 
-    var baseX = phys.pos.x, baseY = phys.pos.y - 3.5, baseZ = phys.pos.z;
-    precipGroup.position.set(baseX, baseY, baseZ);
+    if (!wantRain && !wantSnow) return;
 
-    var cam2W = (isSplitW && ctxRef) ? ctxRef.camera2 : null;
-    var p2Outside = !!(cam2W && !(hasTunCheck && trk.isPointInTunnel(cam2W.position.x, cam2W.position.z, 0.005)));
-    if (insideTunnel && !p2Outside) return;
+    var fx = cam ? cam.position.x : phys.pos.x;
+    var fy = cam ? cam.position.y : (phys.pos.y + 1.5);
+    var fz = cam ? cam.position.z : phys.pos.z;
 
-    // Comprobar si estamos cerca de una boca de túnel (< 65m) para recortar gotas que caerían adentro!
-    var nearTunnelMouth = false;
-    if (hasTunCheck && typeof trk.isNearAnyTunnel === "function") {
-      nearTunnelMouth = trk.isNearAnyTunnel(phys.pos.x, phys.pos.z, 65.0);
-    }
-
-    var shouldSimRain = wantRain && (!insideTunnel || p2Outside);
-    var shouldSimSnow = wantSnow && (!insideTunnel || p2Outside);
-
-    if (rainLines && shouldSimRain) {
-      var arr = rainLines.geometry.attributes.position.array;
-      var fall = (isHeavy ? 78 : 54) * dt;
+    if (wantRain && rainLines && rainMat) {
       var windX = isHeavy ? (Math.sin(windPhase * 1.4) * 11.0 * dt) : 0;
-      var vx = -phys.vel.x * 0.45 * dt + windX;
-      var vz = -phys.vel.z * 0.45 * dt;
+      driftX += windX - phys.vel.x * 0.45 * dt;
+      driftZ += -phys.vel.z * 0.45 * dt;
       var dropLen = isHeavy ? 2.15 : 1.45;
-      var streakX = (isHeavy ? 0.28 : 0.09) - phys.vel.x * 0.018;
-      var streakZ = (isHeavy ? 0.18 : 0.09) - phys.vel.z * 0.018;
-      for (var i = 0; i < rainCount; i++) {
-        var idx = i * 6;
-        var y = arr[idx + 1] - fall;
-        var x = arr[idx] + vx;
-        var z = arr[idx + 2] + vz;
-        if (y < 0) {
-          y += boxHeight;
-          x = (Math.random() - 0.5) * boxRadius * 2;
-          z = (Math.random() - 0.5) * boxRadius * 2;
-        }
-        if (x > boxRadius) x -= boxRadius * 2; else if (x < -boxRadius) x += boxRadius * 2;
-        if (z > boxRadius) z -= boxRadius * 2; else if (z < -boxRadius) z += boxRadius * 2;
-        // Evitar que caigan gotas dentro de la cabina (vista 1ra persona limpia)
-        if (y < 5.6 && (x * x + z * z) < 2.25) {
-          x += (x >= 0 ? 2.4 : -2.4);
-        }
-        if (nearTunnelMouth && trk.isPointInTunnel(baseX + x, baseZ + z, 0.002)) {
-          arr[idx] = x; arr[idx + 1] = -999; arr[idx + 2] = z;
-          arr[idx + 3] = x; arr[idx + 4] = -999; arr[idx + 5] = z;
-        } else {
-          arr[idx] = x; arr[idx + 1] = y; arr[idx + 2] = z;
-          arr[idx + 3] = x + streakX;
-          arr[idx + 4] = y - dropLen;
-          arr[idx + 5] = z + streakZ;
-        }
-      }
-      rainLines.geometry.attributes.position.needsUpdate = true;
+      var uR = rainMat.uniforms;
+      uR.uCamPos.value.set(fx, fy, fz);
+      uR.uCarPos.value.set(phys.pos.x, phys.pos.y, phys.pos.z);
+      uR.uTime.value = precipTime;
+      uR.uDrift.value.set(driftX, driftZ);
+      uR.uStreak.value.set((isHeavy ? 0.28 : 0.09) - phys.vel.x * 0.018, -dropLen, (isHeavy ? 0.18 : 0.09) - phys.vel.z * 0.018);
+      if (rainLines.visible) syncTunnelUniforms(rainMat, fx, fz, trk);
     }
 
-    if (snowPoints && shouldSimSnow) {
-      var sArr = snowPoints.geometry.attributes.position.array;
-      var sFall = (isHeavy ? 9.5 : 5.0) * dt;
-      var dx = Math.sin(windPhase * (isHeavy ? 2.1 : 0.9)) * (2.1 * windM) * dt - phys.vel.x * 0.18 * dt;
-      var dz = Math.cos(windPhase * (isHeavy ? 1.7 : 0.7)) * (1.8 * windM) * dt - phys.vel.z * 0.18 * dt;
-      for (var j = 0; j < snowCount; j++) {
-        var jdx = j * 3;
-        var sy = sArr[jdx + 1] - sFall;
-        var sx = sArr[jdx] + dx;
-        var sz = sArr[jdx + 2] + dz;
-        if (sy < 0) {
-          sy += boxHeight;
-          sx = (Math.random() - 0.5) * boxRadius * 2;
-          sz = (Math.random() - 0.5) * boxRadius * 2;
-        }
-        if (sx > boxRadius) sx -= boxRadius * 2; else if (sx < -boxRadius) sx += boxRadius * 2;
-        if (sz > boxRadius) sz -= boxRadius * 2; else if (sz < -boxRadius) sz += boxRadius * 2;
-        if (nearTunnelMouth && trk.isPointInTunnel(baseX + sx, baseZ + sz, 0.002)) {
-          sArr[jdx] = sx; sArr[jdx + 1] = -999; sArr[jdx + 2] = sz;
-        } else {
-          sArr[jdx] = sx; sArr[jdx + 1] = sy; sArr[jdx + 2] = sz;
-        }
-      }
-      snowPoints.geometry.attributes.position.needsUpdate = true;
+    if (wantSnow && snowPoints && snowMat) {
+      driftX += Math.sin(windPhase * (isHeavy ? 2.1 : 0.9)) * (2.1 * windM) * dt - phys.vel.x * 0.18 * dt;
+      driftZ += Math.cos(windPhase * (isHeavy ? 1.7 : 0.7)) * (1.8 * windM) * dt - phys.vel.z * 0.18 * dt;
+      var uS = snowMat.uniforms;
+      uS.uCamPos.value.set(fx, fy, fz);
+      uS.uCarPos.value.set(phys.pos.x, phys.pos.y, phys.pos.z);
+      uS.uTime.value = precipTime;
+      uS.uDrift.value.set(driftX, driftZ);
+      uS.uScale.value = Math.max(220.0, (window.innerHeight || 720) * 0.55);
+      if (snowPoints.visible) syncTunnelUniforms(snowMat, fx, fz, trk);
     }
   }
 

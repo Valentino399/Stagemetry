@@ -221,54 +221,17 @@
     }
 
 
-    // 5. Reflejos/brillos dinámicos en las paredes del túnel (omitidos en celular: ahorra 2 PointLights globales en shaders!)
-    var isMobTunFx = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
-    var wallBounceL = null, wallBounceR = null;
-    if (!isMobTunFx) {
-      wallBounceL = new THREE.PointLight(0xffdfa8, 0.0, 18, 1.85);
-      wallBounceR = new THREE.PointLight(0xffdfa8, 0.0, 18, 1.85);
-      wallBounceL.position.set(0, -999, 0);
-      wallBounceR.position.set(0, -999, 0);
-      wallBounceL.userData.liteOff = true; wallBounceR.userData.liteOff = true;
-      group.add(wallBounceL, wallBounceR);
-    }
-
+    // v6.2.39: eliminadas wallBounceL/R PointLights para reducir costo global de iluminación en todos los shaders
     var animT = 0;
 
     function update(dt, phys, trackInfo) {
       if (!phys) return;
       animT += dt;
 
-      var inTun = !!(trackInfo && trackInfo.inTunnel);
-
       // 1. Girar ventiladores industriales
       for (var f = 0; f < fanActors.length; f++) {
         fanActors[f].rotor.rotation.z += fanActors[f].speed * dt;
       }
-
-      if (!wallBounceL || !wallBounceR) return;
-      // 2. Reflejos/brillos especulares en las paredes cuando el auto pasa con faros por el túnel
-      if (inTun && trackInfo.tunnelCenter && trackInfo.tunnelRight) {
-        var sinH = Math.sin(phys.heading), cosH = Math.cos(phys.heading);
-        var aheadX = phys.pos.x + sinH * 9.5;
-        var aheadZ = phys.pos.z + cosH * 9.5;
-        var rx = trackInfo.tunnelRight.x, rz = trackInfo.tunnelRight.z;
-        var wallOff = (trackInfo.tunnelHalfWidth || tunnelHW) - 0.85;
-        var yWall = trackInfo.elevation + 2.1;
-
-        wallBounceL.position.set(aheadX - rx * wallOff, yWall, aheadZ - rz * wallOff);
-        wallBounceR.position.set(aheadX + rx * wallOff, yWall, aheadZ + rz * wallOff);
-
-        var engCtx = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
-        var lightsOn = !!(engCtx && engCtx.carVisual && engCtx.carVisual.isLightPodOn && engCtx.carVisual.isLightPodOn());
-        var targetInt = lightsOn ? 0.58 : 0.18;
-        wallBounceL.intensity += (targetInt - wallBounceL.intensity) * Math.min(1, dt * 12);
-        wallBounceR.intensity += (targetInt - wallBounceR.intensity) * Math.min(1, dt * 12);
-      } else {
-        wallBounceL.intensity *= Math.max(0, 1 - dt * 10);
-        wallBounceR.intensity *= Math.max(0, 1 - dt * 10);
-      }
-
     }
 
     return { update: update };

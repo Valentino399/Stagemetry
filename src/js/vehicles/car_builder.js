@@ -243,10 +243,8 @@
     bodyGroup.add(mainSpot, spotTarget);
     mainSpot.target = spotTarget;
 
-    var lowBeamGlow = new THREE.PointLight(0xfff3d4, 0.0, 14, 1.8);
-    lowBeamGlow.userData.liteOff = true;
-    lowBeamGlow.position.set(0, 0.55, fz + 1.15);
-    bodyGroup.add(lowBeamGlow);
+    var lowBeamGlow = { position: new THREE.Vector3(0, 0.55, fz + 1.15), color: 0xfff3d4, intensity: 0.0, distance: 14, decay: 1.8 };
+    var _cbLpTmp = new THREE.Vector3();
 
     // --------------------------------------------------------
     // 3. Capó específico por modelo
@@ -356,10 +354,7 @@
     revLamp.position.set(0.32, 0.42, rz - 0.22);
     parts.rearBumper.add(revLamp);
 
-    var brakeGlow = new THREE.PointLight(0xff1e1e, 0.0, 6.5, 2.0);
-    brakeGlow.userData.liteOff = true;
-    brakeGlow.position.set(0, 0.62, rz - 0.55);
-    parts.rearBumper.add(brakeGlow);
+    var brakeGlow = null;
 
     // Alerón biplano WRC
     var wingY = isHatch ? 1.28 : 1.18;
@@ -537,7 +532,7 @@
         // Luces de freno + reversa + discos incandescentes
         var braking = input.brake > 0.1 || input.handbrake > 0.1;
         brakeMat.emissiveIntensity = braking ? 2.8 : (lightPodOn ? 0.85 : 0.40);
-        brakeGlow.intensity = braking ? 1.8 : (lightPodOn ? 0.45 : 0.0);
+        if (brakeGlow) brakeGlow.intensity = braking ? 1.8 : (lightPodOn ? 0.45 : 0.0);
         revMat.emissiveIntensity = (phys.gear === -1) ? 2.2 : 0.0;
 
         if (input.brake > 0.25 && phys.speedKmh > 42) brakeHeat = Math.min(1, brakeHeat + 0.045);
@@ -578,6 +573,10 @@
           sp.mesh.position.z -= 0.045 + phys.speedMs * 0.004;
           sp.mesh.scale.addScalar(0.035);
           sp.mesh.material.opacity = (1 - k) * 0.48;
+        }
+        if (lowBeamGlow.intensity > 0.02 && window.CMR.LightPool && window.CMR.LightPool.request) {
+          _cbLpTmp.copy(lowBeamGlow.position).applyQuaternion(phys.quat).add(phys.pos);
+          window.CMR.LightPool.request(10, _cbLpTmp.x, _cbLpTmp.y, _cbLpTmp.z, lowBeamGlow.color, lowBeamGlow.intensity, lowBeamGlow.distance, lowBeamGlow.decay);
         }
       },
 

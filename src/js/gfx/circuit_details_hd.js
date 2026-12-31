@@ -20,7 +20,7 @@
   var animState = {
     time: 0, ferris: [], flags: [], beacons: [], ledMat: null,
     crowdLayer: null, standCrowdLayer: null, getGroundY: null,
-    nightGroup: null, lampHalos: [], lampBeamGroup: null, lampBeamMatMain: null, lampBeamMatPerim: null, groundPoolMain: null, groundPoolPerim: null, groundPoolMatMain: null, groundPoolMatPerim: null, towerLightPool: [], towerLightSlots: [], lightPoolTick: 0, warmGlows: [], warmGlowMat: null, lampPanelMat: null, lampRimMat: null, digiGlowMat: null, digiGlows: [], soffitMat: null, ledStripMat: null, vipMat: null, ferrisCabMat: null, haloTick: 0,
+    nightGroup: null, lampHalos: [], lampHaloPoints: null, lampHaloMat: null, lampBeamGroup: null, lampBeamMatMain: null, lampBeamMatPerim: null, groundPoolMain: null, groundPoolPerim: null, groundPoolMatMain: null, groundPoolMatPerim: null, towerLightPool: [], towerLightSlots: [], lightPoolTick: 0, warmGlows: [], warmGlowPoints: null, warmGlowMat: null, lampPanelMat: null, lampRimMat: null, digiGlowMat: null, digiGlows: [], digiGlowPoints: null, soffitMat: null, ledStripMat: null, vipMat: null, ferrisCabMat: null, haloTick: 0,
     flashes: null, fireworks: null, rcClocks: [], standCrowdTick: 0, standCrowdDt: 0, lastWeather: ""
   };
 
@@ -71,8 +71,14 @@
         "varying vec3 vViewPos;",
         "void main() {",
         "  vUv = uv;",
-        "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
-        "  vNormalV = normalMatrix * normal;",
+        "  vec4 localPos = vec4(position, 1.0);",
+        "  vec3 localNor = normal;",
+        "  #ifdef USE_INSTANCING",
+        "    localPos = instanceMatrix * localPos;",
+        "    localNor = mat3(instanceMatrix) * localNor;",
+        "  #endif",
+        "  vec4 mv = modelViewMatrix * localPos;",
+        "  vNormalV = normalMatrix * localNor;",
         "  vViewPos = -mv.xyz;",
         "  gl_Position = projectionMatrix * mv;",
         "}"
@@ -104,6 +110,67 @@
     });
   }
 
+  function buildDistanceGlowPoints(ptsList, mapTex, colorHex, boostStart, boostSpan, boostBase, boostMax) {
+    if (!ptsList || !ptsList.length) return null;
+    var n = ptsList.length;
+    var posArr = new Float32Array(n * 3);
+    var sizeArr = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var p = ptsList[i];
+      posArr[i * 3] = p.x; posArr[i * 3 + 1] = p.y; posArr[i * 3 + 2] = p.z;
+      sizeArr[i] = p.s;
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+    geo.setAttribute("aSize", new THREE.BufferAttribute(sizeArr, 1));
+    var mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uMap: { value: mapTex },
+        uColor: { value: new THREE.Color(colorHex) },
+        uOpacity: { value: 0.0 },
+        uScale: { value: Math.max(220.0, (window.innerHeight || 720) * 0.55) },
+        uBoostStart: { value: boostStart },
+        uBoostSpan: { value: boostSpan },
+        uBoostBase: { value: boostBase },
+        uBoostMax: { value: boostMax }
+      },
+      vertexShader: [
+        "attribute float aSize;",
+        "uniform float uScale;",
+        "uniform float uBoostStart;",
+        "uniform float uBoostSpan;",
+        "uniform float uBoostBase;",
+        "uniform float uBoostMax;",
+        "void main() {",
+        "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+        "  float dist = max(-mv.z, 1.0);",
+        "  float boost = uBoostBase + clamp((dist - uBoostStart) / uBoostSpan, 0.0, uBoostMax);",
+        "  gl_PointSize = clamp((aSize * boost * uScale) / dist, 1.0, 260.0);",
+        "  gl_Position = projectionMatrix * mv;",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform sampler2D uMap;",
+        "uniform vec3 uColor;",
+        "uniform float uOpacity;",
+        "void main() {",
+        "  vec4 t = texture2D(uMap, gl_PointCoord);",
+        "  float a = t.a * uOpacity;",
+        "  if (a < 0.008) discard;",
+        "  gl_FragColor = vec4(t.rgb * uColor, a);",
+        "}"
+      ].join("\n"),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    });
+    var ptsObj = new THREE.Points(geo, mat);
+    ptsObj.frustumCulled = false;
+    ptsObj.visible = false;
+    return { points: ptsObj, mat: mat };
+  }
+
   var lastPlacementLog = [];
   function clear() {
     animState.time = 0;
@@ -116,6 +183,8 @@
     animState.getGroundY = null;
     animState.nightGroup = null;
     animState.lampHalos = [];
+    animState.lampHaloPoints = null;
+    animState.lampHaloMat = null;
     animState.lampBeamGroup = null;
     animState.lampBeamMatMain = null;
     animState.lampBeamMatPerim = null;
@@ -127,11 +196,13 @@
     animState.towerLightSlots = [];
     animState.lightPoolTick = 0;
     animState.warmGlows = [];
+    animState.warmGlowPoints = null;
     animState.warmGlowMat = null;
     animState.lampPanelMat = null;
     animState.lampRimMat = null;
     animState.digiGlowMat = null;
     animState.digiGlows = [];
+    animState.digiGlowPoints = null;
     animState.soffitMat = null;
     animState.ledStripMat = null;
     animState.vipMat = null;
@@ -146,48 +217,33 @@
   }
 
   var _syncDirTmp = new THREE.Vector3();
-  var _bestIdx = [];
-  var _bestD2 = [];
   function updateTowerLightPoolAt(cxP, czP, maxR) {
-    var pPool = animState.towerLightPool;
     var slots = animState.towerLightSlots;
-    if (!pPool.length || !slots.length) return;
-    var kMax = pPool.length;
+    if (!slots.length || !window.CMR.LightPool || !window.CMR.LightPool.request) return;
     var rLim = maxR || 240.0;
     var maxR2 = rLim * rLim;
-    _bestIdx.length = 0;
-    _bestD2.length = 0;
+    var best0 = -1, best1 = -1, d0 = maxR2, d1 = maxR2;
     for (var siP = 0; siP < slots.length; siP++) {
       var slP = slots[siP];
       var ddx = slP.x - cxP, ddz = slP.z - czP;
       var dd2 = ddx * ddx + ddz * ddz;
       if (dd2 > maxR2) continue;
-      if (_bestIdx.length < kMax) {
-        _bestIdx.push(siP); _bestD2.push(dd2);
-      } else {
-        var worstI = 0;
-        for (var wiP = 1; wiP < kMax; wiP++) {
-          if (_bestD2[wiP] > _bestD2[worstI]) worstI = wiP;
-        }
-        if (dd2 < _bestD2[worstI]) {
-          _bestIdx[worstI] = siP; _bestD2[worstI] = dd2;
-        }
-      }
+      if (dd2 < d0) { d1 = d0; best1 = best0; d0 = dd2; best0 = siP; }
+      else if (dd2 < d1) { d1 = dd2; best1 = siP; }
     }
-    for (var piL = 0; piL < kMax; piL++) {
-      var lt = pPool[piL];
-      if (piL < _bestIdx.length) {
-        var slHit = slots[_bestIdx[piL]];
-        var distL = Math.sqrt(_bestD2[piL]);
-        var edgeFade = Math.max(0.0, Math.min(1.0, (rLim - distL) / 45.0));
-        lt.position.set(slHit.x, slHit.y, slHit.z);
-        lt.color.setHex(slHit.color || 0xffe9c6);
-        lt.distance = slHit.dist || 46.0;
-        lt.decay = slHit.decay || 1.75;
-        lt.intensity = (slHit.intensity || 1.45) * edgeFade;
-      } else {
-        lt.intensity = 0.0;
-      }
+    var maxTowerReq = ((window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()) ||
+      (window.CMR.Perf && window.CMR.Perf.budget && window.CMR.Perf.budget("maxPointLights") <= 1)) ? 1 : 2;
+    if (best0 >= 0) {
+      var s0 = slots[best0];
+      var ef0 = Math.max(0.0, Math.min(1.0, (rLim - Math.sqrt(d0)) / 45.0));
+      var i0 = (s0.intensity || 1.45) * ef0;
+      if (i0 > 0.01) window.CMR.LightPool.request(5, s0.x, s0.y, s0.z, s0.color || 0xffe9c6, i0, s0.dist || 46.0, s0.decay || 1.75);
+    }
+    if (maxTowerReq > 1 && best1 >= 0) {
+      var s1 = slots[best1];
+      var ef1 = Math.max(0.0, Math.min(1.0, (rLim - Math.sqrt(d1)) / 45.0));
+      var i1 = (s1.intensity || 1.45) * ef1;
+      if (i1 > 0.01) window.CMR.LightPool.request(5, s1.x, s1.y, s1.z, s1.color || 0xffe9c6, i1, s1.dist || 46.0, s1.decay || 1.75);
     }
   }
 
@@ -273,21 +329,18 @@
       }
     }
 
-    // Luces nocturnas (PointLights, halos de reflectores, tribunas cálidas, ventanas VIP y rueda de la fortuna)
+    // Luces nocturnas (LightPool global, halos/glows GPU Points, tribunas cálidas, ventanas VIP y rueda de la fortuna)
     if (animState.lastWeather !== wNow) {
       animState.lastWeather = wNow;
       if (animState.nightGroup) animState.nightGroup.visible = isNight;
-      if (!isNight && animState.towerLightPool.length > 0) {
-        for (var zi = 0; zi < animState.towerLightPool.length; zi++) animState.towerLightPool[zi].intensity = 0.0;
-      }
       if (window.CMR.CrowdRig && window.CMR.CrowdRig.setNightTint) {
         window.CMR.CrowdRig.setNightTint(animState.crowdLayer, isNight);
         window.CMR.CrowdRig.setNightTint(animState.standCrowdLayer, isNight);
       }
       var haloOp = isNight ? 0.56 : (isDusk ? 0.26 : 0.0);
-      for (var hi = 0; hi < animState.lampHalos.length; hi++) {
-        animState.lampHalos[hi].material.opacity = haloOp;
-        animState.lampHalos[hi].visible = haloOp > 0.01;
+      if (animState.lampHaloPoints && animState.lampHaloMat) {
+        animState.lampHaloMat.uniforms.uOpacity.value = haloOp;
+        animState.lampHaloPoints.visible = haloOp > 0.01;
       }
       if (animState.lampBeamGroup) {
         var isFoggy = !!(wObjC && (wObjC.precip !== "none" || wObjC.cond === "fog"));
@@ -311,12 +364,10 @@
         animState.groundPoolMatPerim.opacity = isNight ? 0.44 : (isDusk ? 0.22 : (gppOn ? 0.14 : 0.0));
       }
       animState.lightPoolTick = 0;
-      if (animState.warmGlowMat) {
+      if (animState.warmGlowPoints && animState.warmGlowMat) {
         var wgOp = isNight ? 0.46 : (isDusk ? 0.20 : 0.0);
-        animState.warmGlowMat.opacity = wgOp;
-        for (var wi = 0; wi < animState.warmGlows.length; wi++) {
-          animState.warmGlows[wi].visible = wgOp > 0.01;
-        }
+        animState.warmGlowMat.uniforms.uOpacity.value = wgOp;
+        animState.warmGlowPoints.visible = wgOp > 0.01;
       }
       if (animState.lampPanelMat) {
         animState.lampPanelMat.color.setHex(isNight ? 0xfff3d6 : (isDusk ? 0xffe0ad : 0x94a3b8));
@@ -324,12 +375,10 @@
       if (animState.lampRimMat) {
         animState.lampRimMat.color.setHex(isNight ? 0xc8a468 : (isDusk ? 0x7c6440 : 0x262c36));
       }
-      if (animState.digiGlowMat && animState.digiGlows.length > 0) {
+      if (animState.digiGlowPoints && animState.digiGlowMat) {
         var dgOp = isNight ? 0.34 : (isDusk ? 0.16 : 0.0);
-        animState.digiGlowMat.opacity = dgOp;
-        for (var dgi = 0; dgi < animState.digiGlows.length; dgi++) {
-          animState.digiGlows[dgi].visible = dgOp > 0.01;
-        }
+        animState.digiGlowMat.uniforms.uOpacity.value = dgOp;
+        animState.digiGlowPoints.visible = dgOp > 0.01;
       }
       if (animState.soffitMat) {
         animState.soffitMat.emissiveIntensity = isNight ? 0.58 : (isDusk ? 0.22 : 0.0);
@@ -346,41 +395,18 @@
       }
     }
 
-    // Escalar suavemente los halos de torres y glows lejanos para que brillen nítidos a 400-800m sin quemar de cerca
-    if (isDark && (animState.lampHalos.length > 0 || animState.warmGlows.length > 0)) {
-      animState.haloTick = (animState.haloTick + 1) & 1;
-      if (animState.haloTick === 0) {
-        var engCtxC = (window.CMR.Engine && window.CMR.Engine.getContext) ? window.CMR.Engine.getContext() : null;
-        var camC = engCtxC ? engCtxC.camera : null;
-        var rxC = camC ? camC.position.x : (physics ? physics.pos.x : 0);
-        var ryC = camC ? camC.position.y : (physics ? physics.pos.y : 0);
-        var rzC = camC ? camC.position.z : (physics ? physics.pos.z : 0);
-        for (var hs = 0; hs < animState.lampHalos.length; hs++) {
-          var spH = animState.lampHalos[hs];
-          var bSc = spH.userData.baseScale || 5.0;
-          var distH = Math.hypot(spH.position.x - rxC, spH.position.y - ryC, spH.position.z - rzC);
-          var boost = 1.0 + Math.max(0.0, Math.min(2.8, (distH - 85.0) / 280.0));
-          var scNow = bSc * boost;
-          spH.scale.set(scNow, scNow, 1);
-        }
-        for (var ws = 0; ws < animState.warmGlows.length; ws++) {
-          var spW = animState.warmGlows[ws];
-          var bwX = spW.userData.baseSX || 20.0;
-          var bwY = spW.userData.baseSY || 14.0;
-          var distW = Math.hypot(spW.position.x - rxC, spW.position.y - ryC, spW.position.z - rzC);
-          var wBoost = 0.72 + Math.max(0.0, Math.min(1.85, (distW - 60.0) / 300.0));
-          spW.scale.set(bwX * wBoost, bwY * wBoost, 1);
-        }
-      }
+    // Mantener uScale de glows GPU sincronizado si cambia el tamaño de pantalla (escalado por distancia en vertex shader!)
+    if (isDark) {
+      var uScNow = Math.max(220.0, (window.innerHeight || 720) * 0.55);
+      if (animState.lampHaloMat) animState.lampHaloMat.uniforms.uScale.value = uScNow;
+      if (animState.warmGlowMat) animState.warmGlowMat.uniforms.uScale.value = uScNow;
+      if (animState.digiGlowMat) animState.digiGlowMat.uniforms.uScale.value = uScNow;
     }
 
-    // Pool dinámico de PointLights recicladas (look-ahead +55m, radio 240m -> ilumina curvas y rectas mucho antes de llegar!)
-    if (isNight && physics && animState.towerLightPool.length > 0 && animState.towerLightSlots.length > 0) {
-      if ((animState.lightPoolTick % 3) === 0) {
-        var hdP = physics.heading || 0;
-        updateTowerLightPoolAt(physics.pos.x + Math.sin(hdP) * 55.0, physics.pos.z + Math.cos(hdP) * 55.0, 240.0);
-      }
-      animState.lightPoolTick++;
+    // Solicitar hasta 2 luces de torres al LightPool global cada frame nocturno (LightPool.reset() corre por frame)
+    if (isNight && physics && animState.towerLightSlots.length > 0) {
+      var hdP = physics.heading || 0;
+      updateTowerLightPoolAt(physics.pos.x + Math.sin(hdP) * 55.0, physics.pos.z + Math.cos(hdP) * 55.0, 240.0);
     }
 
     // Flashes de cámaras en las tribunas y fotógrafos (más intensos de noche y atardecer!)
@@ -689,6 +715,7 @@
       ctx.fillRect(i * bw, 0, 5, H);
     }
     var tex = new THREE.CanvasTexture(c);
+    if (tex) { tex.userData = tex.userData || {}; tex.userData.keepShared = true; }
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.encoding = THREE.sRGBEncoding;
@@ -935,24 +962,14 @@
     var sharedLampHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xffecc8, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     var sharedWarmGlowMat = new THREE.SpriteMaterial({ map: warmGlowTex, color: 0xffc978, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     animState.warmGlowMat = sharedWarmGlowMat;
+    var haloPts = [], warmPts = [], digiPts = [];
+    var beamMainMats = [], beamPerimMats = [];
+    var _beamDummy = new THREE.Object3D();
     function addLampHalo(hx, hy, hz, sc) {
-      var sp = new THREE.Sprite(sharedLampHaloMat);
-      sp.position.set(hx, hy, hz);
-      sp.scale.set(sc, sc, 1);
-      sp.userData.baseScale = sc;
-      sp.visible = false;
-      group.add(sp);
-      animState.lampHalos.push(sp);
+      haloPts.push({ x: hx, y: hy, z: hz, s: sc });
     }
     function addWarmGlow(wx, wy, wz, sxG, syG) {
-      var sp = new THREE.Sprite(sharedWarmGlowMat);
-      sp.position.set(wx, wy, wz);
-      sp.scale.set(sxG, syG, 1);
-      sp.userData.baseSX = sxG;
-      sp.userData.baseSY = syG;
-      sp.visible = false;
-      group.add(sp);
-      animState.warmGlows.push(sp);
+      warmPts.push({ x: wx, y: wy, z: wz, s: Math.max(sxG || 20, syG || 14) * 0.92 });
     }
     var lampBeamGroup = new THREE.Group();
     lampBeamGroup.visible = false;
@@ -968,11 +985,12 @@
     function addVolumetricBeam(ox, oy, oz, tx, ty, tz, isPerim, spreadX, spreadY) {
       var lenB = Math.hypot(tx - ox, ty - oy, tz - oz);
       if (lenB < 1.0) return;
-      var bm = new THREE.Mesh(sharedBeamGeo, isPerim ? lampBeamMatPerim : lampBeamMatMain);
-      bm.position.set(ox, oy, oz);
-      bm.lookAt(tx, ty, tz);
-      bm.scale.set(spreadX || 1.25, spreadY || 0.92, lenB);
-      lampBeamGroup.add(bm);
+      _beamDummy.position.set(ox, oy, oz);
+      _beamDummy.lookAt(tx, ty, tz);
+      _beamDummy.scale.set(spreadX || 1.25, spreadY || 0.92, lenB);
+      _beamDummy.updateMatrix();
+      if (isPerim) beamPerimMats.push(_beamDummy.matrix.clone());
+      else beamMainMats.push(_beamDummy.matrix.clone());
     }
     // Geometrías y materiales compartidos entre todas las tribunas (1 sola instancia en GPU por circuito)
     var sharedStairMat = new THREE.MeshStandardMaterial({ color: 0x6f7782, roughness: 0.60, metalness: 0.45 });
@@ -1712,6 +1730,7 @@
       var rcC = document.createElement("canvas"); rcC.width = 512; rcC.height = 64;
       var rcX = rcC.getContext("2d");
       var rcTex = new THREE.CanvasTexture(rcC);
+      if (rcTex) { rcTex.userData = rcTex.userData || {}; rcTex.userData.keepShared = true; }
       rcTex.encoding = THREE.sRGBEncoding; rcTex.anisotropy = 4;
       function drawRcLed(clkStr, lapStr, flagStr) {
         rcX.fillStyle = "#06080d"; rcX.fillRect(0, 0, 512, 64);
@@ -2195,23 +2214,31 @@
     var lampRimMat = new THREE.MeshBasicMaterial({ color: 0x262c36, fog: false });
     animState.lampPanelMat = lampPanelMat;
     animState.lampRimMat = lampRimMat;
-    addInst(new THREE.CylinderGeometry(0.18, 0.34, 22.0, 8), darkSteelMat, lampPoleMats, !isMob);
+    addInst(new THREE.CylinderGeometry(0.18, 0.34, 22.0, 8), darkSteelMat, lampPoleMats, false);
     addInst(new THREE.BoxGeometry(0.24, 0.24, 0.90), darkSteelMat, lampArmMats, false);
     addInst(new THREE.BoxGeometry(1.62, 0.78, 0.42), darkSteelMat, lampHouseMats, false);
     // Bisel lateral/trasero sutil para que las torres no parezcan apagadas vistas de costado o de espaldas
     addInst(new THREE.BoxGeometry(1.70, 0.14, 0.48), lampRimMat, lampHouseMats, false);
     addInst(new THREE.BoxGeometry(1.46, 0.62, 0.12), lampPanelMat, lampPanelMats, false);
 
-    // Pool dinámico UNIFICADO fijo (6 PC / 7 ULTRA / 3 móvil-Bajo) montado directo en `group` (intensity=0 de día -> 0 recompilación de shaders!)
-    var qIdCd = (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : "HIGH";
-    var poolSize = (isMob || qIdCd === "LOW") ? 3 : (qIdCd === "ULTRA" ? 7 : 6);
-    animState.towerLightSlots = towerLightSlots;
-    for (var pli = 0; pli < poolSize; pli++) {
-      var ptDyn = new THREE.PointLight(0xffe9c6, 0.0, 46.0, 1.75);
-      ptDyn.position.set(0, -999, 0);
-      group.add(ptDyn);
-      animState.towerLightPool.push(ptDyn);
+    // v6.2.39: haces volumétricos batcheados en máximo 2 InstancedMesh (en lugar de 50+ meshes sueltos)
+    if (beamMainMats.length > 0) {
+      var bmMainInst = new THREE.InstancedMesh(sharedBeamGeo, lampBeamMatMain, beamMainMats.length);
+      for (var bmi = 0; bmi < beamMainMats.length; bmi++) bmMainInst.setMatrixAt(bmi, beamMainMats[bmi]);
+      bmMainInst.instanceMatrix.needsUpdate = true;
+      bmMainInst.frustumCulled = false;
+      lampBeamGroup.add(bmMainInst);
     }
+    if (beamPerimMats.length > 0) {
+      var bmPerimInst = new THREE.InstancedMesh(sharedBeamGeo, lampBeamMatPerim, beamPerimMats.length);
+      for (var bpi = 0; bpi < beamPerimMats.length; bpi++) bmPerimInst.setMatrixAt(bpi, beamPerimMats[bpi]);
+      bmPerimInst.instanceMatrix.needsUpdate = true;
+      bmPerimInst.frustumCulled = false;
+      lampBeamGroup.add(bmPerimInst);
+    }
+
+    // v6.2.39: los slots de torres solicitan cupo dinámico al LightPool global (cero PointLights fijos en el circuito)
+    animState.towerLightSlots = towerLightSlots;
     // Resplandor cálido lejano del complejo de boxes y paddock principal (fog: false)
     var pitGlowZs = [-36, 0, 36];
     for (var pgi = 0; pgi < pitGlowZs.length; pgi++) {
@@ -2514,12 +2541,7 @@
       var lpy = Math.min(lNdC.pos.y, safeGroundY(lpx, lpz, lNdC.pos.y));
       dummy.position.set(lpx, lpy + 3.1, lpz); dummy.rotation.set(0, Math.atan2(lNdC.tan.x, lNdC.tan.z), 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
       ledMats.push(dummy.matrix.clone());
-      var dgSpr = new THREE.Sprite(digiGlowMat);
-      dgSpr.position.set(lpx, lpy + 3.1, lpz);
-      dgSpr.scale.set(2.3, 2.3, 1);
-      dgSpr.visible = false;
-      group.add(dgSpr);
-      animState.digiGlows.push(dgSpr);
+      digiPts.push({ x: lpx, y: lpy + 3.1, z: lpz, s: 2.3 });
       // Cilindro de 7.4m centrado en lpy + 3.0 -> base en lpy - 0.7m (nunca flota!)
       dummy.position.set(lpx, lpy + 3.0, lpz); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
       cctvMats.push(dummy.matrix.clone());
@@ -2989,7 +3011,7 @@
             var fy = isFinite(getGroundY(fx, fz)) ? getGroundY(fx, fz) : fn.pos.y;
             var sc = (biF >= 2 ? 1.38 : (biF === 1 ? 1.16 : 0.90)) + (rnd * 0.68);
             if (cfg.ardennesForest) sc *= 1.18;
-            if (colWorld && biF === 0) colWorld.addCircle(fx, fz, 0.44 * sc, "tree");
+            if (colWorld && biF <= 1) colWorld.addCircle(fx, fz, 0.44 * sc, "tree");
             if (isPark) {
               dummy.position.set(fx, fy + 1.2 * sc, fz); dummy.rotation.set(0, rnd * 6.28, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
               trunkMats.push(dummy.matrix.clone());
@@ -3136,6 +3158,12 @@
       dirs: fwDirs, goldPal: goldPal, bluePal: bluePal, tmpColor: new THREE.Color(), tipColor: new THREE.Color(),
       center: [sNdRef.pos.x, sNdRef.pos.z]
     };
+    var hPtsObj = buildDistanceGlowPoints(haloPts, glowTex, 0xffecc8, 85.0, 280.0, 1.0, 2.8);
+    if (hPtsObj) { animState.lampHaloPoints = hPtsObj.points; animState.lampHaloMat = hPtsObj.mat; group.add(hPtsObj.points); }
+    var wPtsObj = buildDistanceGlowPoints(warmPts, warmGlowTex, 0xffc978, 60.0, 300.0, 0.72, 1.85);
+    if (wPtsObj) { animState.warmGlowPoints = wPtsObj.points; animState.warmGlowMat = wPtsObj.mat; group.add(wPtsObj.points); }
+    var dPtsObj = buildDistanceGlowPoints(digiPts, glowTex, 0x22c55e, 0.0, 100.0, 1.0, 0.0);
+    if (dPtsObj) { animState.digiGlowPoints = dPtsObj.points; animState.digiGlowMat = dPtsObj.mat; group.add(dPtsObj.points); }
   }
 
   window.CMR.CircuitDetailsHD = {

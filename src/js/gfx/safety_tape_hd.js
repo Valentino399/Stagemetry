@@ -30,6 +30,7 @@
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.encoding = THREE.sRGBEncoding;
+    tex.userData = { keepShared: true };
     tapeTexCache = tex;
     return tex;
   }
@@ -78,9 +79,10 @@
     var segments = [];   // { id, sA, sB, ax, ay, az, bx, by, bz, mx, mz, len, broken, quadOffset, origPos: Float32Array(12) }
     var brokenHalves = []; // Mitades de cinta cayendo / ondeando en el suelo!
 
-    var intactMesh = null;
-    var intactPosAttr = null;
-    var stakeInst = null;
+    var tapeChunks = [];
+    var stakeChunks = [];
+    var tapeCullList = [];
+    var tapeCullTick = 0;
     var dummy = new THREE.Object3D();
     var animTime = 0;
     var finalized = false;
@@ -132,7 +134,8 @@
         mz: (az + bz) * 0.5,
         len: len,
         broken: false,
-        quadOffset: segId * 12,
+        chunkIdx: 0,
+        localQuadOffset: 0,
         origPos: orig
       });
       stakes[sA].segIds.push(segId);
@@ -142,59 +145,110 @@
     function finalize() {
       if (finalized) return;
       finalized = true;
+      var CHUNK = 340;
 
       if (segments.length > 0) {
-        var pos = new Float32Array(segments.length * 12);
-        var uvs = new Float32Array(segments.length * 8);
-        var idx = [];
-        for (var i = 0; i < segments.length; i++) {
-          var sg = segments[i];
-          pos.set(sg.origPos, i * 12);
-          var uEnd = sg.len * cfgURepeat;
-          var uOff = i * 8;
-          uvs[uOff] = 0; uvs[uOff + 1] = 0;
-          uvs[uOff + 2] = 0; uvs[uOff + 3] = 1;
-          uvs[uOff + 4] = uEnd; uvs[uOff + 5] = 0;
-          uvs[uOff + 6] = uEnd; uvs[uOff + 7] = 1;
-
-          var v0 = i * 4;
-          idx.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2);
-        }
-
-        var tGeo = new THREE.BufferGeometry();
-        intactPosAttr = new THREE.BufferAttribute(pos, 3);
-        intactPosAttr.setUsage(THREE.DynamicDrawUsage);
-        tGeo.setAttribute("position", intactPosAttr);
-        tGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-        tGeo.setIndex(idx);
-        tGeo.computeVertexNormals();
-
         var matCfgI = {
           map: resolveTex(),
           roughness: 0.60,
           side: THREE.DoubleSide
         };
         if (cfgTransp) { matCfgI.transparent = true; matCfgI.alphaTest = cfgAlphaTest; }
-        intactMesh = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial(matCfgI));
-        intactMesh.frustumCulled = false;
-        group.add(intactMesh);
+        var intactMat = new THREE.MeshStandardMaterial(matCfgI);
+
+        var tBuckets = {}, tKeys = [];
+        for (var i = 0; i < segments.length; i++) {
+          var sg = segments[i];
+          var tk = Math.floor(sg.mx / CHUNK) + "," + Math.floor(sg.mz / CHUNK);
+          if (!tBuckets[tk]) { tBuckets[tk] = []; tKeys.push(tk); }
+          tBuckets[tk].push(sg);
+        }
+        for (var ki = 0; ki < tKeys.length; ki++) {
+          var list = tBuckets[tKeys[ki]];
+          var cnt = list.length;
+          var pos = new Float32Array(cnt * 12);
+          var uvs = new Float32Array(cnt * 8);
+          var idx = [];
+          var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+          for (var j = 0; j < cnt; j++) {
+            var s = list[j];
+            s.chunkIdx = tapeChunks.length;
+            s.localQuadOffset = j * 12;
+            pos.set(s.origPos, j * 12);
+            var uEnd = s.len * cfgURepeat;
+            var uOff = j * 8;
+            uvs[uOff] = 0; uvs[uOff + 1] = 0;
+            uvs[uOff + 2] = 0; uvs[uOff + 3] = 1;
+            uvs[uOff + 4] = uEnd; uvs[uOff + 5] = 0;
+            uvs[uOff + 6] = uEnd; uvs[uOff + 7] = 1;
+            var v0 = j * 4;
+            idx.push(v0, v0 + 1, v0 + 2, v0 + 1, v0 + 3, v0 + 2);
+            if (s.mx < minX) minX = s.mx; if (s.mx > maxX) maxX = s.mx;
+            if (s.ay < minY) minY = s.ay; if (s.ay > maxY) maxY = s.ay;
+            if (s.mz < minZ) minZ = s.mz; if (s.mz > maxZ) maxZ = s.mz;
+          }
+          var tGeo = new THREE.BufferGeometry();
+          var pAttr = new THREE.BufferAttribute(pos, 3);
+          pAttr.setUsage(THREE.DynamicDrawUsage);
+          tGeo.setAttribute("position", pAttr);
+          tGeo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+          tGeo.setIndex(idx);
+          tGeo.computeVertexNormals();
+          var mesh = new THREE.Mesh(tGeo, intactMat);
+          mesh.frustumCulled = false;
+          group.add(mesh);
+          var cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+          var rad = Math.hypot((maxX - minX) * 0.5, (maxY - minY) * 0.5, (maxZ - minZ) * 0.5) + 12.0;
+          tapeChunks.push({ mesh: mesh, posAttr: pAttr });
+          tapeCullList.push({
+            mesh: mesh, cx: cx, cz: cz, rad: rad,
+            sphere: new THREE.Sphere(new THREE.Vector3(cx, cy, cz), rad),
+            baseCast: false, category: "propSmall"
+          });
+        }
       }
 
       if (stakes.length > 0) {
         var stakeGeo = new THREE.CylinderGeometry(0.036, 0.044, cfgStakeH, 5);
         var stakeMat = new THREE.MeshStandardMaterial({ color: cfgStakeCol, roughness: 0.62 });
-        stakeInst = new THREE.InstancedMesh(stakeGeo, stakeMat, stakes.length);
+        var sBuckets = {}, sKeys = [];
         for (var k = 0; k < stakes.length; k++) {
           var st = stakes[k];
-          dummy.position.set(st.origX, st.origY + cfgStakeH * 0.48, st.origZ);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          stakeInst.setMatrixAt(k, dummy.matrix);
+          var sk = Math.floor(st.origX / CHUNK) + "," + Math.floor(st.origZ / CHUNK);
+          if (!sBuckets[sk]) { sBuckets[sk] = []; sKeys.push(sk); }
+          sBuckets[sk].push(st);
         }
-        stakeInst.instanceMatrix.needsUpdate = true;
-        stakeInst.frustumCulled = false;
-        group.add(stakeInst);
+        for (var ski = 0; ski < sKeys.length; ski++) {
+          var slist = sBuckets[sKeys[ski]];
+          var scnt = slist.length;
+          var inst = new THREE.InstancedMesh(stakeGeo, stakeMat, scnt);
+          var cIdx = stakeChunks.length;
+          var sminX = 1e9, smaxX = -1e9, sminY = 1e9, smaxY = -1e9, sminZ = 1e9, smaxZ = -1e9;
+          for (var sj = 0; sj < scnt; sj++) {
+            var stRec = slist[sj];
+            stRec.chunkIdx = cIdx;
+            stRec.localIdx = sj;
+            dummy.position.set(stRec.origX, stRec.origY + cfgStakeH * 0.48, stRec.origZ);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            inst.setMatrixAt(sj, dummy.matrix);
+            if (stRec.origX < sminX) sminX = stRec.origX; if (stRec.origX > smaxX) smaxX = stRec.origX;
+            if (stRec.origY < sminY) sminY = stRec.origY; if (stRec.origY > smaxY) smaxY = stRec.origY;
+            if (stRec.origZ < sminZ) sminZ = stRec.origZ; if (stRec.origZ > smaxZ) smaxZ = stRec.origZ;
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          inst.frustumCulled = false;
+          group.add(inst);
+          var scx = (sminX + smaxX) * 0.5, scy = (sminY + smaxY) * 0.5, scz = (sminZ + smaxZ) * 0.5;
+          var srad = Math.hypot((smaxX - sminX) * 0.5, (smaxY - sminY) * 0.5, (smaxZ - sminZ) * 0.5) + 6.0;
+          stakeChunks.push({ mesh: inst, dirty: false });
+          tapeCullList.push({
+            mesh: inst, cx: scx, cz: scz, rad: srad,
+            sphere: new THREE.Sphere(new THREE.Vector3(scx, scy, scz), srad),
+            baseCast: false, category: "propSmall"
+          });
+        }
       }
     }
 
@@ -302,11 +356,12 @@
       if (sg.broken) return;
       sg.broken = true;
 
-      // 1. Ocultar el tramo intacto colapsando su quad en el BufferGeometry compartido
-      if (intactPosAttr) {
-        var arr = intactPosAttr.array;
-        for (var k = 0; k < 12; k++) arr[sg.quadOffset + k] = 0;
-        intactPosAttr.needsUpdate = true;
+      // 1. Ocultar el tramo intacto colapsando su quad en el chunk BufferGeometry compartido
+      var chT = tapeChunks[sg.chunkIdx];
+      if (chT && chT.posAttr) {
+        var arr = chT.posAttr.array;
+        for (var k = 0; k < 12; k++) arr[sg.localQuadOffset + k] = 0;
+        chT.posAttr.needsUpdate = true;
       }
 
       // 2. Calcular punto exacto de corte entre las dos estacas
@@ -366,31 +421,51 @@
       }
       brokenHalves.length = 0;
 
-      // Restaurar cintas intactas
-      if (intactPosAttr) {
-        var arr = intactPosAttr.array;
-        for (var s = 0; s < segments.length; s++) {
-          segments[s].broken = false;
-          arr.set(segments[s].origPos, segments[s].quadOffset);
+      // Restaurar cintas intactas por chunk
+      for (var tc = 0; tc < tapeChunks.length; tc++) {
+        tapeChunks[tc].dirty = false;
+      }
+      for (var s = 0; s < segments.length; s++) {
+        var sgR = segments[s];
+        sgR.broken = false;
+        var chR = tapeChunks[sgR.chunkIdx];
+        if (chR && chR.posAttr) {
+          chR.posAttr.array.set(sgR.origPos, sgR.localQuadOffset);
+          chR.dirty = true;
         }
-        intactPosAttr.needsUpdate = true;
+      }
+      for (var tc2 = 0; tc2 < tapeChunks.length; tc2++) {
+        if (tapeChunks[tc2].dirty && tapeChunks[tc2].posAttr) {
+          tapeChunks[tc2].posAttr.needsUpdate = true;
+          tapeChunks[tc2].dirty = false;
+        }
       }
 
-      // Restaurar estacas derechas en su posición original
-      if (stakeInst) {
+      // Restaurar estacas derechas en su posición original por chunk
+      if (stakeChunks.length > 0) {
+        for (var sc = 0; sc < stakeChunks.length; sc++) stakeChunks[sc].dirty = false;
         for (var k = 0; k < stakes.length; k++) {
           var st = stakes[k];
           st.hit = false; st.settled = false;
           st.x = st.origX; st.y = st.origY; st.z = st.origZ;
           st.vx = 0; st.vy = 0; st.vz = 0;
           st.rx = 0; st.ry = 0; st.rz = 0;
-          dummy.position.set(st.origX, st.origY + cfgStakeH * 0.48, st.origZ);
-          dummy.rotation.set(0, 0, 0);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          stakeInst.setMatrixAt(k, dummy.matrix);
+          var chS = stakeChunks[st.chunkIdx];
+          if (chS && chS.mesh) {
+            dummy.position.set(st.origX, st.origY + cfgStakeH * 0.48, st.origZ);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            chS.mesh.setMatrixAt(st.localIdx, dummy.matrix);
+            chS.dirty = true;
+          }
         }
-        stakeInst.instanceMatrix.needsUpdate = true;
+        for (var sc2 = 0; sc2 < stakeChunks.length; sc2++) {
+          if (stakeChunks[sc2].dirty && stakeChunks[sc2].mesh) {
+            stakeChunks[sc2].mesh.instanceMatrix.needsUpdate = true;
+            stakeChunks[sc2].dirty = false;
+          }
+        }
       }
     }
 
@@ -456,6 +531,7 @@
       }
 
       // 3. Animar estacas volando/tumbándose
+      for (var scR = 0; scR < stakeChunks.length; scR++) stakeChunks[scR].dirty = false;
       for (var k = 0; k < stakes.length; k++) {
         var st = stakes[k];
         if (st.hit && !st.settled) {
@@ -480,16 +556,28 @@
               st.settled = true;
             }
           }
-          dummy.position.set(st.x, st.y, st.z);
-          dummy.rotation.set(st.rx, st.ry, st.rz);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          stakeInst.setMatrixAt(k, dummy.matrix);
-          stakesDirty = true;
+          var chSu = stakeChunks[st.chunkIdx];
+          if (chSu && chSu.mesh) {
+            dummy.position.set(st.x, st.y, st.z);
+            dummy.rotation.set(st.rx, st.ry, st.rz);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            chSu.mesh.setMatrixAt(st.localIdx, dummy.matrix);
+            chSu.dirty = true;
+          }
         }
       }
-      if (stakesDirty && stakeInst) {
-        stakeInst.instanceMatrix.needsUpdate = true;
+      if (stakeChunks.length > 0) {
+        for (var scU = 0; scU < stakeChunks.length; scU++) {
+          if (stakeChunks[scU].dirty && stakeChunks[scU].mesh) {
+            stakeChunks[scU].mesh.instanceMatrix.needsUpdate = true;
+            stakeChunks[scU].dirty = false;
+          }
+        }
+      }
+      tapeCullTick++;
+      if (tapeCullList.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks && tapeCullTick % 3 === 0) {
+        window.CMR.SpatialChunks.cullChunks(tapeCullList, phys);
       }
 
       // 4. Animar todas las mitades rotas de cintas (gravedad + restricción de longitud + ondeo en el suelo!)
@@ -570,6 +658,11 @@
       update: update,
       resetAll: resetAll,
       dispose: dispose,
+      cullForCamera: function (cam) {
+        if (tapeCullList.length > 0 && window.CMR.SpatialChunks && window.CMR.SpatialChunks.cullChunks) {
+          window.CMR.SpatialChunks.cullChunks(tapeCullList, null, cam);
+        }
+      },
       getStats: function () { return { segments: segments.length, stakes: stakes.length, broken: brokenHalves.length }; }
     };
   }

@@ -981,6 +981,12 @@
     if (window.CMR.DamageSystem) window.CMR.DamageSystem.repairAll(true);
     if (!silent && ctxRef.showToast) ctxRef.showToast("AUTO ELEGIDO: " + spec.name);
     window.CMR.Events.emit("vehicle:changed", spec);
+    if (ctxRef.renderer && ctxRef.scene && ctxRef.camera) {
+      try {
+        if (newVisual.warmupMirrors) newVisual.warmupMirrors(ctxRef.renderer, ctxRef.scene);
+        if (ctxRef.renderer.compile) ctxRef.renderer.compile(ctxRef.scene, ctxRef.camera);
+      } catch (eSw) {}
+    }
     previewCarId = isOpen ? spec.id : null;
     syncStudioCar(true);
     if (isOpen) renderOverlayContent();
