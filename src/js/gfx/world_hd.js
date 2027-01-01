@@ -1138,7 +1138,7 @@
           var wH = 3.85 * taperF;
           var hwF = (nd.halfWidth || roadHW) + 1.12;
           var hwT = hwF + 0.72 * taperF;
-          var hwB = hwT + 2.15;
+          var hwB = hwT + 2.85;
 
           var fx = nd.pos.x + nd.right.x * wallSide * hwF, fz = nd.pos.z + nd.right.z * wallSide * hwF;
           var tx = nd.pos.x + nd.right.x * wallSide * hwT, tz = nd.pos.z + nd.right.z * wallSide * hwT;

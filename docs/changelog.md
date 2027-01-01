@@ -2338,3 +2338,21 @@ chicas encendidas.
   - `stageTime` y `circuitLapTime` ahora acumulan `simDt` para mantener sincronizado el cronómetro y el auto fantasma (`GhostSystem`) al tiempo físico real.
   - `ghost.js` y `drive_stats.js` conservan la grabación del fantasma y las estadísticas de la pasada en curso cuando `stage:loaded` llega con `data.preserved`.
 - **Versión y caché PWA:** actualizadas a **`6.2.38`** (`stagemetry-pwa-v6238`).
+
+## v6.2.39 — Optimización global: LightPool fijo, clima en GPU, warmup y overlay `?perf=1`
+- Agregado pool global de `PointLight` de topología fija y helper compartido de chunking/culling en `quality_profiles.js` (sincronizado vía `lite_mode.js`).
+- Eliminadas `PointLight` fijas de cabina, túneles (`wallBounceL/R`), bengalas, torres, freno y *backfire*; `mainSpot.castShadow` fijo en `false` y agregado `warmupScene()` al arranque para eliminar tirones al cambiar cámara `[C]` o luces `[L]`.
+- Lluvia y nieve migradas a `ShaderMaterial` en GPU (`weather.js`); `camera.far` y `horizon_world.js` escalados dinámicamente por perfil y clima.
+- Batching de público (`crowd_rig.js`), bengalas (`iconic_rally_fx.js`), haces de circuito (`circuit_details_hd.js`), cintas (`safety_tape_hd.js`) y utilería estática; liberación del tramo anterior antes de construir el nuevo en `stage_builder.js`; resolución de colisiones en 2 pasadas (`collisions.js`); menos asignaciones en `particles.js` y `hud.js`.
+- Agregado overlay de diagnóstico WebGL opcional en `src/js/core/perf_overlay.js` (activo solo con `?perf=1`).
+
+## v6.2.40 — Fix de triángulos de terreno en banquinas/calzada y arcos de puentes de piedra
+- **Cero arcos sobresaliendo en puentes (`src/js/stages/stage_builder.js`):**
+  - En los puentes `stone_arch` (12 puentes en rally), los dos `TorusGeometry` estructurales se ubicaban a `y = aNd.pos.y - 5,2` con radio hasta `11 m` y escala Y `0,55` (el tope llegaba a `+1,25 m` sobre la pista) y desplazamiento lateral `bridgeHW + 0,15` (invadiendo `0,57 m` hacia adentro de la calzada).
+  - Ahora usan la longitud real del puente (`pts[iEnd].dist - pts[iStart].dist`), `archR` acotado a `3,8–9,5 m`, `archTube = 0,52`, `archScaleY = 0,50`, alineación a la cuerda del vano y altura `archCenterY = minDeckY - 0,58 - (archR + archTube) * archScaleY` (borde superior siempre debajo del tablero, incluso en puentes con pendiente). Desplazamiento lateral subido a `bridgeHW + 0,58` (por fuera del parapeto) y geometría compartida entre ambos lados.
+- **Cero triángulos de terreno atravesando la calzada o el pie de muros (`src/js/stages/stage_builder.js`, `src/js/gfx/world_hd.js`):**
+  - En `getRawTerrainElevation`, se bajó la cota del corredor de apoyo (`padDrop`: `0,22 → 0,44 m` en rally, `0,26 m` en circuitos), se ensanchó `padOuter` (`+2,8 m` en PC / `+3,8 m` en móvil en rally) y se suavizó el arranque inicial de los taludes ascendentes (`powExp`: `1,28 → 1,88` en `rockCut`, `1,56 → 1,94` en otras laderas) para eliminar los dientes triangulares junto a los muros de contención.
+  - Se retrasó el inicio del suavizado Gaussiano cerca del camino (`locCorrV + 7,5`) para que las paredes de roca no levanten los vértices del borde.
+  - Se agregó recorte quirúrgico de triángulos de terreno cuyos 3 vértices y centroide caen estrictamente bajo la cinta opaca de calzada + banquina (`vertUnderRoad`, excluyendo puentes, rotondas y túneles) para evitar que el terreno asome en depresiones o rasantes.
+  - Agregado `polygonOffset` a `shMat` (banquina) y ampliada la espalda de los muros de contención en `world_hd.js` (`hwT + 2,15 → hwT + 2,85`).
+- **Versión y caché PWA:** actualizadas a **`6.2.40`** (`stagemetry-pwa-v6240`).

@@ -1953,24 +1953,26 @@
       var signedLatE = n.dx * n.node.right.x + n.dz * n.node.right.z;
       var edgeCamberY = Math.tan(n.node.camber || 0) * Math.max(-locHW, Math.min(locHW, signedLatE));
 
-      // Base de apoyo sólida + transición geológica (calculada primero para fundir suavemente con bocas de túneles!)
-      var padOuter = locCorridor + 1.8;
+      // v6.2.40 — Base de apoyo más baja y ancha en rally + arranque suave de talud
+      // (evita que triángulos diagonales de la grilla de 5m/7.5m atraviesen la banquina o el pie de muros de contención!)
+      var padOuter = locCorridor + (isCircuitStage ? 1.8 : (isMobStage ? 3.8 : 2.8));
+      var padDrop = isCircuitStage ? 0.26 : 0.44;
       var baseElev;
       if (n.dist <= padOuter) {
-        baseElev = roadY + edgeCamberY - 0.22;
+        baseElev = roadY + edgeCamberY - padDrop;
       } else {
         var offVal = computeOffroadOffset(x, z, n);
         var rcNow = getRockCutInfo(n.u);
         var onCutSide = (rcNow.weight > 0.15 && (signedLatE * rcNow.side > 0));
-        // En cortes de montaña (rockCut), el paredón rocoso arranca más empinado y cercano (14m..18m)!
+        // En cortes de montaña (rockCut), el paredón rocoso arranca detrás del muro de contención sin pinchar la banquina
         var rampDist = offVal > 0
-          ? (onCutSide ? 15.5 : ((country.id === "monaco" || country.id === "argentina") ? 21.0 : 27.0))
+          ? (onCutSide ? 16.5 : ((country.id === "monaco" || country.id === "argentina") ? 21.5 : 27.0))
           : 31.0;
         var linNear = clamp01((n.dist - padOuter) / rampDist);
-        var powExp = onCutSide ? 1.28 : (offVal > 0 ? 1.56 : 1.82);
+        var powExp = onCutSide ? 1.88 : (offVal > 0 ? 1.94 : 1.82);
         var tNear = Math.pow(linNear, powExp);
         var farBoost = 1.0 + smoothstep(rampDist, 130.0, n.dist - padOuter) * (offVal > 0 ? 0.68 : 0.28);
-        baseElev = (roadY + edgeCamberY - 0.22) * (1.0 - tNear) + (roadY + offVal * farBoost) * tNear;
+        baseElev = (roadY + edgeCamberY - padDrop) * (1.0 - tNear) + (roadY + offVal * farBoost) * tNear;
 
         // Sutil cuneta de drenaje natural al pie de los cortes de roca/taludes ascendentes
         if (offVal > 4.0 && n.dist < padOuter + 4.5) {
@@ -2768,6 +2770,7 @@
       var vCols   = new Float32Array(posAttr.count * 3);
       var finalHeights = new Float32Array((TILE_SEGS + 1) * (TILE_SEGS + 1));
       var vertInTun = (tunnels.length > 0) ? new Uint8Array((TILE_SEGS + 1) * (TILE_SEGS + 1)) : null;
+      var vertUnderRoad = (!isCircuitStage) ? new Uint8Array((TILE_SEGS + 1) * (TILE_SEGS + 1)) : null;
       var vTunPadU = (tunnels.length > 0) ? (Math.max(4.5, CELL_W * 0.80) / Math.max(200, totalLength)) : 0;
 
       var rowStrideT = TILE_SEGS + 1;
@@ -2787,12 +2790,13 @@
           var locCorrV = (n.node.halfWidth || roadHW) + shoulderW;
           var smoothBlend = (isInTunnel(n.u, 0.010) || isInBridge(n.u, 0.006))
             ? smoothstep(locCorrV + 8.0, locCorrV + 28.0, n.dist)
-            : smoothstep(locCorrV + 5.5, locCorrV + 22.0, n.dist);
+            : smoothstep(locCorrV + 7.5, locCorrV + 24.0, n.dist);
           var vy = rawY * (1.0 - smoothBlend) + gY * smoothBlend;
 
           posAttr.setY(vi, vy);
           finalHeights[vi] = vy;
           if (vertInTun && n.dist < tunnelHW + 0.65 && isInTunnel(n.u, vTunPadU)) vertInTun[vi] = 1;
+          if (vertUnderRoad && n.dist <= locCorrV - 0.25 && !isInBridge(n.u, 0.015) && !isInRoundabout(n.u, 0.035) && !isInTunnel(n.u, 0.010)) vertUnderRoad[vi] = 1;
 
           // Pendiente geológica exacta en este vértice usando rawGrid con PAD=1 (O(1) sin lecturas extra!)
           var gIx = ix + PAD, gIz = iz + PAD;
@@ -2933,8 +2937,9 @@
       }
       smoothedTileHeights[tx + "_" + tz] = finalHeights;
 
-      // Recorte quirúrgico de terreno en bocas Y a lo largo del interior de túneles (v6.2.6: acotado al casco/portal!)
-      if (tunnels.length > 0) {
+      // Recorte quirúrgico de terreno en túneles y triángulos 100% cubiertos bajo calzada+banquina (v6.2.40)
+      if (tunnels.length > 0 || vertUnderRoad) {
+        var hasTunCut = tunnels.length > 0;
         var portalCutU = Math.max(8.5, CELL_W * 1.25) / Math.max(200, totalLength);
         var bodyCutPadU = Math.max(5.5, CELL_W * 0.90) / Math.max(200, totalLength);
         var portalLatMax = tunnelHW + Math.max(2.6, CELL_W * 0.42);
@@ -2942,37 +2947,54 @@
         var oldIdx = tileGeo.index.array;
         var filteredIdx = [];
         var tileCutMask = null;
+        var anyCut = false;
         for (var tt = 0; tt < oldIdx.length; tt += 3) {
           var ia = oldIdx[tt], ib = oldIdx[tt + 1], ic = oldIdx[tt + 2];
+          var allUnder = !!(vertUnderRoad && vertUnderRoad[ia] && vertUnderRoad[ib] && vertUnderRoad[ic]);
+          if (!hasTunCut && !allUnder) {
+            filteredIdx.push(ia, ib, ic);
+            continue;
+          }
           var cxT = (posAttr.getX(ia) + posAttr.getX(ib) + posAttr.getX(ic)) / 3;
           var czT = (posAttr.getZ(ia) + posAttr.getZ(ib) + posAttr.getZ(ic)) / 3;
           var cn = findNearestGlobal(cxT, czT);
-          var maxY = Math.max(posAttr.getY(ia), posAttr.getY(ib), posAttr.getY(ic));
-          var minY = Math.min(posAttr.getY(ia), posAttr.getY(ib), posAttr.getY(ic));
           var cutTri = false;
-          var hasVertInside = !!(vertInTun && (vertInTun[ia] || vertInTun[ib] || vertInTun[ic]));
-          if ((cn.dist < portalLatMax || hasVertInside) && isNearPortal(cn.u, portalCutU)) {
-            if (maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) cutTri = true;
+          var isTunTriCut = false;
+          if (hasTunCut) {
+            var maxY = Math.max(posAttr.getY(ia), posAttr.getY(ib), posAttr.getY(ic));
+            var minY = Math.min(posAttr.getY(ia), posAttr.getY(ib), posAttr.getY(ic));
+            var hasVertInside = !!(vertInTun && (vertInTun[ia] || vertInTun[ib] || vertInTun[ic]));
+            if ((cn.dist < portalLatMax || hasVertInside) && isNearPortal(cn.u, portalCutU)) {
+              if (maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) { cutTri = true; isTunTriCut = true; }
+            }
+            if (!cutTri) {
+              var tunC = getTunnelAt(cn.u, bodyCutPadU);
+              if (tunC && tunC.style !== "avalanche_gallery") {
+                if ((cn.dist < bodyLatMax || hasVertInside) && maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) { cutTri = true; isTunTriCut = true; }
+              } else if (tunC && tunC.style === "avalanche_gallery") {
+                if ((cn.dist < tunnelHW + 2.6 || hasVertInside) && maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.2) { cutTri = true; isTunTriCut = true; }
+              }
+            }
           }
-          if (!cutTri) {
-            var tunC = getTunnelAt(cn.u, bodyCutPadU);
-            if (tunC && tunC.style !== "avalanche_gallery") {
-              if ((cn.dist < bodyLatMax || hasVertInside) && maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.6) cutTri = true;
-            } else if (tunC && tunC.style === "avalanche_gallery") {
-              // Recorta si el centroide o cualquier vértice penetra la galería y sube por encima de la calzada
-              if ((cn.dist < tunnelHW + 2.6 || hasVertInside) && maxY > cn.cy + 0.14 && minY < cn.cy + TUNNEL_HEIGHT + 2.2) cutTri = true;
+          if (!cutTri && allUnder && cn) {
+            var cnCorr = (cn.node.halfWidth || roadHW) + shoulderW;
+            if (cn.dist <= cnCorr - 0.15 && !isInBridge(cn.u, 0.015) && !isInRoundabout(cn.u, 0.035) && !isInTunnel(cn.u, 0.010)) {
+              cutTri = true;
             }
           }
           if (cutTri) {
-            if (!tileCutMask) tileCutMask = new Uint8Array(TILE_SEGS * TILE_SEGS);
-            var qIx = Math.max(0, Math.min(TILE_SEGS - 1, Math.floor(((cxT - tOriginX) / TILE_SIZE) * TILE_SEGS)));
-            var qIz = Math.max(0, Math.min(TILE_SEGS - 1, Math.floor(((czT - tOriginZ) / TILE_SIZE) * TILE_SEGS)));
-            tileCutMask[qIz * TILE_SEGS + qIx] = 1;
+            anyCut = true;
+            if (isTunTriCut) {
+              if (!tileCutMask) tileCutMask = new Uint8Array(TILE_SEGS * TILE_SEGS);
+              var qIx = Math.max(0, Math.min(TILE_SEGS - 1, Math.floor(((cxT - tOriginX) / TILE_SIZE) * TILE_SEGS)));
+              var qIz = Math.max(0, Math.min(TILE_SEGS - 1, Math.floor(((czT - tOriginZ) / TILE_SIZE) * TILE_SEGS)));
+              tileCutMask[qIz * TILE_SEGS + qIx] = 1;
+            }
             continue;
           }
           filteredIdx.push(ia, ib, ic);
         }
-        tileGeo.setIndex(filteredIdx);
+        if (anyCut) tileGeo.setIndex(filteredIdx);
         if (tileCutMask) cutTerrainCells[tx + "_" + tz] = tileCutMask;
       }
 
@@ -3361,8 +3383,8 @@
       : (country.id === "germany" ? 0x8d927e
       : (country.id === "finland" ? 0xb4a488 : 0xe8f0f8)))))))))))));
     var shMat = isMobStage
-      ? new THREE.MeshLambertMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, side: THREE.DoubleSide })
-      : new THREE.MeshStandardMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, roughness: 0.96, side: THREE.DoubleSide });
+      ? new THREE.MeshLambertMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({ map: shOrigMap, color: shOrigCol, vertexColors: true, roughness: 0.96, polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide });
     shMesh = addChunkedRibbonMeshes(shChunkData, shMat, "road");
 
     var vgMesh = null, vgOrigCol = new THREE.Color(sTint[0] * 0.92, sTint[1] * 0.92, sTint[2] * 0.92);
@@ -7490,29 +7512,43 @@
         }
       }
 
-      // 6. PUENTE DE ARCOS DE PIEDRA HISTÓRICO (`stone_arch`: arcos de mampostería bajo el tablero + pilastras salientes!)
+      // 6. PUENTE DE ARCOS DE PIEDRA HISTÓRICO (`stone_arch`: arcos de mampostería estrictamente BAJO el tablero!)
       if (isStoneArch && iEnd > iStart + 4) {
         var archMatSt = new THREE.MeshStandardMaterial({ map: getStoneWallTexture(), color: 0xd4ccbe, roughness: 0.94 });
         var nArches = 2;
+        var brLenM = (pts[iEnd] && pts[iStart] && typeof pts[iEnd].dist === "number" && typeof pts[iStart].dist === "number")
+          ? Math.max(12.0, pts[iEnd].dist - pts[iStart].dist)
+          : ((iEnd - iStart) * 4.2);
+        var spanHalf = brLenM / (nArches * 2.15);
+        var archR = Math.max(3.8, Math.min(9.5, spanHalf * 0.78));
+        var archTube = 0.52;
+        var archScaleY = 0.50;
+        var archTopOff = (archR + archTube) * archScaleY;
+        var archGeoSt = new THREE.TorusGeometry(archR, archTube, 6, 12, Math.PI);
         for (var arI = 0; arI < nArches; arI++) {
-          var aMidIdx = Math.round(iStart + ((arI + 0.5) / nArches) * (iEnd - iStart));
+          var aIdx0 = Math.max(iStart, Math.floor(iStart + (arI / nArches) * (iEnd - iStart)));
+          var aIdx1 = Math.min(iEnd, Math.ceil(iStart + ((arI + 1) / nArches) * (iEnd - iStart)));
+          var aMidIdx = Math.round((aIdx0 + aIdx1) * 0.5);
           var aNd = pts[aMidIdx];
-          var aYawS = Math.atan2(aNd.tan.x, aNd.tan.z);
-          var spanHalf = ((iEnd - iStart) * 4.2) / (nArches * 2.15);
-          var ring = new THREE.Mesh(
-            new THREE.TorusGeometry(Math.max(4.5, Math.min(11.0, spanHalf * 0.78)), 0.72, 6, 12, Math.PI),
-            archMatSt
-          );
-          ring.scale.set(1.0, 0.55, 1.0);
-          ring.rotation.y = aYawS + Math.PI * 0.5;
+          var aStartNd = pts[aIdx0], aEndNd = pts[aIdx1];
+          var aYawS = Math.atan2(aEndNd.pos.x - aStartNd.pos.x, aEndNd.pos.z - aStartNd.pos.z);
+          var minDeckY = aNd.pos.y;
+          for (var ak = aIdx0; ak <= aIdx1; ak++) {
+            if (pts[ak] && pts[ak].pos.y < minDeckY) minDeckY = pts[ak].pos.y;
+          }
+          // Clave del arco (borde superior del tubo) anclada a -0.58m bajo el tablero más bajo del vano (0 intrusión!)
+          var archCenterY = minDeckY - 0.58 - archTopOff;
+          var archLat = bridgeHW + 0.58;
           for (var asS = -1; asS <= 1; asS += 2) {
-            var rClone = ring.clone();
-            rClone.position.set(
-              aNd.pos.x + aNd.right.x * asS * (bridgeHW + 0.15),
-              aNd.pos.y - 5.2,
-              aNd.pos.z + aNd.right.z * asS * (bridgeHW + 0.15)
+            var rMesh = new THREE.Mesh(archGeoSt, archMatSt);
+            rMesh.scale.set(1.0, archScaleY, 1.0);
+            rMesh.rotation.y = aYawS + Math.PI * 0.5;
+            rMesh.position.set(
+              aNd.pos.x + aNd.right.x * asS * archLat,
+              archCenterY,
+              aNd.pos.z + aNd.right.z * asS * archLat
             );
-            group.add(rClone);
+            group.add(rMesh);
           }
         }
       }
