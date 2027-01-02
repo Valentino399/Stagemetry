@@ -40,6 +40,10 @@
   var fpsFrames = 0, fpsAccum = 0, currentFps = 60;
   var shadowFrameTick = 0;
   var drsAccum = 0, drsFrames = 0, drsLowStreak = 0, drsHighStreak = 0, drsScale = 1.0, drsCooldown = 0;
+  var panicAccum = 0, panicFrames = 0;
+  var bootGovAccum = 0, bootGovFrames = 0, bootGovDone = false;
+  var _hudMeta = { lap: 1, lapTime: 0, bestLap: null, fps: 60 };
+  var _staticHudInput = { throttle: 0, brake: 0, handbrake: 0, steer: 0 };
 
   // Polvo base liviano (Parte 2 añade huellas 4x4, piedritas y chispas)
   var dustPool = [], dustCursor = 0;
@@ -281,13 +285,16 @@
       throw eGl;
     }
     renderer.userData = { antialias: !isMobInit };
-    // v5.38 — Detectar GPU móvil (ej. Mali-G52 en Xiaomi 14C vs Adreno 660/Mali-G78 en S21 FE)
+    // v5.38 / v6.2.41 — Detectar GPU móvil incluso si WEBGL_debug_renderer_info viene enmascarado
     if (isMobInit && window.CMR.Perf && window.CMR.Perf.setGpuInfo) {
+      var gpuStr = "";
       try {
         var glCtx = renderer.getContext();
         var dbgInfo = glCtx && glCtx.getExtension("WEBGL_debug_renderer_info");
-        if (dbgInfo) window.CMR.Perf.setGpuInfo(glCtx.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL));
+        if (dbgInfo) gpuStr = glCtx.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) || "";
+        if (!gpuStr && glCtx) gpuStr = glCtx.getParameter(glCtx.RENDERER) || "";
       } catch (eGpu) {}
+      window.CMR.Perf.setGpuInfo(gpuStr);
     }
     var initQ = (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : (isMobInit ? "LOW" : "HIGH");
     var initPr = (window.CMR.QualityProfiles && window.CMR.QualityProfiles.resolvePixelRatio)
@@ -522,9 +529,11 @@
     }
 
     if (window.CMR.CustomHud && window.CMR.CustomHud.update) {
-      window.CMR.CustomHud.update(dt, physics, input, trackInfo, {
-        lap: lap, lapTime: lapTime, bestLap: bestLap, fps: currentFps
-      });
+      _hudMeta.lap = lap;
+      _hudMeta.lapTime = lapTime;
+      _hudMeta.bestLap = bestLap;
+      _hudMeta.fps = currentFps;
+      window.CMR.CustomHud.update(dt, physics, input, trackInfo, _hudMeta);
       return;
     }
 
@@ -555,15 +564,17 @@
   function loop(now) {
     requestAnimationFrame(loop);
     if (document.hidden || contextLost) { lastTime = 0; return; }
-    if (!lastTime) lastTime = now;
-    var rawDtMs = (!lastTime ? 0 : (now - lastTime));
-    var frameDt = Math.min((now - lastTime) / 1000, window.CMR.Config.MAX_FRAME_DT);
+    var hadLast = (lastTime > 0);
+    if (!hadLast) lastTime = now;
+    var rawDtMs = hadLast ? Math.max(0, now - lastTime) : 16.67;
+    var rawFrameDt = Math.min(0.5, Math.max(0.0005, rawDtMs / 1000));
+    var frameDt = Math.min(rawFrameDt, window.CMR.Config.MAX_FRAME_DT);
     lastTime = now;
 
     var perfOv = window.CMR.PerfOverlay;
     var perfOn = !!(perfOv && perfOv.isActive && perfOv.isActive());
 
-    fpsFrames++; fpsAccum += frameDt;
+    fpsFrames++; fpsAccum += rawFrameDt;
     if (fpsAccum >= 0.4) {
       currentFps = Math.round(fpsFrames / fpsAccum);
       fpsFrames = 0; fpsAccum = 0;
@@ -831,19 +842,22 @@
       }
     }
 
-    // v5.26 — Cadencia adaptativa de sombras en móvil: 30Hz normal, 20Hz si entra en Tier 2 de estabilidad!
+    // v5.26 / v6.2.41 — Cadencia adaptativa de sombras en móvil (30Hz normal, 20Hz Tier 1/chase, 12Hz Tier 2; skip en low-end sin sombras manuales)
+    var isMobNow = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    var isLowEndNow = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
     var perfTierNow = (window.CMR.Perf && window.CMR.Perf.getDynamicTier) ? window.CMR.Perf.getDynamicTier() : 0;
-    var isChaseMob = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile() && camRig.getMode().id === "chase");
-    var shMod = (splitActive || perfTierNow >= 2 || isChaseMob) ? 4 : 2;
+    var isChaseMob = !!(isMobNow && camRig.getMode().id === "chase");
+    var skipLowEndSh = isLowEndNow && !!(window.CMR.VisualFX && window.CMR.VisualFX.getShadowConfig && !window.CMR.VisualFX.getShadowConfig().enabled);
+    var shMod = splitActive ? 4 : (perfTierNow >= 2 ? 5 : ((perfTierNow === 1 || isChaseMob) ? 3 : 2));
     shadowFrameTick++;
-    if (renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate && (shadowFrameTick % shMod) === 0) {
+    if (!skipLowEndSh && renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate && (shadowFrameTick % shMod) === 0) {
       renderer.shadowMap.needsUpdate = true;
     }
 
     // v6.1.5 — DRS suave opcional en 2P (solo activo si splitResMode === "auto"; en "hd" se mantiene nítido)
     if (splitActive && splitResMode === "auto" && !startHoldActive) {
-      if (splitDrsCool > 0) splitDrsCool -= frameDt;
-      splitDrsAccum += frameDt;
+      if (splitDrsCool > 0) splitDrsCool -= rawFrameDt;
+      splitDrsAccum += rawFrameDt;
       splitDrsFrames++;
       if (splitDrsAccum >= 1.4) {
         var avg2 = splitDrsFrames / splitDrsAccum;
@@ -872,53 +886,116 @@
       }
     }
 
-    // v5.27 — Gobernador Adaptativo con histéresis + enfriamiento de 4.5s (0 tirones por resize de backbuffer!)
-    if (!splitActive && window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile()) {
-      if (drsCooldown > 0) drsCooldown -= frameDt;
-      drsAccum += frameDt;
+    // v6.2.41 — Gobernador Adaptativo medido con rawFrameDt real (sin clamp de 0.04s)
+    if (!splitActive && isMobNow) {
+      var allowDrs = !!(renderer.userData && renderer.userData.autoDrs === true);
+      if (startHoldActive || paused) {
+        panicAccum = 0; panicFrames = 0;
+      } else {
+        // Fallback rápido de emergencia: si avgFps < 20 durante 2.0s reales, bajar -0.20 y promover a "low"
+        panicAccum += rawFrameDt;
+        panicFrames++;
+        if (panicAccum >= 2.0) {
+          var panicFps = panicFrames / panicAccum;
+          panicAccum = 0; panicFrames = 0;
+          if (panicFps < 20.0) {
+            if (window.CMR.Perf.getGpuTier && window.CMR.Perf.getGpuTier() !== "low" && window.CMR.Perf.demoteToLowTier) {
+              window.CMR.Perf.demoteToLowTier(true);
+            }
+            window.CMR.Perf.setDynamicTier(2);
+            syncCameraFar();
+            if (renderer.shadowMap) renderer.shadowMap.autoUpdate = false;
+            if (allowDrs) {
+              var pBasePr = (renderer.userData && renderer.userData.basePixelRatio) ? renderer.userData.basePixelRatio : renderer.getPixelRatio();
+              var pFloorPr = Math.min(pBasePr, 0.52);
+              var pMinScale = Math.min(0.60, pFloorPr / Math.max(0.5, pBasePr));
+              drsScale = Math.max(pMinScale, drsScale - 0.20);
+              var panicPr = Math.max(pFloorPr, Math.round(pBasePr * drsScale * 100) / 100);
+              if (Math.abs(renderer.getPixelRatio() - panicPr) > 0.015) {
+                renderer.setPixelRatio(panicPr);
+                drsCooldown = 2.0;
+              }
+            }
+            drsAccum = 0; drsFrames = 0; drsLowStreak = 0; drsHighStreak = 0;
+            perfTierNow = 2;
+          }
+        }
+
+        // Fallback temprano en los primeros 3.5s reales si no sostiene 42 FPS
+        if (!bootGovDone && window.CMR.Perf.getGpuTier && window.CMR.Perf.getGpuTier() !== "low") {
+          bootGovAccum += rawFrameDt;
+          bootGovFrames++;
+          if (bootGovAccum >= 3.5) {
+            bootGovDone = true;
+            if ((bootGovFrames / bootGovAccum) < 42.0 && window.CMR.Perf.demoteToLowTier) {
+              window.CMR.Perf.demoteToLowTier(true);
+              window.CMR.Perf.setDynamicTier(1);
+              syncCameraFar();
+              if (allowDrs && renderer.userData && renderer.userData.basePixelRatio) {
+                var newBase = renderer.userData.basePixelRatio;
+                if (renderer.getPixelRatio() > newBase + 0.015) {
+                  renderer.setPixelRatio(newBase);
+                  drsScale = 1.0;
+                  drsCooldown = 2.5;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (drsCooldown > 0) drsCooldown -= rawFrameDt;
+      drsAccum += rawFrameDt;
       drsFrames++;
       if (drsAccum >= 1.2) {
         var avgFps = drsFrames / drsAccum;
-        var allowDrs = !!(renderer.userData && renderer.userData.autoDrs === true);
         var basePr = (renderer.userData && renderer.userData.basePixelRatio) ? renderer.userData.basePixelRatio : renderer.getPixelRatio();
+        var prevTier = perfTierNow;
 
         if (avgFps < 39.0 && perfTierNow < 2) {
           window.CMR.Perf.setDynamicTier(2);
           drsHighStreak = 0; drsLowStreak++;
+          perfTierNow = 2;
         } else if (avgFps < 48.0 && perfTierNow < 1) {
           window.CMR.Perf.setDynamicTier(1);
           drsHighStreak = 0; drsLowStreak++;
+          perfTierNow = 1;
         } else if (avgFps >= 56.5) {
           drsLowStreak = 0;
           drsHighStreak++;
           if (drsHighStreak >= 4 && perfTierNow > 0) {
             window.CMR.Perf.setDynamicTier(perfTierNow - 1);
+            perfTierNow = perfTierNow - 1;
             drsHighStreak = 0;
           }
         } else {
           drsLowStreak = (avgFps < 49.0) ? (drsLowStreak + 1) : 0;
           drsHighStreak = 0;
         }
+        if (perfTierNow !== prevTier) syncCameraFar();
 
         if (allowDrs && drsCooldown <= 0 && !startHoldActive) {
           var changed = false;
           var isEntryD = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
-          var minScaleD = isEntryD ? 0.62 : 0.68;
+          var floorPr = Math.min(basePr, isEntryD ? 0.52 : 0.66);
+          var minScaleD = Math.min(isEntryD ? 0.60 : 0.68, floorPr / Math.max(0.5, basePr));
+          var nextCool = 3.5;
           if (drsLowStreak >= 2 && drsScale > minScaleD) {
-            drsScale = Math.max(minScaleD, drsScale - (avgFps < 34.0 ? 0.10 : 0.06));
+            drsScale = Math.max(minScaleD, drsScale - (avgFps < 34.0 ? 0.08 : 0.05));
             drsLowStreak = 0;
             changed = true;
-          } else if (avgFps >= 57.5 && drsScale < 1.0 && drsHighStreak >= 4) {
-            drsScale = Math.min(1.0, drsScale + 0.05);
+            nextCool = 3.5;
+          } else if (avgFps >= (isEntryD ? 56.5 : 57.5) && drsScale < 1.0 && drsHighStreak >= 5) {
+            drsScale = Math.min(1.0, drsScale + 0.04);
             drsHighStreak = 0;
             changed = true;
+            nextCool = 5.0;
           }
           if (changed) {
-            var floorPr = Math.min(basePr, isEntryD ? 0.60 : 0.66);
             var nextPr = Math.max(floorPr, Math.round(basePr * drsScale * 100) / 100);
-            if (Math.abs(renderer.getPixelRatio() - nextPr) > 0.025) {
+            if (Math.abs(renderer.getPixelRatio() - nextPr) >= 0.025) {
               renderer.setPixelRatio(nextPr);
-              drsCooldown = 4.5;
+              drsCooldown = nextCool;
             }
           }
         }
@@ -1445,9 +1522,12 @@
           var inf = track.query ? track.query(physics.pos.x, physics.pos.z) : (lastTrackInfo || { progress: 0 });
           lastTrackInfo = inf;
           if (window.CMR.CustomHud && window.CMR.CustomHud.update) {
-            window.CMR.CustomHud.update(0.016, physics, { throttle: 0, brake: 0, handbrake: 0, steer: physics.steerAngle || 0 }, inf, {
-              lap: lap, lapTime: lapTime, bestLap: bestLap, fps: currentFps
-            });
+            _staticHudInput.steer = physics.steerAngle || 0;
+            _hudMeta.lap = lap;
+            _hudMeta.lapTime = lapTime;
+            _hudMeta.bestLap = bestLap;
+            _hudMeta.fps = currentFps;
+            window.CMR.CustomHud.update(0.016, physics, _staticHudInput, inf, _hudMeta);
           }
         },
         replaceCarVisual: function (nv) {
@@ -1516,6 +1596,7 @@
             if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.updateFollow) window.CMR.HorizonWorld.updateFollow(camera, 0);
             if (renderer.shadowMap.enabled && !renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = true;
             drsScale = 1.0; drsAccum = 0; drsFrames = 0; drsHighStreak = 0; drsLowStreak = 0;
+            panicAccum = 0; panicFrames = 0;
             renderer.render(scene, camera);
           }
         }

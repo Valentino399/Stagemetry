@@ -17,6 +17,13 @@
 
   var SAMPLES = 520; // Se recalcula dinámicamente por longitud de tramo (~4.2m/seg)
   var TUNNEL_HEIGHT = 6.2;
+  function freezeStaticMesh(o) {
+    if (o) { o.updateMatrix(); o.matrixAutoUpdate = false; }
+    return o;
+  }
+  function numHashKey(gx, gz) {
+    return (gx + 32768) * 65536 + (gz + 32768);
+  }
   var ctxRef = null;
   var currentStageDef = null;
   var activeBuiltTrack = null;
@@ -1065,8 +1072,15 @@
 
     var stagePuddles = [];
     var stageBumps = [];
-    function evalRoadBumpOffset(u, distAlong, signedLat, halfW) {
-      if (!stageBumps.length) return { dy: 0, rough: 0, kind: null };
+    var _bumpZero = { dy: 0, rough: 0, kind: null };
+    var _bumpOut = { dy: 0, rough: 0, kind: null };
+    var _bumpOutB = { dy: 0, rough: 0, kind: null };
+    var _puddleOut = { depth: 0, norm: 0, type: "water" };
+    function evalRoadBumpOffset(u, distAlong, signedLat, halfW, outObj) {
+      if (!stageBumps.length) {
+        if (outObj) { outObj.dy = 0; outObj.rough = 0; outObj.kind = null; return outObj; }
+        return _bumpZero;
+      }
       var dySum = 0;
       var maxRough = 0;
       var hitKind = null;
@@ -1099,13 +1113,15 @@
           if (env2 * 0.78 > maxRough) { maxRough = env2 * 0.78; hitKind = "washboard"; }
         }
       }
-      return { dy: dySum, rough: maxRough, kind: hitKind };
+      var bOut = outObj || _bumpOut;
+      bOut.dy = dySum; bOut.rough = maxRough; bOut.kind = hitKind;
+      return bOut;
     }
 
     var activeWeatherMode = "day";
     function getPuddleAt(x, z, uApprox) {
       if (activeWeatherMode !== "rain" || !stagePuddles.length) return null;
-      var best = null;
+      var hasBest = false;
       for (var i = 0; i < stagePuddles.length; i++) {
         var pd = stagePuddles[i];
         if (Math.abs(uApprox - pd.u) > 0.016) continue;
@@ -1119,12 +1135,15 @@
         if (r2 < 1.0) {
           var falloff = 1.0 - r2;
           var dNow = pd.depth * Math.sqrt(falloff);
-          if (!best || dNow > best.depth) {
-            best = { depth: dNow, norm: falloff, type: pd.isMud ? "mud" : "water" };
+          if (!hasBest || dNow > _puddleOut.depth) {
+            _puddleOut.depth = dNow;
+            _puddleOut.norm = falloff;
+            _puddleOut.type = pd.isMud ? "mud" : "water";
+            hasBest = true;
           }
         }
       }
-      return best;
+      return hasBest ? _puddleOut : null;
     }
     function getForestDensity(u) {
       for (var i = 0; i < forestZones.length; i++) {
@@ -1353,16 +1372,17 @@
     // 2. Spatial Hash 2D Global (doble nivel: fino 34m + lejano 125m -> 10x más rápido al poblar 25–120m!)
     var CELL = 34;
     var CELL_FAR = 125;
-    var hash = {};
-    var farHash = {};
+    var hash = new Map();
+    var farHash = new Map();
     for (var i = 0; i < pts.length; i++) {
       var gx = Math.floor(pts[i].pos.x / CELL);
       var gz = Math.floor(pts[i].pos.z / CELL);
       for (var ox = -1; ox <= 1; ox++) {
         for (var oz = -1; oz <= 1; oz++) {
-          var key = (gx + ox) + "_" + (gz + oz);
-          if (!hash[key]) hash[key] = [];
-          hash[key].push(i);
+          var key = numHashKey(gx + ox, gz + oz);
+          var hArr = hash.get(key);
+          if (!hArr) { hArr = []; hash.set(key, hArr); }
+          hArr.push(i);
         }
       }
       if (i % 3 === 0 || i === pts.length - 1) {
@@ -1370,9 +1390,10 @@
         var fz = Math.floor(pts[i].pos.z / CELL_FAR);
         for (var fox = -1; fox <= 1; fox++) {
           for (var foz = -1; foz <= 1; foz++) {
-            var fkey = (fx + fox) + "_" + (fz + foz);
-            if (!farHash[fkey]) farHash[fkey] = [];
-            farHash[fkey].push(i);
+            var fkey = numHashKey(fx + fox, fz + foz);
+            var fhArr = farHash.get(fkey);
+            if (!fhArr) { fhArr = []; farHash.set(fkey, fhArr); }
+            fhArr.push(i);
           }
         }
       }
@@ -1396,7 +1417,7 @@
       var bIdx = -1, bDist2 = Infinity, bF = 0, bCx = 0, bCy = 0, bCz = 0, bDx = 0, bDz = 0, bDAlong = 0, bNode = pts[0];
       var a, bN, sx, sz, len2, f, cx, cz, dxf, dzf, dist2;
 
-      var bucket = hash[Math.floor(x / CELL) + "_" + Math.floor(z / CELL)];
+      var bucket = hash.get(numHashKey(Math.floor(x / CELL), Math.floor(z / CELL)));
       if (bucket && bucket.length > 0) {
         for (var b = 0; b < bucket.length; b++) {
           var idx = bucket[b];
@@ -1432,7 +1453,7 @@
           }
         }
       } else {
-        var fBucket = farHash[Math.floor(x / CELL_FAR) + "_" + Math.floor(z / CELL_FAR)];
+        var fBucket = farHash.get(numHashKey(Math.floor(x / CELL_FAR), Math.floor(z / CELL_FAR)));
         if (fBucket && fBucket.length > 0) {
           for (var fb = 0; fb < fBucket.length; fb++) {
             var fi = fBucket[fb];
@@ -2476,7 +2497,7 @@
 
       var roadBumpInfo = (!inTun && !inBr && n.dist <= locHW + 0.8)
         ? evalRoadBumpOffset(n.u, n.distAlong || 0, signedLat, locHW)
-        : { dy: 0, rough: 0, kind: null };
+        : _bumpZero;
       var roughIntensity = roadBumpInfo.rough || 0;
       if (roughIntensity > 0.08) {
         // Zonas de baches/serrucho/badenes restan tracción y suman resistencia real si vas pasado de velocidad!
@@ -3076,8 +3097,11 @@
         skGeo.setAttribute("color", new THREE.Float32BufferAttribute(skirtCol, 3));
         skGeo.setIndex(skirtIdx);
         skGeo.computeVertexNormals();
-        tileMesh.add(new THREE.Mesh(skGeo, terrainMat));
+        var skMesh = new THREE.Mesh(skGeo, terrainMat);
+        freezeStaticMesh(skMesh);
+        tileMesh.add(skMesh);
       }
+      freezeStaticMesh(tileMesh);
       group.add(tileMesh);
       var tSph = tileGeo.boundingSphere ? tileGeo.boundingSphere.clone() : new THREE.Sphere(new THREE.Vector3(tCenterX, 0, tCenterZ), TILE_SIZE * 0.85);
       tSph.radius += hasSkirt ? 82.0 : 28.0;
@@ -3179,7 +3203,7 @@
       }
       if (!isInBridge(segMidU, -0.0004) && !insideRbRoad) {
         var bVisA = evalRoadBumpOffset(a.u, a.dist || 0, 0, aHW);
-        var bVisB = evalRoadBumpOffset(b.u, b.dist || 0, 0, bHW);
+        var bVisB = evalRoadBumpOffset(b.u, b.dist || 0, 0, bHW, _bumpOutB);
         var wearA = (0.91 + 0.09 * fbm2D(a.pos.x * 0.038, a.pos.z * 0.038, (stageDef.seed || 77) + 5.0, 2)) * (1.0 - bVisA.rough * 0.20);
         var wearB = (0.91 + 0.09 * fbm2D(b.pos.x * 0.038, b.pos.z * 0.038, (stageDef.seed || 77) + 5.0, 2)) * (1.0 - bVisB.rough * 0.20);
         var edgeTint = (country.surface === "tarmac") ? 0.94 : (country.surface === "snow" ? 1.03 : 0.96);
@@ -3299,6 +3323,7 @@
         var m = new THREE.Mesh(g, mat);
         m.receiveShadow = true;
         m.frustumCulled = false;
+        freezeStaticMesh(m);
         group.add(m);
         if (!firstMesh) firstMesh = m;
         var sp = g.boundingSphere;
@@ -3336,19 +3361,24 @@
       metalness: isCircuitStage ? 0.01 : (pbrSetRoad ? pbrSetRoad.metalnessDry : 0.01),
       polygonOffset: true, polygonOffsetFactor: -1, side: THREE.DoubleSide
     };
+    var isLowEndRoadInit = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile()) &&
+      ((window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() !== "ULTRA" : true);
+    var allowRoadNormInit = !isLowEndRoadInit && !((window.CMR.Perf && window.CMR.Perf.budget) && window.CMR.Perf.budget("normalMaps") === false);
     if (isCircuitStage) {
-      roadMatCfg.roughnessMap = createCircuitAsphaltRoughnessTexture();
-      if (!isMobStage) {
-        roadMatCfg.bumpMap = roadMatCfg.roughnessMap;
-        roadMatCfg.bumpScale = 0.018;
+      if (!isLowEndRoadInit) {
+        roadMatCfg.roughnessMap = createCircuitAsphaltRoughnessTexture();
+        if (!isMobStage) {
+          roadMatCfg.bumpMap = roadMatCfg.roughnessMap;
+          roadMatCfg.bumpScale = 0.018;
+        }
       }
-    } else if (pbrSetRoad) {
-      if (pbrSetRoad.normalMap) {
+    } else if (pbrSetRoad && !isLowEndRoadInit) {
+      if (allowRoadNormInit && pbrSetRoad.normalMap) {
         roadMatCfg.normalMap = pbrSetRoad.normalMap;
         var nSc = pbrSetRoad.normalScale || 0.55;
         roadMatCfg.normalScale = new THREE.Vector2(nSc, nSc);
       }
-      if (pbrSetRoad.roughnessMap) roadMatCfg.roughnessMap = pbrSetRoad.roughnessMap;
+      if (allowRoadNormInit && pbrSetRoad.roughnessMap) roadMatCfg.roughnessMap = pbrSetRoad.roughnessMap;
       // v6.2.32 — Micro-relieve estilo Spa en TODOS los tramos (reutiliza roughnessMap o albedo, 0 VRAM extra)
       if (!isMobStage) {
         roadMatCfg.bumpMap = pbrSetRoad.roughnessMap || roadMatCfg.map;
@@ -3775,6 +3805,8 @@
         }
         cBrdInst.frustumCulled = false;
         cPstInst.frustumCulled = false;
+        freezeStaticMesh(cBrdInst);
+        freezeStaticMesh(cPstInst);
         group.add(cBrdInst, cPstInst);
         if (colWorld && colWorld.addBreakable) {
           for (var ciBr2 = 0; ciBr2 < chevCoords.length; ciBr2++) {
@@ -3879,10 +3911,14 @@
       var isRain = wObj ? (wObj.surfaceMode === "rain") : (activeWeatherMode === "rain");
       var isNightSurf = !!(wObj && wObj.time === "night");
       var surfKey = isSnow ? "snowfall" : (isRain ? "rain" : "day");
-      var envMap = (window.CMR.SkyDome && window.CMR.SkyDome.getEnvMap) ? window.CMR.SkyDome.getEnvMap() : null;
+      var isLowEndRoad = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile()) &&
+        ((window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() !== "ULTRA" : true);
+      var allowRoadNormal = !isLowEndRoad && !((window.CMR.Perf && window.CMR.Perf.budget) && window.CMR.Perf.budget("normalMaps") === false);
+      var allowRoadEnv = !isLowEndRoad && !((window.CMR.Perf && window.CMR.Perf.budget) && window.CMR.Perf.budget("envReflections") === false);
+      var envMap = (allowRoadEnv && window.CMR.SkyDome && window.CMR.SkyDome.getEnvMap) ? window.CMR.SkyDome.getEnvMap() : null;
       var pbr = textures.pbr || {};
 
-      // 1) Calzada principal — v6.2.32: micro-relieve bumpMap y envMap estilo Spa en TODOS los tramos (seco, noche, lluvia y nieve)
+      // 1) Calzada principal — v6.2.32 / v6.2.41: micro-relieve bumpMap y envMap (anulado en móvil gama entrada salvo ULTRA)
       if (roadMesh && roadMesh.material) {
         var rMat = roadMesh.material;
         rMat.userData = rMat.userData || {};
@@ -3890,54 +3926,54 @@
         if (isSnow) {
           rMat.map = textures.snow || roadOrigMap;
           rMat.vertexColors = false;
-          rMat.normalMap = (pbr.snow && pbr.snow.normalMap) ? pbr.snow.normalMap : roadOrigNormal;
-          rMat.roughnessMap = (pbr.snow && pbr.snow.roughnessMap) ? pbr.snow.roughnessMap : null;
-          rMat.bumpMap = (!isMobStage && pbr.snow) ? (pbr.snow.roughnessMap || textures.snow || null) : null;
+          rMat.normalMap = (allowRoadNormal && pbr.snow && pbr.snow.normalMap) ? pbr.snow.normalMap : (allowRoadNormal ? roadOrigNormal : null);
+          rMat.roughnessMap = (allowRoadNormal && pbr.snow && pbr.snow.roughnessMap) ? pbr.snow.roughnessMap : null;
+          rMat.bumpMap = (!isMobStage && !isLowEndRoad && pbr.snow) ? (pbr.snow.roughnessMap || textures.snow || null) : null;
           rMat.bumpScale = 0.020;
           rMat.color.setHex(isNightSurf ? 0xd8e4f0 : 0xf2f7fc);
           rMat.roughness = isNightSurf ? 0.78 : 0.84;
           rMat.metalness = 0.03;
-          rMat.envMap = (!isMobStage && envMap) ? envMap : null;
+          rMat.envMap = (!isMobStage && allowRoadEnv && envMap) ? envMap : null;
           rMat.envMapIntensity = isNightSurf ? 0.18 : 0.12;
         } else if (isRain) {
           if (country.surface === "tarmac") {
             rMat.map = isCircuitStage ? roadOrigMap : (textures.tarmac || roadOrigMap);
             rMat.vertexColors = !isCircuitStage;
-            rMat.normalMap = (pbr.tarmac && pbr.tarmac.normalMap) ? pbr.tarmac.normalMap : roadOrigNormal;
-            rMat.roughnessMap = (pbr.tarmac && pbr.tarmac.roughnessMapWet) ? pbr.tarmac.roughnessMapWet : null;
-            rMat.bumpMap = (!isMobStage) ? (roadOrigBumpMap || (pbr.tarmac && (pbr.tarmac.roughnessMapWet || textures.tarmac)) || null) : null;
+            rMat.normalMap = (allowRoadNormal && pbr.tarmac && pbr.tarmac.normalMap) ? pbr.tarmac.normalMap : (allowRoadNormal ? roadOrigNormal : null);
+            rMat.roughnessMap = (allowRoadNormal && pbr.tarmac && pbr.tarmac.roughnessMapWet) ? pbr.tarmac.roughnessMapWet : null;
+            rMat.bumpMap = (!isMobStage && !isLowEndRoad) ? (roadOrigBumpMap || (pbr.tarmac && (pbr.tarmac.roughnessMapWet || textures.tarmac)) || null) : null;
             rMat.bumpScale = 0.014;
             rMat.color.setHex(0x687280);
             rMat.roughness = 0.24;
             rMat.metalness = 0.16;
-            rMat.envMap = envMap;
+            rMat.envMap = allowRoadEnv ? envMap : null;
             rMat.envMapIntensity = isNightSurf ? 0.92 : 0.82;
           } else {
             rMat.map = textures.mud || roadOrigMap;
             rMat.vertexColors = false;
-            rMat.normalMap = (pbr.mud && pbr.mud.normalMap) ? pbr.mud.normalMap : roadOrigNormal;
-            rMat.roughnessMap = (pbr.mud && pbr.mud.roughnessMapWet) ? pbr.mud.roughnessMapWet : null;
-            rMat.bumpMap = (!isMobStage && pbr.mud) ? (pbr.mud.roughnessMapWet || textures.mud || null) : null;
+            rMat.normalMap = (allowRoadNormal && pbr.mud && pbr.mud.normalMap) ? pbr.mud.normalMap : (allowRoadNormal ? roadOrigNormal : null);
+            rMat.roughnessMap = (allowRoadNormal && pbr.mud && pbr.mud.roughnessMapWet) ? pbr.mud.roughnessMapWet : null;
+            rMat.bumpMap = (!isMobStage && !isLowEndRoad && pbr.mud) ? (pbr.mud.roughnessMapWet || textures.mud || null) : null;
             rMat.bumpScale = 0.022;
             rMat.color.setHex(country.surface === "snow" ? 0x7b6a5a : 0x785a40);
             rMat.roughness = 0.30;
             rMat.metalness = 0.11;
-            rMat.envMap = envMap;
+            rMat.envMap = allowRoadEnv ? envMap : null;
             rMat.envMapIntensity = isNightSurf ? 0.72 : 0.64;
           }
         } else {
           rMat.map = roadOrigMap;
           rMat.vertexColors = !isCircuitStage;
-          rMat.normalMap = roadOrigNormal;
-          rMat.roughnessMap = roadOrigRoughMap || null;
-          rMat.bumpMap = (!isMobStage) ? (roadOrigBumpMap || null) : null;
+          rMat.normalMap = allowRoadNormal ? roadOrigNormal : null;
+          rMat.roughnessMap = allowRoadNormal ? (roadOrigRoughMap || null) : null;
+          rMat.bumpMap = (!isMobStage && !isLowEndRoad) ? (roadOrigBumpMap || null) : null;
           if (rMat.bumpMap) {
             rMat.bumpScale = isCircuitStage ? 0.018 : ((country.surface === "tarmac") ? 0.016 : ((country.surface === "snow") ? 0.018 : 0.024));
           }
           rMat.color.setHex(roadOrigTint);
           rMat.roughness = isCircuitStage ? roadOrigRough : ((country.surface === "tarmac") ? 0.80 : ((country.surface === "snow") ? 0.86 : 0.94));
           rMat.metalness = (isNightSurf && country.surface === "tarmac") ? 0.04 : 0.01;
-          if (!isMobStage && envMap) {
+          if (!isMobStage && allowRoadEnv && envMap) {
             if (isCircuitStage) {
               rMat.envMap = envMap; rMat.envMapIntensity = 0.24;
             } else if (country.surface === "tarmac") {
@@ -3953,9 +3989,9 @@
             rMat.envMap = null;
           }
         }
-        rMat.userData.targetRoadBump = rMat.bumpMap;
+        rMat.userData.targetRoadBump = isLowEndRoad ? null : rMat.bumpMap;
         rMat.userData.targetRoadBumpScale = rMat.bumpScale || 0.018;
-        rMat.userData.targetRoadEnvInt = rMat.envMap ? (rMat.envMapIntensity || 0) : 0;
+        rMat.userData.targetRoadEnvInt = (isLowEndRoad || !rMat.envMap) ? 0 : (rMat.envMapIntensity || 0);
         rMat.needsUpdate = true;
       }
 
@@ -4098,10 +4134,10 @@
       // 7) Charcos de lluvia y barro visibles
       if (puddlesGroup) {
         puddlesGroup.visible = isRain;
-        if (isRain && envMap) {
+        if (isRain) {
           puddlesGroup.traverse(function (o) {
             if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
-              o.material.envMap = envMap;
+              o.material.envMap = (allowRoadEnv && envMap) ? envMap : null;
               o.material.needsUpdate = true;
             }
           });
@@ -5087,6 +5123,7 @@
         inst.castShadow = !!castSh;
         inst.receiveShadow = !!recvSh;
         inst.frustumCulled = false;
+        freezeStaticMesh(inst);
       }
       if (inst) group.add(inst);
     };
@@ -6158,6 +6195,7 @@
       }
     }
     tireInst.instanceMatrix.needsUpdate = true;
+    freezeStaticMesh(tireInst);
     pitGrp.add(tireInst);
 
     // Sombra de contacto oscura proyectada por la barrera de neumáticos sobre el césped
@@ -6189,6 +6227,7 @@
       pfPostInst.setMatrixAt(pfi, pfDum.matrix);
     }
     pfPostInst.instanceMatrix.needsUpdate = true;
+    freezeStaticMesh(pfPostInst);
     pitGrp.add(pfPostInst);
 
     // Edificio principal de boxes de dos plantas con garajes 3D abiertos y 100% deshabitados
@@ -6307,6 +6346,7 @@
       im.instanceMatrix.needsUpdate = true;
       im.castShadow = !isMobG;
       im.receiveShadow = true;
+      freezeStaticMesh(im);
       garageBldg.add(im);
     }
     pushPitInst(new THREE.BoxGeometry(0.95, 1.05, 1.35), redToolMat, toolMats);
@@ -6879,6 +6919,8 @@
         cfPostInst.instanceMatrix.needsUpdate = true;
         cfRailInst.instanceMatrix.needsUpdate = true;
         cfPostInst.castShadow = false;
+        freezeStaticMesh(cfPostInst);
+        freezeStaticMesh(cfRailInst);
         group.add(cfPostInst, cfRailInst);
       }
     }
@@ -7330,6 +7372,7 @@
           var hInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.030, 0.030, 1.0, 5), cableMat, hangerMats.length);
           for (var hm = 0; hm < hangerMats.length; hm++) hInst.setMatrixAt(hm, hangerMats[hm]);
           hInst.frustumCulled = false;
+          freezeStaticMesh(hInst);
           group.add(hInst);
         }
       }
@@ -7713,11 +7756,13 @@
       var pInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 1.85, 0.28), railMat, postMatrices.length);
       for (var p = 0; p < postMatrices.length; p++) pInst.setMatrixAt(p, postMatrices[p]);
       pInst.castShadow = false;
+      freezeStaticMesh(pInst);
       group.add(pInst);
     }
     if (pierMatrices.length > 0) {
       var prInst = new THREE.InstancedMesh(new THREE.BoxGeometry(bridgeHW * 1.85, 13.5, 1.35), pillarMat, pierMatrices.length);
       for (var k = 0; k < pierMatrices.length; k++) prInst.setMatrixAt(k, pierMatrices[k]);
+      freezeStaticMesh(prInst);
       group.add(prInst);
     }
     var brMatRef = null, brOrigHex = country.id === "argentina" ? 0x8e8372 : 0x6c7278;
@@ -7727,6 +7772,7 @@
       var brInst = new THREE.InstancedMesh(brGeo, brMatRef, bankRockMats.length);
       for (var rk = 0; rk < bankRockMats.length; rk++) brInst.setMatrixAt(rk, bankRockMats[rk]);
       brInst.receiveShadow = true;
+      freezeStaticMesh(brInst);
       group.add(brInst);
     }
     var bbMatRef = null, bbOrigHex = country.id === "sweden" ? 0xc2d4e4 : (country.id === "argentina" ? 0x6f7336 : 0x2f5a25);
@@ -7736,6 +7782,7 @@
       var bbInst = new THREE.InstancedMesh(bbGeo, bbMatRef, bankBushMats.length);
       for (var bk = 0; bk < bankBushMats.length; bk++) bbInst.setMatrixAt(bk, bankBushMats[bk]);
       bbInst.receiveShadow = true;
+      freezeStaticMesh(bbInst);
       group.add(bbInst);
     }
     return {
@@ -7924,6 +7971,7 @@
       var crInst = new THREE.InstancedMesh(crGeo, crMat, creekRockMats.length);
       for (var k = 0; k < creekRockMats.length; k++) crInst.setMatrixAt(k, creekRockMats[k]);
       crInst.receiveShadow = true;
+      freezeStaticMesh(crInst);
       group.add(crInst);
     }
     if (creekBushMats.length > 0) {
@@ -7932,6 +7980,7 @@
       var cbInst = new THREE.InstancedMesh(cbGeo, new THREE.MeshStandardMaterial({ color: cbCol, roughness: 0.95, flatShading: true }), creekBushMats.length);
       for (var m = 0; m < creekBushMats.length; m++) cbInst.setMatrixAt(m, creekBushMats[m]);
       cbInst.receiveShadow = true;
+      freezeStaticMesh(cbInst);
       group.add(cbInst);
     }
 
@@ -8022,6 +8071,7 @@
       var fInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.10, 1.35, 3.8), fenceMat, barMats.length);
       for (var fm = 0; fm < barMats.length; fm++) fInst.setMatrixAt(fm, barMats[fm]);
       fInst.receiveShadow = true;
+      freezeStaticMesh(fInst);
       group.add(fInst);
     }
 
@@ -8273,6 +8323,7 @@
     }
     inst.receiveShadow = true;
     inst.castShadow = false;
+    freezeStaticMesh(inst);
     group.add(inst);
 
     if (window.CMR.Snowbanks && window.CMR.Snowbanks.register) {
@@ -8350,6 +8401,8 @@
         cInst.setMatrixAt(k, capMats[k]);
       }
       wInst.receiveShadow = true;
+      freezeStaticMesh(wInst);
+      freezeStaticMesh(cInst);
       group.add(wInst, cInst);
       return { wallMat: stMat, capMat: cpMat };
     }
@@ -8558,6 +8611,7 @@
         inst = new THREE.InstancedMesh(geo, mat, mats.length);
         for (var m = 0; m < mats.length; m++) inst.setMatrixAt(m, mats[m]);
         inst.frustumCulled = false;
+        freezeStaticMesh(inst);
       }
       if (inst) group.add(inst);
       if (colWorldRef && colWorldRef.addBreakable) {

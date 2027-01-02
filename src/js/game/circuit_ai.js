@@ -112,9 +112,13 @@
     }
     _shadowOrder.sort(function (a, b) { return a._d2 - b._d2; });
     var near2 = SHADOW_NEAR_M * SHADOW_NEAR_M;
+    var isLowEndAi = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
+    var isMobAi = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    var shOffAi = !!(window.CMR.VisualFX && window.CMR.VisualFX.getShadowConfig && !window.CMR.VisualFX.getShadowConfig().enabled);
+    var maxShadowCars = (isLowEndAi || shOffAi) ? 0 : (isMobAi ? 2 : SHADOW_MAX_CARS);
     for (var k = 0; k < _shadowOrder.length; k++) {
       var rr = _shadowOrder[k];
-      var on = (k < SHADOW_MAX_CARS && rr._d2 < 140 * 140) || (rr._d2 < near2 && k < SHADOW_MAX_CARS + 2);
+      var on = (maxShadowCars > 0) && ((k < maxShadowCars && rr._d2 < 140 * 140) || (rr._d2 < near2 && k < maxShadowCars + (isMobAi ? 0 : 2)));
       if (rr.shadowOn !== on) {
         rr.shadowOn = on;
         if (rr.vis && rr.vis.setAiShadows) { try { rr.vis.setAiShadows(on); } catch (e) {} }
@@ -316,8 +320,12 @@
   var _vAhead = new THREE.Vector3();
   var _vTmpTan = new THREE.Vector3();
   var _vTmpRight = new THREE.Vector3();
+  var _sampleOut = { halfWidth: 6, curvature: 0, d: 0 };
+  var _sampleLook = { halfWidth: 6, curvature: 0, d: 0 };
+  var _rSph = [[0, 0], [0, 0]];
+  var _pSph = [[0, 0], [0, 0]];
 
-  function sampleNode(pts, distSigned, outPos, outTan, outRight) {
+  function sampleNode(pts, distSigned, outPos, outTan, outRight, outSample) {
     var nWrap = pts.length - 1;
     var tot = pts[nWrap].dist || totalLen || 1;
     var d = ((distSigned % tot) + tot) % tot;
@@ -335,7 +343,11 @@
     outRight.copy(a.right).lerp(b.right, t).normalize();
     var hwA = a.halfWidth || roadHW, hwB = b.halfWidth || roadHW;
     var cA = a.curvature || 0, cB = b.curvature || 0;
-    return { halfWidth: hwA + (hwB - hwA) * t, curvature: cA + (cB - cA) * t, d: d };
+    var res = outSample || _sampleOut;
+    res.halfWidth = hwA + (hwB - hwA) * t;
+    res.curvature = cA + (cB - cA) * t;
+    res.d = d;
+    return res;
   }
 
   function ensurePosHud() {
@@ -679,6 +691,9 @@
     if (pEl) pEl.style.display = "block";
     setPosText(AI_COUNT + 1);
     hudTick = 0;
+    if (window.CMR.LiteMode && window.CMR.LiteMode.refresh) {
+      window.CMR.LiteMode.refresh();
+    }
   }
 
   function update(payload) {
@@ -747,7 +762,7 @@
       var targetSpd = r.topSpeed;
       for (var li = 0; li < LOOK_DISTS.length; li++) {
         var ld = LOOK_DISTS[li] * (li === 0 ? 1 : bl);
-        var cS = sampleNode(activePts, r.dist + ld, _vAhead, _vTmpTan, _vTmpRight).curvature;
+        var cS = sampleNode(activePts, r.dist + ld, _vAhead, _vTmpTan, _vTmpRight, _sampleLook).curvature;
         var cA = Math.abs(cS);
         if (li === 1) { c1s = cS; c1 = cA; }
         // Curvatura real (1/m). Antes se usaba un radio ~5 veces más cerrado que el real y los rivales
@@ -955,11 +970,12 @@
       var hitAny = false;
       if (Math.abs(r.x - phys.pos.x) < 6.5 && Math.abs(r.z - phys.pos.z) < 6.5) {
       var rSin = Math.sin(r.yaw), rCos = Math.cos(r.yaw);
-      var rSph = [
-        [r.x + rSin * 1.15, r.z + rCos * 1.15],
-        [r.x - rSin * 1.15, r.z - rCos * 1.15]
-      ];
-      var pSph = [[pFrontX, pFrontZ], [pRearX, pRearZ]];
+      _rSph[0][0] = r.x + rSin * 1.15; _rSph[0][1] = r.z + rCos * 1.15;
+      _rSph[1][0] = r.x - rSin * 1.15; _rSph[1][1] = r.z - rCos * 1.15;
+      _pSph[0][0] = pFrontX; _pSph[0][1] = pFrontZ;
+      _pSph[1][0] = pRearX;  _pSph[1][1] = pRearZ;
+      var rSph = _rSph;
+      var pSph = _pSph;
       var minSep = 1.88;
       var minSep2 = minSep * minSep;
       for (var si = 0; si < 2; si++) {

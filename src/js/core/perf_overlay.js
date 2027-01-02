@@ -35,6 +35,8 @@
   var lastWeather = "";
   var lastFar = 0;
   var lastStage = "";
+  var lastGpuTier = "-";
+  var lastPr = 1.0;
   var frameStartNow = 0;
 
   var PEAK_AUTO_RESET_MS = 4000;
@@ -172,6 +174,8 @@
       lastFar = (camera && camera.far) ? Math.round(camera.far) : 0;
       var stDef = (window.CMR.StageManager && window.CMR.StageManager.getCurrentStageDef) ? window.CMR.StageManager.getCurrentStageDef() : null;
       lastStage = stDef && stDef.id ? stDef.id : "-";
+      lastGpuTier = (window.CMR.Perf && window.CMR.Perf.getGpuTier) ? window.CMR.Perf.getGpuTier() : "-";
+      lastPr = (renderer && renderer.getPixelRatio) ? renderer.getPixelRatio() : 1.0;
 
       if (panelEl) {
         dom.fps.textContent = String(lastFps);
@@ -188,7 +192,7 @@
         dom.lgt.textContent = String(lastLights);
         dom.sh.textContent = String(lastShadowLights);
         dom.far.textContent = String(lastFar);
-        dom.meta.textContent = lastQual + " | " + lastStage + " | " + lastWeather;
+        dom.meta.textContent = lastQual + " (" + lastGpuTier + " " + lastPr.toFixed(2) + "x) | " + lastStage + " | " + lastWeather;
       }
     }
 
@@ -213,6 +217,8 @@
       dynamicLights: lastLights,
       shadowLights: lastShadowLights,
       quality: lastQual,
+      gpuTier: lastGpuTier,
+      pixelRatio: lastPr,
       weather: lastWeather,
       stageId: lastStage,
       far: lastFar

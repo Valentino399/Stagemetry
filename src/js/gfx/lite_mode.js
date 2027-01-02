@@ -34,7 +34,7 @@
   function applyLights(scene) {
     if (!scene) return 0;
     if (window.CMR.LightPool && window.CMR.LightPool.syncQuality) {
-      return window.CMR.LightPool.syncQuality();
+      return window.CMR.LightPool.syncQuality(false);
     }
     return 0;
   }
@@ -51,12 +51,20 @@
     return out;
   }
 
-  function canSimplify(m, keepMaps) {
+  function isLowEndNonUltra() {
+    var q = (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : "HIGH";
+    return q !== "ULTRA" && !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
+  }
+
+  function canSimplify(m, keepMaps, isLowEnd) {
     if (!m || m.type !== "MeshStandardMaterial") return false;
     if (m.onBeforeCompile !== basePrototypeHook) return false; // material con programa propio
-    if (m.envMap || m.displacementMap) return false;
+    if (m.displacementMap) return false;
     if (m.userData && m.userData.keepPbr) return false;
-    if (m.map && keepMaps.indexOf(m.map) >= 0) return false;   // la cinta del camino conserva su brillo mojado
+    if (!isLowEnd) {
+      if (m.envMap) return false;
+      if (m.map && keepMaps.indexOf(m.map) >= 0) return false;   // la cinta del camino conserva su brillo mojado fuera de gama de entrada
+    }
     return true;
   }
 
@@ -101,6 +109,7 @@
     }
     if (!group) return 0;
     var keep = roadMaps(ctx);
+    var isLowEnd = isLowEndNonUltra();
     var count = 0;
     group.traverse(function (o) {
       if (!o.isMesh || !o.material || (o.userData && o.userData.simpleDone)) return;
@@ -108,10 +117,15 @@
       if (Array.isArray(orig)) {
         next = [];
         for (var k = 0; k < orig.length; k++) {
-          if (canSimplify(orig[k], keep)) { next.push(simpleOf(orig[k])); changed = true; }
-          else next.push(orig[k]);
+          if (canSimplify(orig[k], keep, isLowEnd)) {
+            if (isLowEnd) { orig[k].envMap = null; orig[k].normalMap = null; orig[k].roughnessMap = null; orig[k].bumpMap = null; }
+            next.push(simpleOf(orig[k])); changed = true;
+          } else next.push(orig[k]);
         }
-      } else if (canSimplify(orig, keep)) { next = simpleOf(orig); changed = true; }
+      } else if (canSimplify(orig, keep, isLowEnd)) {
+        if (isLowEnd) { orig.envMap = null; orig.normalMap = null; orig.roughnessMap = null; orig.bumpMap = null; }
+        next = simpleOf(orig); changed = true;
+      }
       if (!changed) return;
       swapped.push({ mesh: o, pbr: orig });
       o.material = next;
@@ -125,7 +139,8 @@
   function simpleCarMatOf(pbr) {
     var hit = carMatCache[pbr.uuid];
     if (hit) return hit;
-    var glossy = (typeof pbr.roughness === "number" && pbr.roughness < 0.52);
+    var forceLambertCar = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
+    var glossy = !forceLambertCar && (typeof pbr.roughness === "number" && pbr.roughness < 0.52);
     var cfg = {
       side: pbr.side, vertexColors: pbr.vertexColors, alphaTest: pbr.alphaTest,
       depthWrite: pbr.depthWrite, depthTest: pbr.depthTest, fog: pbr.fog,
@@ -147,20 +162,12 @@
     return mat;
   }
 
-  function setSimpleCarMaterials(ctx, on) {
-    if (!on) {
-      for (var i = 0; i < carSwapped.length; i++) {
-        if (carSwapped[i].mesh) carSwapped[i].mesh.material = carSwapped[i].pbr;
-      }
-      for (var id in carMatCache) { try { carMatCache[id].dispose(); } catch (e0) {} }
-      carSwapped = []; carMatCache = {}; carSimpleOn = false;
-      return 0;
-    }
-    var root = ctx && ctx.carVisual ? ctx.carVisual.root : null;
+  function simplifyCarRoot(root) {
     if (!root) return 0;
     var count = 0;
     root.traverse(function (o) {
       if (!o.isMesh || !o.material) return;
+      if (o.userData && o.userData.carSimpleDone) return;
       var orig = o.material, changed = false, next;
       if (Array.isArray(orig)) {
         next = [];
@@ -176,8 +183,36 @@
       if (!changed) return;
       carSwapped.push({ mesh: o, pbr: orig });
       o.material = next;
+      o.userData = o.userData || {};
+      o.userData.carSimpleDone = true;
       count++;
     });
+    return count;
+  }
+
+  function setSimpleCarMaterials(ctx, on) {
+    if (!on) {
+      for (var i = 0; i < carSwapped.length; i++) {
+        var recC = carSwapped[i];
+        if (recC.mesh) {
+          recC.mesh.material = recC.pbr;
+          if (recC.mesh.userData) delete recC.mesh.userData.carSimpleDone;
+        }
+      }
+      for (var id in carMatCache) { try { carMatCache[id].dispose(); } catch (e0) {} }
+      carSwapped = []; carMatCache = {}; carSimpleOn = false;
+      return 0;
+    }
+    var count = 0;
+    if (ctx && ctx.carVisual && ctx.carVisual.root) count += simplifyCarRoot(ctx.carVisual.root);
+    if (ctx && ctx.carVisual2 && ctx.carVisual2.root) count += simplifyCarRoot(ctx.carVisual2.root);
+    var aiRacers = (window.CMR.CircuitAI && window.CMR.CircuitAI.getRacers) ? window.CMR.CircuitAI.getRacers() : null;
+    if (aiRacers && aiRacers.length) {
+      for (var ai = 0; ai < aiRacers.length; ai++) {
+        var rVis = aiRacers[ai] && aiRacers[ai].vis;
+        if (rVis && rVis.root) count += simplifyCarRoot(rVis.root);
+      }
+    }
     carSimpleOn = true;
     return count;
   }
@@ -295,6 +330,7 @@
   }
 
   window.CMR.Events.on("stage:loaded", function (ev) {
+    if (window.CMR.LightPool && window.CMR.LightPool.syncQuality) window.CMR.LightPool.syncQuality(false);
     if (ev && ev.reused) return; // v5.38 — Reinicio rápido del mismo tramo: conservar materiales ya simplificados!
     retirePrevious(); applyAll(true);
   });

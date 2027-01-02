@@ -63,77 +63,11 @@
 
   function get(id) { return PROFILES[id] || PROFILES.HIGH; }
 
-  // Distancias por nombre (en celular se ajustan justo más allá de la niebla para 0 pérdida visual y +40% FPS!)
-  function distances(distId) {
-    var p = get(distId);
-    if (mobileDevice) {
-      if (p.id === "ULTRA") return { sceneryDist: 580, cullRadius: 600 };
-      if (p.id === "HIGH")  return { sceneryDist: 500, cullRadius: 520 };
-    }
-    return { sceneryDist: p.sceneryDist, cullRadius: p.cullRadius };
-  }
-
-  var RESOLUTION_MODES = ["AUTO", "720P", "900P", "1080P", "NATIVE"];
-
-  // v5.23 — Calcula el pixelRatio exacto para lograr verdadera resolución HD / Full HD / Nativa en Web Y Celular!
-  function resolvePixelRatio(qualityId, resMode, devicePixelRatio, viewW, viewH) {
-    var dpr = (typeof devicePixelRatio === "number" && devicePixelRatio > 0) ? devicePixelRatio : 1;
-    var shortSide = Math.max(240, Math.min(viewW || window.innerWidth || 1280, viewH || window.innerHeight || 720));
-    var mode = (RESOLUTION_MODES.indexOf(resMode) >= 0) ? resMode : "AUTO";
-
-    if (mode === "NATIVE") {
-      return Math.min(dpr, 3.0);
-    }
-    if (mode === "720P" || mode === "900P" || mode === "1080P") {
-      var targetH = (mode === "720P") ? 720 : ((mode === "900P") ? 900 : 1080);
-      var neededPr = targetH / shortSide;
-      // Permitir escalar hasta dpr nativo (y hasta 2.25x en pantallas donde dpr lo soporte para HD real en móvil!)
-      return Math.max(0.55, Math.min(Math.max(dpr, 1.0), neededPr));
-    }
-
-    // Modo AUTO: v5.38 distingue GPU móvil de entrada (ej. Mali-G52 del Xiaomi 14C) de gama media-alta (ej. S21 FE)
-    if (mobileDevice) {
-      if (gpuTier === "low") {
-        if (qualityId === "ULTRA")  return Math.min(dpr, 1.35);
-        if (qualityId === "HIGH")   return Math.min(dpr, 1.15);
-        if (qualityId === "MEDIUM") return Math.min(dpr, 0.92);
-        return Math.min(dpr, 0.78);
-      }
-      if (qualityId === "ULTRA")  return Math.min(dpr, Math.max(1.35, Math.min(1.75, 660 / shortSide)));
-      if (qualityId === "HIGH")   return Math.min(dpr, Math.max(1.15, Math.min(1.45, 560 / shortSide)));
-      if (qualityId === "MEDIUM") return Math.min(dpr, 1.05);
-      return Math.min(dpr, 0.85);
-    }
-    return Math.min(dpr, get(qualityId).pixelRatioMax);
-  }
-
-  function pixelRatio(id, devicePixelRatio) {
-    return resolvePixelRatio(id, "AUTO", devicePixelRatio, window.innerWidth, window.innerHeight);
-  }
-
-  // Ajustes que arrastra un nivel al elegirlo (después se pueden tocar uno por uno).
-  function settingsFor(id) {
-    var p = get(id);
-    return {
-      quality: p.id,
-      vegetationDensity: p.vegetationDensity,
-      shadows: p.shadowLevel || (p.shadows ? "MEDIUM" : "OFF"),
-      drawDistance: p.drawDistance,
-      particlesLevel: p.particlesLevel,
-      sunGlare: p.sunGlare,
-      crowdDensity: p.crowdDensity
-    };
-  }
-
   // v5.5 — Qué trae cada nivel además de lo de arriba (los que no lo nombran van completos).
   var EXTRA_DEFAULTS = {
     simpleMaterials: false, decorLights: true, flareLights: 6, maxPhotographers: 999,
     helicopter: true, ruralLife: true, activityHubs: true
   };
-  function extra(id, key) {
-    var p = get(id);
-    return (p[key] !== undefined) ? p[key] : EXTRA_DEFAULTS[key];
-  }
 
   // Regla pura (se prueba sola): celular o tablet = puntero grueso o pantalla de menos de 900 px.
   function looksMobile(coarsePointer, viewportWidth) {
@@ -150,41 +84,282 @@
   }
 
   var mobileDevice = false;
+  var devMem = 0;
+  var hwCores = 0;
+  var dynamicPerfTier = 0; // 0 = óptimo, 1 = alivio leve (<48fps), 2 = alivio fuerte (<39fps)
+  var effCache = {};
+
+  function inferFallbackMobileTier() {
+    if (devMem > 0 && devMem <= 4) return "low";
+    if (devMem === 0 && hwCores > 0 && hwCores <= 6) return "low";
+    return "mid";
+  }
+
+  var forcedGpuTier = "";
   var gpuTier = "mid"; // "low" (Mali-G52/Adreno 610/PowerVR) | "mid" | "high"
   try {
     var coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
     mobileDevice = looksMobile(coarse, window.innerWidth);
-    if (mobileDevice && navigator.deviceMemory && navigator.deviceMemory <= 3) gpuTier = "low";
+    devMem = (typeof navigator !== "undefined" && navigator.deviceMemory) ? navigator.deviceMemory : 0;
+    hwCores = (typeof navigator !== "undefined" && navigator.hardwareConcurrency) ? navigator.hardwareConcurrency : 0;
+    gpuTier = mobileDevice ? inferFallbackMobileTier() : "mid";
+    if (typeof URLSearchParams !== "undefined") {
+      var qpSp = new URLSearchParams(window.location.search || "");
+      if (qpSp.get("perf") === "1") {
+        var tOv = String(qpSp.get("tier") || "").toLowerCase();
+        if (tOv === "low" || tOv === "mid" || tOv === "high") {
+          forcedGpuTier = tOv;
+          gpuTier = forcedGpuTier;
+        }
+      }
+    }
   } catch (eDev) {}
 
-  var LOW_GPU_RE = /(mali-g52|mali-g31|mali-g51|mali-t7|mali-t8|mali-400|mali-450|adreno[\s(tm)]*[345]\d\d|adreno[\s(tm)]*61[0-9]|powervr|sgx)/i;
-  var HIGH_GPU_RE = /(adreno[\s(tm)]*(?:66\d|7\d\d|8\d\d)|mali-g7[89]|mali-g71\d|immortalis|apple gpu|xclipse)/i;
+  var LOW_GPU_RE = /(mali-g52|mali-g57\s*mc[12]\b|mali-g31|mali-g51|mali-t7|mali-t8|mali-400|mali-450|adreno[\s(tm)]*[345]\d\d|adreno[\s(tm)]*61[0-9]|adreno[\s(tm)]*62\d|powervr|sgx|ge8320|img8322)/i;
+  var HIGH_GPU_RE = /(adreno[\s(tm)]*(?:65\d|66\d|7\d\d|8\d\d)|mali-g7[789]|mali-g71\d|mali-g615|immortalis|apple gpu|xclipse)/i;
+
+  function invalidateBudgetCache() {
+    effCache = {};
+  }
+
+  function copyProps(dst, src) {
+    for (var k in src) {
+      if (Object.prototype.hasOwnProperty.call(src, k)) dst[k] = src[k];
+    }
+  }
+
+  // v6.2.41 — Overrides estrictos por tier móvil y nivel dinámico (cacheados para 0 allocaciones/frame)
+  var MOBILE_LOW_OVERRIDES = {
+    LOW: {
+      pixelRatioMax: 0.68, shadows: false, shadowLevel: "OFF", shadowMapSize: 512, shadowRange: 20, softShadows: false, shadowCasterDist: 0,
+      simpleMaterials: true, normalMaps: false, envReflections: false,
+      maxPointLights: 1, decorLights: false, flareLights: 1,
+      ruralLife: false, activityHubs: false, helicopter: false, maxPhotographers: 9,
+      crowdDensity: 0.35, crowdDensityMax: 0.45,
+      sceneryDist: 280, cullRadius: 320, farDay: 420, farAdverse: 360, grassDist: 65, propSmallDist: 115,
+      maxDrawCalls: 110, maxTriangles: 85000,
+      rainMax: 240, snowMax: 200, maxPuffs: 65, maxChips: 32, maxPointPx: 95, particleEmit: 0.30
+    },
+    MEDIUM: {
+      pixelRatioMax: 0.76, shadows: false, shadowLevel: "OFF", shadowMapSize: 512, shadowRange: 20, softShadows: false, shadowCasterDist: 0,
+      simpleMaterials: true, normalMaps: false, envReflections: false,
+      maxPointLights: 1, decorLights: false, flareLights: 1,
+      ruralLife: false, activityHubs: false, helicopter: false, maxPhotographers: 9,
+      crowdDensity: 0.40, crowdDensityMax: 0.45,
+      sceneryDist: 320, cullRadius: 360, farDay: 450, farAdverse: 390, grassDist: 75, propSmallDist: 130,
+      maxDrawCalls: 135, maxTriangles: 110000,
+      rainMax: 320, snowMax: 260, maxPuffs: 80, maxChips: 40, maxPointPx: 105, particleEmit: 0.42
+    },
+    HIGH: {
+      pixelRatioMax: 0.85, shadows: false, shadowLevel: "OFF", shadowMapSize: 512, shadowRange: 20, softShadows: false, shadowCasterDist: 0,
+      simpleMaterials: true, normalMaps: false, envReflections: false,
+      maxPointLights: 1, decorLights: false, flareLights: 1,
+      ruralLife: false, activityHubs: false, helicopter: false, maxPhotographers: 9,
+      crowdDensity: 0.45, crowdDensityMax: 0.45,
+      sceneryDist: 360, cullRadius: 400, farDay: 480, farAdverse: 410, grassDist: 85, propSmallDist: 145,
+      maxDrawCalls: 165, maxTriangles: 145000,
+      rainMax: 420, snowMax: 340, maxPuffs: 100, maxChips: 50, maxPointPx: 115, particleEmit: 0.55
+    },
+    ULTRA: {
+      pixelRatioMax: 1.00, shadows: true, shadowLevel: "LOW", shadowMapSize: 512, shadowRange: 24, softShadows: false, shadowCasterDist: 0,
+      simpleMaterials: false, normalMaps: false, envReflections: true,
+      maxPointLights: 2, decorLights: false, flareLights: 1,
+      ruralLife: false, activityHubs: false, helicopter: true, maxPhotographers: 14,
+      crowdDensity: 0.55, crowdDensityMax: 0.65,
+      sceneryDist: 420, cullRadius: 460, farDay: 540, farAdverse: 460, grassDist: 105, propSmallDist: 175
+    }
+  };
+
+  var MOBILE_MID_OVERRIDES = {
+    LOW: {
+      pixelRatioMax: 0.80, sceneryDist: 330, cullRadius: 370, farDay: 460, farAdverse: 390,
+      grassDist: 85, propSmallDist: 150, maxPointLights: 1, shadowMapSize: 512, shadowCasterDist: 0
+    },
+    MEDIUM: {
+      pixelRatioMax: 0.96, sceneryDist: 420, cullRadius: 460, farDay: 540, farAdverse: 460,
+      grassDist: 115, propSmallDist: 185, maxPointLights: 2, shadowMapSize: 512, shadowCasterDist: 0, normalMaps: false
+    },
+    HIGH: {
+      pixelRatioMax: 1.15, sceneryDist: 460, cullRadius: 500, farDay: 600, farAdverse: 500,
+      grassDist: 130, propSmallDist: 210, maxPointLights: 2, shadowMapSize: 1024, softShadows: false, shadowCasterDist: 0,
+      maxDrawCalls: 220, maxTriangles: 210000
+    },
+    ULTRA: {
+      pixelRatioMax: 1.30, sceneryDist: 540, cullRadius: 580, farDay: 680, farAdverse: 560,
+      grassDist: 155, propSmallDist: 245, maxPointLights: 3, shadowMapSize: 1024, softShadows: false, shadowCasterDist: 0
+    }
+  };
+
+  var MOBILE_HIGH_OVERRIDES = {
+    LOW: {
+      pixelRatioMax: 0.85, sceneryDist: 340, cullRadius: 380, farDay: 480, farAdverse: 410,
+      grassDist: 95, propSmallDist: 160, maxPointLights: 1, shadowMapSize: 512, shadowCasterDist: 0
+    },
+    MEDIUM: {
+      pixelRatioMax: 1.02, sceneryDist: 450, cullRadius: 490, farDay: 580, farAdverse: 490,
+      grassDist: 125, propSmallDist: 200, maxPointLights: 2, shadowMapSize: 512, shadowCasterDist: 0
+    },
+    HIGH: {
+      pixelRatioMax: 1.22, sceneryDist: 490, cullRadius: 530, farDay: 640, farAdverse: 530,
+      grassDist: 140, propSmallDist: 220, maxPointLights: 2, shadowMapSize: 1024, softShadows: false, shadowCasterDist: 0,
+      maxDrawCalls: 240, maxTriangles: 230000
+    },
+    ULTRA: {
+      pixelRatioMax: 1.40, sceneryDist: 560, cullRadius: 600, farDay: 720, farAdverse: 600,
+      grassDist: 165, propSmallDist: 260, maxPointLights: 3, shadowMapSize: 1024, softShadows: false, shadowCasterDist: 0
+    }
+  };
+
+  function resolveEffectiveProfile(id) {
+    var base = get(id);
+    if (!mobileDevice) {
+      if (!base._distPair) base._distPair = { sceneryDist: base.sceneryDist, cullRadius: base.cullRadius };
+      return base;
+    }
+    var cacheKey = base.id + "_" + gpuTier + "_" + dynamicPerfTier;
+    var cached = effCache[cacheKey];
+    if (cached) return cached;
+
+    var ep = {};
+    copyProps(ep, base);
+    var table = (gpuTier === "low") ? MOBILE_LOW_OVERRIDES : ((gpuTier === "high") ? MOBILE_HIGH_OVERRIDES : MOBILE_MID_OVERRIDES);
+    var ov = table[base.id];
+    if (ov) copyProps(ep, ov);
+
+    if (dynamicPerfTier === 1) {
+      ep.grassDist = Math.round(ep.grassDist * 0.85);
+      ep.propSmallDist = Math.round(ep.propSmallDist * 0.90);
+      ep.sceneryDist = Math.round(ep.sceneryDist * 0.92);
+      ep.cullRadius = Math.round(ep.cullRadius * 0.92);
+      ep.farDay = Math.max(360, Math.round(ep.farDay * 0.90));
+      ep.farAdverse = Math.max(360, Math.round(ep.farAdverse * 0.90));
+    } else if (dynamicPerfTier === 2) {
+      ep.grassDist = Math.round(ep.grassDist * 0.70);
+      ep.propSmallDist = Math.round(ep.propSmallDist * 0.80);
+      ep.sceneryDist = Math.round(ep.sceneryDist * 0.84);
+      ep.cullRadius = Math.round(ep.cullRadius * 0.84);
+      ep.farDay = Math.max(350, Math.round(ep.farDay * 0.82));
+      ep.farAdverse = Math.max(350, Math.round(ep.farAdverse * 0.82));
+    }
+    ep._distPair = { sceneryDist: ep.sceneryDist, cullRadius: ep.cullRadius };
+    effCache[cacheKey] = ep;
+    return ep;
+  }
+
   function setGpuInfo(rendererStr) {
-    if (!mobileDevice || !rendererStr) return;
-    var s = String(rendererStr);
-    if (LOW_GPU_RE.test(s)) gpuTier = "low";
-    else if (HIGH_GPU_RE.test(s)) gpuTier = "high";
-    else gpuTier = "mid";
+    if (!mobileDevice) return;
+    if (forcedGpuTier) { gpuTier = forcedGpuTier; invalidateBudgetCache(); return; }
+    var s = rendererStr ? String(rendererStr) : "";
+    if (s && LOW_GPU_RE.test(s)) gpuTier = "low";
+    else if (s && HIGH_GPU_RE.test(s)) gpuTier = "high";
+    else gpuTier = inferFallbackMobileTier();
+    invalidateBudgetCache();
+  }
+
+  function demoteToLowTier(inRace) {
+    if (forcedGpuTier) return false;
+    if (!mobileDevice || gpuTier === "low") return false;
+    gpuTier = "low";
+    invalidateBudgetCache();
+    syncLightPoolQuality(!!inRace);
+    if (window.CMR.Events && window.CMR.Events.emit) {
+      window.CMR.Events.emit("perf:gpuTierChanged", { gpuTier: gpuTier, inRace: !!inRace });
+    }
+    return true;
   }
 
   function currentQuality() {
     return (window.CMR.VisualFX && window.CMR.VisualFX.getQuality) ? window.CMR.VisualFX.getQuality() : (mobileDevice ? "LOW" : "HIGH");
   }
-  var dynamicPerfTier = 0; // 0 = óptimo, 1 = alivio leve (<49fps), 2 = alivio fuerte (<39fps)
+
+  // Distancias por nombre (cacheadas, 0 allocaciones/frame)
+  function distances(distId) {
+    return resolveEffectiveProfile(distId)._distPair;
+  }
+
+  var RESOLUTION_MODES = ["AUTO", "720P", "900P", "1080P", "NATIVE"];
+
+  // v5.23 / v6.2.41 — Calcula el pixelRatio exacto por tier GPU móvil en modo AUTO
+  function resolvePixelRatio(qualityId, resMode, devicePixelRatio, viewW, viewH) {
+    var dpr = (typeof devicePixelRatio === "number" && devicePixelRatio > 0) ? devicePixelRatio : 1;
+    var shortSide = Math.max(240, Math.min(viewW || window.innerWidth || 1280, viewH || window.innerHeight || 720));
+    var mode = (RESOLUTION_MODES.indexOf(resMode) >= 0) ? resMode : "AUTO";
+
+    if (mode === "NATIVE") {
+      return Math.min(dpr, 3.0);
+    }
+    if (mode === "720P" || mode === "900P" || mode === "1080P") {
+      var targetH = (mode === "720P") ? 720 : ((mode === "900P") ? 900 : 1080);
+      var neededPr = targetH / shortSide;
+      // Permitir escalar hasta dpr nativo (y hasta 2.25x en pantallas donde dpr lo soporte para HD real en móvil!)
+      return Math.max(0.55, Math.min(Math.max(dpr, 1.0), neededPr));
+    }
+
+    // Modo AUTO: v6.2.41 presupuestos reales por tier móvil (Mali-G52 vs mid vs S21 FE)
+    if (mobileDevice) {
+      if (gpuTier === "low") {
+        if (qualityId === "ULTRA")  return Math.min(dpr, 1.00);
+        if (qualityId === "HIGH")   return Math.min(dpr, 0.85);
+        if (qualityId === "MEDIUM") return Math.min(dpr, 0.76);
+        return Math.min(dpr, 0.68);
+      }
+      if (gpuTier === "high") {
+        if (qualityId === "ULTRA")  return Math.min(dpr, 1.40);
+        if (qualityId === "HIGH")   return Math.min(dpr, 1.22);
+        if (qualityId === "MEDIUM") return Math.min(dpr, 1.02);
+        return Math.min(dpr, 0.85);
+      }
+      if (qualityId === "ULTRA")  return Math.min(dpr, 1.30);
+      if (qualityId === "HIGH")   return Math.min(dpr, 1.15);
+      if (qualityId === "MEDIUM") return Math.min(dpr, 0.96);
+      return Math.min(dpr, 0.80);
+    }
+    return Math.min(dpr, get(qualityId).pixelRatioMax);
+  }
+
+  function pixelRatio(id, devicePixelRatio) {
+    return resolvePixelRatio(id, "AUTO", devicePixelRatio, window.innerWidth, window.innerHeight);
+  }
+
+  // Ajustes que arrastra un nivel al elegirlo (después se pueden tocar uno por uno).
+  function settingsFor(id) {
+    var p = resolveEffectiveProfile(id);
+    return {
+      quality: p.id,
+      vegetationDensity: p.vegetationDensity,
+      shadows: p.shadowLevel || (p.shadows ? "MEDIUM" : "OFF"),
+      drawDistance: p.drawDistance,
+      particlesLevel: p.particlesLevel,
+      sunGlare: p.sunGlare,
+      crowdDensity: p.crowdDensity
+    };
+  }
+
+  function extra(id, key) {
+    var p = resolveEffectiveProfile(id);
+    return (p[key] !== undefined) ? p[key] : EXTRA_DEFAULTS[key];
+  }
 
   window.CMR.Perf = {
     isMobile: function () { return mobileDevice; },
     setGpuInfo: setGpuInfo,
+    demoteToLowTier: demoteToLowTier,
     getGpuTier: function () { return gpuTier; },
     isLowEndMobile: function () { return mobileDevice && gpuTier === "low"; },
     isLowGfx: function () { return currentQuality() === "LOW"; },
-    // v5.11 — Modo liviano sigue la calidad elegida (arranca en BAJO en celular, pero al subir a ALTO/ULTRA libera todo!)
-    isLite: function () { return currentQuality() === "LOW"; },
+    // v6.2.41 — En móvil gama de entrada el modo liviano se mantiene en LOW/MEDIUM/HIGH (salvo ULTRA)
+    isLite: function () { return currentQuality() === "LOW" || (mobileDevice && gpuTier === "low" && currentQuality() !== "ULTRA"); },
     isMobileUltra: function () { return mobileDevice && (currentQuality() === "ULTRA" || currentQuality() === "HIGH"); },
     extra: function (key) { return extra(currentQuality(), key); },
-    budget: function (key) { var p = get(currentQuality()); return key ? p[key] : p; },
+    budget: function (key) { var p = resolveEffectiveProfile(currentQuality()); return key ? p[key] : p; },
     getDynamicTier: function () { return dynamicPerfTier; },
-    setDynamicTier: function (t) { dynamicPerfTier = Math.max(0, Math.min(2, t | 0)); },
+    setDynamicTier: function (t) {
+      var next = Math.max(0, Math.min(2, t | 0));
+      if (next !== dynamicPerfTier) {
+        dynamicPerfTier = next;
+        invalidateBudgetCache();
+      }
+    },
     getDynamicParticleScale: function () {
       if (!mobileDevice) return 1.0;
       return dynamicPerfTier === 2 ? 0.45 : (dynamicPerfTier === 1 ? 0.72 : 1.0);
@@ -201,7 +376,7 @@
     startQuality: startQuality,
     physicsStep: physicsStep,
     extra: extra,
-    getBudget: function (id) { return get(id || currentQuality()); },
+    getBudget: function (id) { return resolveEffectiveProfile(id || currentQuality()); },
     ORDER: ORDER,
     get: get,
     label: function (id) { return get(id).label; },
@@ -251,10 +426,22 @@
     syncLightPoolQuality();
   }
 
-  function syncLightPoolQuality() {
-    var p = get(currentQuality());
-    poolActiveCap = Math.max(1, Math.min(POOL_CAP, p.maxPointLights || 4));
+  function syncLightPoolQuality(keepTopology) {
+    var p = resolveEffectiveProfile(currentQuality());
+    var targetCap = Math.max(1, Math.min(POOL_CAP, p.maxPointLights || 4));
     var offCount = 0;
+    if (keepTopology) {
+      poolActiveCap = Math.min(poolActiveCap, targetCap);
+      for (var j = 0; j < poolLights.length; j++) {
+        if (j >= poolActiveCap) {
+          poolLights[j].intensity = 0.0;
+          poolLights[j].position.set(0, -9999, 0);
+          offCount++;
+        }
+      }
+      return offCount;
+    }
+    poolActiveCap = targetCap;
     for (var i = 0; i < poolLights.length; i++) {
       var want = (i < poolActiveCap);
       if (poolLights[i].visible !== want) poolLights[i].visible = want;
@@ -375,6 +562,8 @@
       single.castShadow = castSh;
       single.receiveShadow = recvSh;
       single.frustumCulled = false;
+      single.updateMatrix();
+      single.matrixAutoUpdate = false;
       if (cullList) {
         var cxS = (minX + maxX) * 0.5, cyS = (minY + maxY) * 0.5, czS = (minZ + maxZ) * 0.5;
         var radS = Math.hypot((maxX - minX) * 0.5, (maxY - minY) * 0.5, (maxZ - minZ) * 0.5) + pad;
@@ -387,18 +576,16 @@
       return single;
     }
 
-    var buckets = {};
-    var bKeys = [];
+    var buckets = new Map();
     for (var bi = 0; bi < n; bi++) {
       var bm = matrices[bi];
       var bel = bm.elements;
       var bx = bel[12], by = bel[13], bz = bel[14];
-      var bk = Math.floor(bx / chunkSize) + "," + Math.floor(bz / chunkSize);
-      var b = buckets[bk];
+      var bk = (Math.floor(bx / chunkSize) + 32768) * 65536 + (Math.floor(bz / chunkSize) + 32768);
+      var b = buckets.get(bk);
       if (!b) {
         b = { mats: [], cols: colors ? [] : null, origIdx: [], minX: 1e9, maxX: -1e9, minY: 1e9, maxY: -1e9, minZ: 1e9, maxZ: -1e9 };
-        buckets[bk] = b;
-        bKeys.push(bk);
+        buckets.set(bk, b);
       }
       b.mats.push(bm);
       if (colors) b.cols.push(colors[bi]);
@@ -409,8 +596,7 @@
     }
 
     var grp = new THREE.Group();
-    for (var ki = 0; ki < bKeys.length; ki++) {
-      var bkObj = buckets[bKeys[ki]];
+    buckets.forEach(function (bkObj) {
       var cnt = bkObj.mats.length;
       var im = new THREE.InstancedMesh(geo, mat, cnt);
       for (var j = 0; j < cnt; j++) {
@@ -426,6 +612,8 @@
       im.castShadow = castSh;
       im.receiveShadow = recvSh;
       im.frustumCulled = false;
+      im.updateMatrix();
+      im.matrixAutoUpdate = false;
       grp.add(im);
 
       var cx = (bkObj.minX + bkObj.maxX) * 0.5;
@@ -437,13 +625,15 @@
         sphere: new THREE.Sphere(new THREE.Vector3(cx, cy, cz), rad),
         baseCast: castSh, category: cat, customDist: customDist
       });
-    }
+    });
+    grp.updateMatrix();
+    grp.matrixAutoUpdate = false;
     return grp;
   }
 
   function cullChunks(cullList, phys, overrideCam) {
     if (!cullList || !cullList.length) return;
-    var p = get(currentQuality());
+    var p = resolveEffectiveProfile(currentQuality());
     var engCtx = (window.CMR.Engine && window.CMR.Engine.getContext) ? window.CMR.Engine.getContext() : null;
     var isPhoto = !!(overrideCam || (engCtx && engCtx.isPhotoMode && engCtx.isPhotoMode()));
     var isReplay = !!(engCtx && engCtx.isReplayMode && engCtx.isReplayMode());

@@ -42,8 +42,15 @@
   function getShadowConfig() {
     var lvl = normalizeShadowLevel(gfxSettings.shadows, quality);
     var isMobS = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    var isLowEndS = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
+    if (isLowEndS && quality !== "ULTRA" && !gfxSettings.shadowsManual) {
+      lvl = "OFF";
+    }
     if (lvl === "OFF") {
       return { level: "OFF", enabled: false, sunMapSize: 512, sunRange: 20, soft: false, headlightShadow: false, headlightMapSize: 512, headlightFar: 60 };
+    }
+    if (isLowEndS) {
+      return { level: "LOW", enabled: true, sunMapSize: 512, sunRange: 20, soft: false, headlightShadow: false, headlightMapSize: 512, headlightFar: 60 };
     }
     if (lvl === "LOW") {
       return { level: "LOW", enabled: true, sunMapSize: 512, sunRange: isMobS ? 20 : 26, soft: false, headlightShadow: false, headlightMapSize: 512, headlightFar: isMobS ? 65 : 85 };
@@ -56,6 +63,7 @@
   var gfxSettings = {
     vegetationDensity: 100, // 0..100% (100% = densidad completa; 0% = sin vegetación/rocas decorativas)
     shadows: "MEDIUM",      // OFF | LOW | MEDIUM | HIGH
+    shadowsManual: false,   // true si la persona eligió sombras manualmente en el menú
     drawDistance: "HIGH",   // ULTRA | HIGH | MEDIUM | LOW
     resolution: "AUTO",     // AUTO | 720P | 900P | 1080P | NATIVE (Web & Mobile!)
     autoDrs: true,          // Escalado dinámico automático de FPS solo si resolución es AUTO o activado
@@ -82,6 +90,7 @@
             gfxSettings.vegetationDensity = Math.max(0, Math.min(100, Math.round(parsed.vegetationDensity)));
           }
           if (parsed.shadows !== undefined) gfxSettings.shadows = normalizeShadowLevel(parsed.shadows, quality);
+          if (typeof parsed.shadowsManual === "boolean") gfxSettings.shadowsManual = parsed.shadowsManual;
           if (DIST_ORDER.indexOf(parsed.drawDistance) >= 0) {
             gfxSettings.drawDistance = parsed.drawDistance;
           }
@@ -157,8 +166,8 @@
   // Aplica EnvMap selectivo a la carrocería del auto (reflejos de pintura/vidrios a costo casi 0)
   function upgradeCarMaterials(carVis) {
     if (!carVis || !carVis.root) return;
-    var isEntryMobV = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
-    var env = (quality !== "LOW" && !isEntryMobV && window.CMR.SkyDome) ? window.CMR.SkyDome.getEnvMap() : null;
+    var allowEnvC = (window.CMR.Perf && window.CMR.Perf.budget) ? !!window.CMR.Perf.budget("envReflections") : (quality !== "LOW");
+    var env = (allowEnvC && window.CMR.SkyDome) ? window.CMR.SkyDome.getEnvMap() : null;
     carVis.root.traverse(function (obj) {
       if (!obj.isMesh || !obj.material) return;
       var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -190,7 +199,11 @@
     var wObjV = (window.CMR.WeatherSystem && window.CMR.WeatherSystem.getCurrent) ? window.CMR.WeatherSystem.getCurrent() : null;
     var isWet = wObjV ? (wObjV.surfaceMode === "rain") : (weatherId === "rain");
     var isHigh = isHighOrUltra();
-    var env = (quality !== "LOW" && window.CMR.SkyDome) ? window.CMR.SkyDome.getEnvMap() : null;
+    var isMobT = !!(window.CMR.Perf && window.CMR.Perf.isMobile && window.CMR.Perf.isMobile());
+    var isLowEndT = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile()) && quality !== "ULTRA";
+    var allowNormal = !isLowEndT && ((window.CMR.Perf && window.CMR.Perf.budget) ? !!window.CMR.Perf.budget("normalMaps") : isHigh);
+    var allowEnv = !isLowEndT && ((window.CMR.Perf && window.CMR.Perf.budget) ? !!window.CMR.Perf.budget("envReflections") : (quality !== "LOW"));
+    var env = (allowEnv && window.CMR.SkyDome) ? window.CMR.SkyDome.getEnvMap() : null;
 
     trackObj.group.traverse(function (obj) {
       if (!obj.isMesh || !obj.material) return;
@@ -207,17 +220,25 @@
       else if (pbr.mudTerrain && mat.map === pbr.mudTerrain.map) matched = pbr.mudTerrain;
       if (!matched) return;
 
-      // v6.2.32 — Respetar calibración PBR/bumpMap/envMap de calzada (applyWeatherSurface estilo Spa)
+      // v6.2.32 / v6.2.41 — Respetar calibración PBR/bumpMap/envMap de calzada (anulado en móvil gama entrada salvo ULTRA)
       if (mat.userData && mat.userData.isRoadSurface) {
+        if (isLowEndT) {
+          mat.normalMap = null;
+          mat.roughnessMap = null;
+          mat.bumpMap = null;
+          mat.envMap = null;
+          mat.needsUpdate = true;
+          return;
+        }
         var allowDetail = (quality !== "LOW");
-        mat.normalMap = (allowDetail && matched.normalMap) ? matched.normalMap : null;
+        mat.normalMap = (allowNormal && matched.normalMap) ? matched.normalMap : null;
         if (mat.normalScale && matched.normalMap) {
           mat.normalScale.set(matched.normalScale, matched.normalScale);
         }
-        mat.bumpMap = allowDetail ? (mat.userData.targetRoadBump || null) : null;
+        mat.bumpMap = (allowDetail && !isMobT) ? (mat.userData.targetRoadBump || null) : null;
         if (mat.bumpMap) mat.bumpScale = mat.userData.targetRoadBumpScale || 0.018;
         var tgtEnvI = mat.userData.targetRoadEnvInt || 0;
-        if (allowDetail && env && tgtEnvI > 0.001) {
+        if (allowEnv && env && tgtEnvI > 0.001) {
           mat.envMap = env;
           mat.envMapIntensity = tgtEnvI;
         } else {
@@ -227,8 +248,16 @@
         return;
       }
 
-      // Normal map solo en ALTA y solo sobre la cinta de carretera (nunca en terreno gigante)
-      mat.normalMap = (isHigh && matched.normalMap) ? matched.normalMap : null;
+      if (isLowEndT) {
+        mat.normalMap = null;
+        mat.roughnessMap = null;
+        mat.envMap = null;
+        mat.needsUpdate = true;
+        return;
+      }
+
+      // Normal map solo en ALTA (y permitido por perfil) sobre la cinta de carretera (nunca en terreno gigante)
+      mat.normalMap = (allowNormal && matched.normalMap) ? matched.normalMap : null;
       if (mat.normalScale && matched.normalMap) {
         mat.normalScale.set(matched.normalScale, matched.normalScale);
       }
@@ -237,13 +266,13 @@
         mat.roughnessMap = matched.roughnessMapWet;
         mat.roughness = matched.roughnessWet;
         mat.metalness = matched.metalnessWet || 0.10;
-        mat.envMap = matched.useEnvWet ? env : null;
+        mat.envMap = (allowEnv && matched.useEnvWet) ? env : null;
         mat.envMapIntensity = 0.85;
       } else {
-        mat.roughnessMap = isHigh ? matched.roughnessMap : null;
+        mat.roughnessMap = allowNormal ? matched.roughnessMap : null;
         mat.roughness = isWet ? matched.roughnessWet : matched.roughnessDry;
         mat.metalness = isWet ? (matched.metalnessWet || 0.0) : (matched.metalnessDry || 0.0);
-        mat.envMap = (isWet ? matched.useEnvWet : matched.useEnvDry) ? env : null;
+        mat.envMap = (allowEnv && (isWet ? matched.useEnvWet : matched.useEnvDry)) ? env : null;
         mat.envMapIntensity = 0.45;
       }
       mat.needsUpdate = true;
@@ -323,8 +352,9 @@
     }
 
     var wId = window.CMR.WeatherSystem ? window.CMR.WeatherSystem.getCurrentId() : "day";
+    var allowEnvQ = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("envReflections") !== false) : !isLow;
     if (window.CMR.SkyDome) {
-      window.CMR.SkyDome.apply(wId, ctxRef.scene, ctxRef.renderer, !isLow);
+      window.CMR.SkyDome.apply(wId, ctxRef.scene, ctxRef.renderer, allowEnvQ);
     }
 
     var ctxNow = window.CMR.Engine ? window.CMR.Engine.getContext() : ctxRef;
@@ -355,6 +385,7 @@
     var d = QP.settingsFor(quality);
     gfxSettings.vegetationDensity = d.vegetationDensity;
     gfxSettings.shadows = d.shadows;
+    gfxSettings.shadowsManual = false;
     gfxSettings.drawDistance = d.drawDistance;
     gfxSettings.particlesLevel = d.particlesLevel;
     gfxSettings.sunGlare = d.sunGlare;
@@ -386,7 +417,10 @@
     if (typeof partial.vegetationDensity === "number" && isFinite(partial.vegetationDensity)) {
       gfxSettings.vegetationDensity = Math.max(0, Math.min(100, Math.round(partial.vegetationDensity)));
     }
-    if (partial.shadows !== undefined) gfxSettings.shadows = normalizeShadowLevel(partial.shadows, quality);
+    if (partial.shadows !== undefined) {
+      gfxSettings.shadows = normalizeShadowLevel(partial.shadows, quality);
+      gfxSettings.shadowsManual = true;
+    }
     if (DIST_ORDER.indexOf(partial.drawDistance) >= 0) {
       gfxSettings.drawDistance = partial.drawDistance;
     }
@@ -472,7 +506,10 @@
     getVegetationDensity: function () { return gfxSettings.vegetationDensity; },
     getDrawDistance: function () { return gfxSettings.drawDistance || quality; },
     getParticlesLevel: function () { return gfxSettings.particlesLevel; },
-    getCrowdDensity: function () { return gfxSettings.crowdDensity; },
+    getCrowdDensity: function () {
+      var capC = (window.CMR.Perf && window.CMR.Perf.budget) ? window.CMR.Perf.budget("crowdDensityMax") : 1.0;
+      return (typeof capC === "number" && capC > 0) ? Math.min(gfxSettings.crowdDensity, capC) : gfxSettings.crowdDensity;
+    },
     getSceneryDistance: function () { return QP ? QP.distances(gfxSettings.drawDistance || quality).sceneryDist : 720; },
     getCullRadius: function () { return QP ? QP.distances(gfxSettings.drawDistance || quality).cullRadius : 700; },
     getParticleEmitScale: function () { var p = prof(); return p ? p.particleEmit : 1.0; },
@@ -518,7 +555,8 @@
 
   window.CMR.Events.on("weather:changed", function (w) {
     if (!ctxRef || !w) return;
-    if (window.CMR.SkyDome) window.CMR.SkyDome.apply(w.id, ctxRef.scene, ctxRef.renderer, quality !== "LOW");
+    var allowEnvW = (window.CMR.Perf && window.CMR.Perf.budget) ? (window.CMR.Perf.budget("envReflections") !== false) : (quality !== "LOW");
+    if (window.CMR.SkyDome) window.CMR.SkyDome.apply(w.id, ctxRef.scene, ctxRef.renderer, allowEnvW);
     var ctxNow = window.CMR.Engine ? window.CMR.Engine.getContext() : ctxRef;
     if (window.CMR.HorizonWorld && window.CMR.HorizonWorld.applyWeather && ctxNow && ctxNow.scene) {
       var fgC = (ctxNow.scene.fog && ctxNow.scene.fog.color) ? ctxNow.scene.fog.color.getHex() : w.fogColor;
@@ -535,6 +573,14 @@
       upgradeCarMaterials(ctxNow.carVisual2);
       if (ctxNow.carVisual2.syncHeadlightShadows) ctxNow.carVisual2.syncHeadlightShadows();
     }
+  });
+
+  window.CMR.Events.on("perf:gpuTierChanged", function () {
+    if (!ctxRef || !ctxRef.renderer || !QP || !QP.resolvePixelRatio) return;
+    var resMode = gfxSettings.resolution || "AUTO";
+    var nextBase = QP.resolvePixelRatio(quality, resMode, window.devicePixelRatio || 1, window.innerWidth, window.innerHeight);
+    ctxRef.renderer.userData = ctxRef.renderer.userData || {};
+    ctxRef.renderer.userData.basePixelRatio = nextBase;
   });
 
   window.CMR.Events.on("engine:frame", updateSunAndFx);

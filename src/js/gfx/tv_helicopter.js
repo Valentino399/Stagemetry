@@ -368,6 +368,10 @@
     initialized = true;
   }
 
+  var _hoverTargetOut = { x: 0, y: 0, z: 0, yaw: 0 };
+  var _audioStateOut = { factor: 0, pan: 0, doppler: 1 };
+  var _nearTreesBuf = [];
+
   function getCircuitHoverTarget(phys) {
     var engCtxH = window.CMR.Engine ? window.CMR.Engine.getContext() : null;
     var trkH = engCtxH ? engCtxH.track : null;
@@ -381,7 +385,11 @@
       var hy = sNd.pos.y + 36.0 + Math.sin(orbitPhase * 2.1) * 0.65;
       var aimX = (sNd.pos.x - sNd.tan.x * 58.0 - sNd.right.x * 10.0) - hx;
       var aimZ = (sNd.pos.z - sNd.tan.z * 58.0 - sNd.right.z * 10.0) - hz;
-      return { x: hx, y: hy, z: hz, yaw: Math.atan2(aimX, aimZ) };
+      _hoverTargetOut.x = hx;
+      _hoverTargetOut.y = hy;
+      _hoverTargetOut.z = hz;
+      _hoverTargetOut.yaw = Math.atan2(aimX, aimZ);
+      return _hoverTargetOut;
     }
     return null;
   }
@@ -554,12 +562,12 @@
     var maxGroundY = Math.max(baseGroundY, groundAtTarget, groundAtHeli);
     var treeClearY = -1e9;
     if (window.CMR.SceneryHD && window.CMR.SceneryHD.findNearbyTrees) {
-      var tNearH = window.CMR.SceneryHD.findNearbyTrees(heliPos.x, heliPos.z, 18.0, 6);
+      var tNearH = window.CMR.SceneryHD.findNearbyTrees(heliPos.x, heliPos.z, 18.0, 6, _nearTreesBuf);
       for (var th = 0; th < tNearH.length; th++) {
         var topH = tNearH[th].y + 11.5 * (tNearH[th].sc || 1.15) + 6.0;
         if (topH > treeClearY) treeClearY = topH;
       }
-      var tNearT = window.CMR.SceneryHD.findNearbyTrees(tx, tz, 18.0, 6);
+      var tNearT = window.CMR.SceneryHD.findNearbyTrees(tx, tz, 18.0, 6, _nearTreesBuf);
       for (var tt = 0; tt < tNearT.length; tt++) {
         var topT = tNearT[tt].y + 11.5 * (tNearT[tt].sc || 1.15) + 6.0;
         if (topT > treeClearY) treeClearY = topT;
@@ -620,7 +628,7 @@
 
           // A) Hojas arrastradas de los árboles cercanos al rotor!
           if (window.CMR.SceneryHD && window.CMR.SceneryHD.findNearbyTrees) {
-            var nearTrees = window.CMR.SceneryHD.findNearbyTrees(heliPos.x, heliPos.z, 24.0, 4);
+            var nearTrees = window.CMR.SceneryHD.findNearbyTrees(heliPos.x, heliPos.z, 24.0, 4, _nearTreesBuf);
             for (var nt = 0; nt < nearTrees.length; nt++) {
               var tr = nearTrees[nt];
               var leafCount = Math.max(2, Math.round(3.5 * washStr));
@@ -785,7 +793,10 @@
     getPosition: function () { return heliPos; },
     getAudioFactor: function () { return activeAudioFactor; },
     getAudioState: function () {
-      return { factor: activeAudioFactor, pan: activeAudioPan, doppler: activeAudioDoppler };
+      _audioStateOut.factor = activeAudioFactor;
+      _audioStateOut.pan = activeAudioPan;
+      _audioStateOut.doppler = activeAudioDoppler;
+      return _audioStateOut;
     },
     snapNearCar: snapNearCar
   };

@@ -14,10 +14,15 @@
 (function () {
   window.CMR = window.CMR || {};
 
+  function numCellKey(cx, cz) {
+    return (cx + 32768) * 65536 + (cz + 32768);
+  }
+
   var CELL = 18;
-  var grid = {};
+  var grid = new Map();
   var circleColliders = [];
   var segmentColliders = [];
+  var _vStamp = 0;
 
   var _impVec = new THREE.Vector3();
   var _hitPt = new THREE.Vector3();
@@ -31,8 +36,9 @@
   // SISTEMA DE BANCOS DE NIEVE DESTRUCTIBLES (InstancedMesh 1 Draw Call)
   // ==========================================================
   var SNOW_CELL = 16;
-  var snowGrid = {};
+  var snowGrid = new Map();
   var snowMounds = [];
+  var _svStamp = 0;
   var snowInstMesh = null;
   var snowDummy = new THREE.Object3D();
   var snowColorTmp = new THREE.Color();
@@ -40,7 +46,7 @@
   var snowSoundCooldown = 0;
 
   function clearSnowbanks() {
-    snowGrid = {};
+    snowGrid.clear();
     snowMounds = [];
     snowInstMesh = null;
     snowFxCooldown = 0;
@@ -53,6 +59,7 @@
     snowMounds = moundList || [];
     for (var i = 0; i < snowMounds.length; i++) {
       var m = snowMounds[i];
+      m._sv = 0;
       var r = m.radius + 1.5;
       var minX = Math.floor((m.x - r) / SNOW_CELL);
       var maxX = Math.floor((m.x + r) / SNOW_CELL);
@@ -60,9 +67,10 @@
       var maxZ = Math.floor((m.z + r) / SNOW_CELL);
       for (var cx = minX; cx <= maxX; cx++) {
         for (var cz = minZ; cz <= maxZ; cz++) {
-          var k = cx + "_" + cz;
-          if (!snowGrid[k]) snowGrid[k] = [];
-          snowGrid[k].push(m);
+          var k = numCellKey(cx, cz);
+          var bk = snowGrid.get(k);
+          if (!bk) { bk = []; snowGrid.set(k, bk); }
+          bk.push(m);
         }
       }
     }
@@ -180,17 +188,24 @@
     var hitCount = 0;
     var sumHitX = 0, sumHitZ = 0;
     var softPushX = 0, softPushZ = 0;
-    var visited = [];
+    _svStamp = (_svStamp + 1) | 0;
+    if (_svStamp >= 1000000000) {
+      _svStamp = 1;
+      for (var svi = 0; svi < snowMounds.length; svi++) snowMounds[svi]._sv = 0;
+    }
+    var svNow = _svStamp;
+    var visitedCount = 0;
 
     for (var ox = -1; ox <= 1; ox++) {
       for (var oz = -1; oz <= 1; oz++) {
-        var bucket = snowGrid[(cx + ox) + "_" + (cz + oz)];
+        var bucket = snowGrid.get(numCellKey(cx + ox, cz + oz));
         if (!bucket) continue;
 
         for (var b = 0; b < bucket.length; b++) {
           var m = bucket[b];
-          if (visited.indexOf(m) >= 0) continue;
-          visited.push(m);
+          if (m._sv === svNow) continue;
+          m._sv = svNow;
+          visitedCount++;
 
           var moundTouched = false;
           var bestMoundPen = 0;
@@ -245,8 +260,8 @@
 
     if (hitCount > 0) {
       var penNorm = Math.min(1.0, maxPen / 1.45);
-      var effDensity = Math.min(1.25, avgSnowDensity / Math.max(1, visited.length));
-      var effDepth   = Math.min(1.0, avgSnowDepth / Math.max(1, visited.length));
+      var effDensity = Math.min(1.25, avgSnowDensity / Math.max(1, visitedCount));
+      var effDepth   = Math.min(1.0, avgSnowDepth / Math.max(1, visitedCount));
       var speed = phys.speedMs || 0;
 
       var pushLen = Math.hypot(softPushX, softPushZ) + 1e-6;
@@ -307,12 +322,13 @@
   // ==========================================================
   // COLISIONADORES RÍGIDOS (Árboles, Rocas, Guardarraíles, Túneles)
   // ==========================================================
-  function cellKey(cx, cz) { return cx + "_" + cz; }
+  function cellKey(cx, cz) { return numCellKey(cx, cz); }
 
   function addToCell(cx, cz, item) {
-    var k = cellKey(cx, cz);
-    if (!grid[k]) grid[k] = [];
-    grid[k].push(item);
+    var k = numCellKey(cx, cz);
+    var bk = grid.get(k);
+    if (!bk) { bk = []; grid.set(k, bk); }
+    bk.push(item);
   }
 
   // ==========================================================
@@ -320,9 +336,10 @@
   //   Física liviana (sin frenarte en seco), vuelo/caída + reseteo al reiniciar tramo!
   // ==========================================================
   var BREAK_CELL = 16;
-  var breakGrid = {};
+  var breakGrid = new Map();
   var breakables = [];
   var activeBreakables = [];
+  var _bvStamp = 0;
   var _brkInvPivot = new THREE.Matrix4();
   var _brkTmpMat = new THREE.Matrix4();
   var _brkWorldMat = new THREE.Matrix4();
@@ -340,7 +357,7 @@
   };
 
   function clearBreakables() {
-    breakGrid = {};
+    breakGrid.clear();
     breakables = [];
     activeBreakables = [];
     breakSoundCooldown = 0;
@@ -384,6 +401,7 @@
       parts: savedParts,
       hit: false,
       age: 0,
+      _bv: 0,
       pos: new THREE.Vector3(bx, by, bz),
       quat: new THREE.Quaternion(),
       vel: new THREE.Vector3(),
@@ -396,9 +414,10 @@
     var maxZ = Math.floor((bz + br) / BREAK_CELL);
     for (var cx = minX; cx <= maxX; cx++) {
       for (var cz = minZ; cz <= maxZ; cz++) {
-        var k = cx + "_" + cz;
-        if (!breakGrid[k]) breakGrid[k] = [];
-        breakGrid[k].push(rec);
+        var k = numCellKey(cx, cz);
+        var bb = breakGrid.get(k);
+        if (!bb) { bb = []; breakGrid.set(k, bb); }
+        bb.push(rec);
       }
     }
     return rec;
@@ -411,14 +430,21 @@
     var cosH = Math.cos(phys.heading);
     var cx = Math.floor(phys.pos.x / BREAK_CELL);
     var cz = Math.floor(phys.pos.z / BREAK_CELL);
+    _bvStamp = (_bvStamp + 1) | 0;
+    if (_bvStamp >= 1000000000) {
+      _bvStamp = 1;
+      for (var bsi = 0; bsi < breakables.length; bsi++) breakables[bsi]._bv = 0;
+    }
+    var bvNow = _bvStamp;
 
     for (var ox = -1; ox <= 1; ox++) {
       for (var oz = -1; oz <= 1; oz++) {
-        var bucket = breakGrid[(cx + ox) + "_" + (cz + oz)];
+        var bucket = breakGrid.get(numCellKey(cx + ox, cz + oz));
         if (!bucket) continue;
         for (var i = 0; i < bucket.length; i++) {
           var b = bucket[i];
-          if (b.hit) continue;
+          if (b.hit || b._bv === bvNow) continue;
+          b._bv = bvNow;
 
           var hit = false, nx = 0, nz = 0;
           for (var s = 0; s < _carSpheres.length; s++) {
@@ -683,7 +709,7 @@
   }
 
   function clear() {
-    grid = {};
+    grid.clear();
     circleColliders = [];
     segmentColliders = [];
     clearSnowbanks();
@@ -692,7 +718,7 @@
   }
 
   function addCircle(x, z, radius, type, meta) {
-    var item = { kind: "circle", x: x, z: z, r: radius, type: type || "tree", meta: meta || null, parts: null };
+    var item = { kind: "circle", x: x, z: z, r: radius, type: type || "tree", meta: meta || null, parts: null, _v: 0 };
     circleColliders.push(item);
     var minX = Math.floor((x - radius) / CELL);
     var maxX = Math.floor((x + radius) / CELL);
@@ -705,7 +731,7 @@
   }
 
   function addSegment(x1, z1, x2, z2, thickness, type) {
-    var item = { kind: "segment", x1: x1, z1: z1, x2: x2, z2: z2, r: thickness || 0.35, type: type || "guardrail" };
+    var item = { kind: "segment", x1: x1, z1: z1, x2: x2, z2: z2, r: thickness || 0.35, type: type || "guardrail", _v: 0 };
     segmentColliders.push(item);
     var pad = item.r + 1.0;
     var minX = Math.floor((Math.min(x1, x2) - pad) / CELL);
@@ -836,7 +862,6 @@
     }
   }
 
-  var _visitedObs = [];
   function queryAndResolve(phys, dt) {
     // 1. Interacción blanda + destrucción con bancos de nieve
     resolveSnowbanks(phys);
@@ -857,17 +882,23 @@
       var pz = phys.pos.z;
       var cx = Math.floor(px / CELL);
       var cz = Math.floor(pz / CELL);
-      _visitedObs.length = 0;
+      _vStamp = (_vStamp + 1) | 0;
+      if (_vStamp >= 1000000000) {
+        _vStamp = 1;
+        for (var ci = 0; ci < circleColliders.length; ci++) circleColliders[ci]._v = 0;
+        for (var si = 0; si < segmentColliders.length; si++) segmentColliders[si]._v = 0;
+      }
+      var vNow = _vStamp;
 
       for (var ox = -1; ox <= 1; ox++) {
         for (var oz = -1; oz <= 1; oz++) {
-          var bucket = grid[cellKey(cx + ox, cz + oz)];
+          var bucket = grid.get(numCellKey(cx + ox, cz + oz));
           if (!bucket) continue;
 
           for (var b = 0; b < bucket.length; b++) {
             var obs = bucket[b];
-            if (_visitedObs.indexOf(obs) >= 0) continue;
-            _visitedObs.push(obs);
+            if (obs._v === vNow) continue;
+            obs._v = vNow;
 
             // Seleccionar el contacto más profundo por obstáculo en este substep (evita 3x impulso simultáneo!)
             var bestPen = 0, bestHx = 0, bestHz = 0, bestNx = 0, bestNz = 0;

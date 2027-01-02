@@ -2356,3 +2356,24 @@ chicas encendidas.
   - Se agregó recorte quirúrgico de triángulos de terreno cuyos 3 vértices y centroide caen estrictamente bajo la cinta opaca de calzada + banquina (`vertUnderRoad`, excluyendo puentes, rotondas y túneles) para evitar que el terreno asome en depresiones o rasantes.
   - Agregado `polygonOffset` a `shMat` (banquina) y ampliada la espalda de los muros de contención en `world_hd.js` (`hwT + 2,15 → hwT + 2,85`).
 - **Versión y caché PWA:** actualizadas a **`6.2.40`** (`stagemetry-pwa-v6240`).
+
+## v6.2.41 — Optimización móvil (tier `low`/`mid`/`high`, DRS real, menor GC y matrices estáticas)
+- **Presupuestos reales por tier móvil y detección de GPU (`src/js/gfx/quality_profiles.js`, `visual_fx.js`, `lite_mode.js`, `stage_builder.js`):**
+  - `resolveEffectiveProfile()` aplica topes reales por `gpuTier` móvil (`low`, `mid`, `high`) dentro de `Perf.budget()`, `Perf.extra()`, `distances()` y `resolvePixelRatio()`, con caché sin asignaciones e invalidación al cambiar tier o `dynamicPerfTier` (niveles 1 y 2 ahora también recortan `grassDist`, `propSmallDist`, `sceneryDist`, `cullRadius` y `farDay`/`farAdverse`).
+  - **Fallback de `gpuTier` en Chrome Android:** si `WEBGL_debug_renderer_info` viene enmascarado o ausente, `inferFallbackMobileTier()` clasifica por `deviceMemory <= 4 GB` o `hardwareConcurrency <= 6` hacia `"low"`. Soporte de diagnóstico opcional `?perf=1&tier=low|mid|high`.
+  - **Gama baja (`gpuTier === "low"`, ej. Redmi 14C / Mali-G52 MC2):** `isLite()` activo hasta `HIGH` (solo `ULTRA` usa PBR completo); `simpleMaterials: true` (`MeshLambertMaterial`) en toda la escena, pista, auto del jugador y rivales IA (`CircuitAI.getRacers()`); `normalMap = null`, `roughnessMap = null`, `bumpMap = null` y `envMap = null` en pista y materiales (sin recompilar PMREM cuando `envReflections === false`); sombras `OFF` por defecto incluso en `HIGH` (tope `512 px` solo si el usuario activa sombras manualmente); `maxPointLights: 1`, `ruralLife: false`, `activityHubs: false`, `helicopter: false`, `maxPhotographers: 9`, `crowdDensity` topeado a `0.45`.
+  - Topes `AUTO` de `pixelRatio` móvil: `low` `0.68 / 0.76 / 0.85 / 1.00`, `mid` `0.80 / 0.96 / 1.15 / 1.30`, `high` `0.85 / 1.02 / 1.22 / 1.40`. Distancias `low` en `HIGH`: `grassDist: 85 m`, `propSmallDist: 145 m`, `sceneryDist: 360 m`, `farDay: 480 m`.
+  - `LightPool.syncQuality(keepTopology)` mantiene topología fija al degradar en tiempo de ejecución (apaga intensidad y aparca posición sin alternar `.visible`, evitando recompilar shaders en carrera).
+- **DRS con medición real y fallback rápido (`src/js/core/engine.js`, `src/js/core/perf_overlay.js`):**
+  - `fpsAccum`, `drs*` y `splitDrs*` ahora miden con `rawFrameDt` (sin el clamp de `MAX_FRAME_DT = 0.04 s`, acotado solo a `0.5 s` para pestañas ocultas).
+  - Fallback de pánico en móvil: si `avgFps < 20` durante `2.0 s`, baja `drsScale` de inmediato en `-0.20` (piso `floorPr: 0.52`), degrada a `gpuTier = "low"` sin recompilar shaders, activa `dynamicPerfTier = 2` y sincroniza `camera.far`. Gobernador inicial: si no sostiene `42 FPS` en los primeros `3.5 s`, baja a `"low"`.
+  - Ajuste suave de DRS en régimen estable y cadencia adaptativa de sombras (`shMod`: sin actualización en low-end sin sombras manuales; `split=4`, `tier2=5`, `tier1/chase=3`, `normal=2`).
+  - Overlay `?perf=1` ahora muestra y expone `gpuTier` y `pixelRatio` efectivo.
+- **Reducción de Garbage Collection, CPU y vegetación (`collisions.js`, `circuit_ai.js`, `engine.js`, `tv_helicopter.js`, `scenery_hd.js`, `stage_builder.js`):**
+  - `collisions.js`: `grid`, `snowGrid` y `breakGrid` migrados a `Map` con clave numérica entera `(cx + 32768) * 65536 + (cz + 32768)`; `visited` reemplazado por sellos monotónicos (`_vStamp`, `_svStamp`, `_bvStamp`) preservando exactamente las 2 pasadas rígidas y la fórmula de densidad de nieve.
+  - `circuit_ai.js`: reutilización de `_sampleOut` / `_sampleLook` en `sampleNode` y `_rSph` / `_pSph` en colisión jugador vs IA; `updateShadowLod()` capado por tier y `LiteMode.refresh()` al crear rivales.
+  - `engine.js`: reutilización de `_hudMeta` y `_staticHudInput` en `CustomHud.update`. `tv_helicopter.js`: reutilización de `_hoverTargetOut`, `_audioStateOut` y `_nearTreesBuf`.
+  - `scenery_hd.js`: `activeTreeGrid` en `Map` entero, `CHUNK_THRESHOLD = 32`, matrices estáticas congeladas y escalado de densidad en `low` (aun con slider de vegetación al 100%, conservando aspecto denso junto a la pista pero recortando distancia y densidad lejana).
+  - `stage_builder.js`: `hash`/`farHash` en `Map` entero, reutilización de `_bumpZero`/`_bumpOut`/`_bumpOutB`/`_puddleOut`, y `matrixAutoUpdate = false` + `updateMatrix()` en `tileMesh`, faldones, mallas de pista y todos los `InstancedMesh` estáticos.
+- **Versión y caché PWA:** actualizadas a **`6.2.41`** (`stagemetry-pwa-v6241`).
+

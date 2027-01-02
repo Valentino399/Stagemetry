@@ -70,29 +70,34 @@
   var archCache = null;
   var activeLampGlowMat = null;
   var activeLampSprites = [];
-  var activeTreeGrid = {};
+  function treeCellKey(gx, gz) {
+    return (gx + 32768) * 65536 + (gz + 32768);
+  }
+  var activeTreeGrid = new Map();
   var TREE_GRID_CELL = 20.0;
 
   function registerTreeSpot(x, y, z, colHex, kind, sc) {
     var gx = Math.floor(x / TREE_GRID_CELL);
     var gz = Math.floor(z / TREE_GRID_CELL);
-    var k = gx + "_" + gz;
-    if (!activeTreeGrid[k]) activeTreeGrid[k] = [];
-    if (activeTreeGrid[k].length < 18) {
-      activeTreeGrid[k].push({ x: x, y: y, z: z, col: colHex, kind: kind, sc: sc || 1.0 });
+    var k = treeCellKey(gx, gz);
+    var bk = activeTreeGrid.get(k);
+    if (!bk) { bk = []; activeTreeGrid.set(k, bk); }
+    if (bk.length < 18) {
+      bk.push({ x: x, y: y, z: z, col: colHex, kind: kind, sc: sc || 1.0 });
     }
   }
 
-  function findNearbyTrees(x, z, maxR, maxCount) {
+  function findNearbyTrees(x, z, maxR, maxCount, outArr) {
     var r = maxR || 22.0;
     var lim = maxCount || 5;
     var r2 = r * r;
     var cx = Math.floor(x / TREE_GRID_CELL);
     var cz = Math.floor(z / TREE_GRID_CELL);
-    var out = [];
+    var out = outArr || [];
+    out.length = 0;
     for (var ox = -1; ox <= 1; ox++) {
       for (var oz = -1; oz <= 1; oz++) {
-        var bucket = activeTreeGrid[(cx + ox) + "_" + (cz + oz)];
+        var bucket = activeTreeGrid.get(treeCellKey(cx + ox, cz + oz));
         if (!bucket) continue;
         for (var i = 0; i < bucket.length; i++) {
           var t = bucket[i];
@@ -805,15 +810,20 @@
   function makeInstanced(geo, mat, matrices, castSh, recvSh, colors, cullRegistry, isGroundLayer, slotMapOut, chunkOpts) {
     if (!geo || !mat || !matrices || !matrices.length) return null;
     // v5.23 — Chunks de 320m en móvil reducen draw calls de ~500 a ~55 (8x menos llamadas WebGL!)
-    var CHUNK_THRESHOLD = (chunkOpts && chunkOpts.chunkThreshold !== undefined) ? chunkOpts.chunkThreshold : 360;
-    var CHUNK_SIZE = (chunkOpts && chunkOpts.chunkSize) ? chunkOpts.chunkSize : 320.0;
+    var CHUNK_THRESHOLD = (chunkOpts && chunkOpts.chunkThreshold !== undefined) ? chunkOpts.chunkThreshold : 32;
+    var CHUNK_SIZE = (chunkOpts && chunkOpts.chunkSize) ? chunkOpts.chunkSize : (isMobGpu() ? 220.0 : 300.0);
     var SPHERE_PAD = (chunkOpts && chunkOpts.spherePad !== undefined) ? chunkOpts.spherePad : 35.0;
 
     if (matrices.length <= CHUNK_THRESHOLD || !cullRegistry) {
       var inst = new THREE.InstancedMesh(geo, mat, matrices.length);
       var cTmp = colors ? new THREE.Color() : null;
+      var sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity, sMinZ = Infinity, sMaxZ = -Infinity;
       for (var i = 0; i < matrices.length; i++) {
         inst.setMatrixAt(i, matrices[i]);
+        var se = matrices[i].elements;
+        if (se[12] < sMinX) sMinX = se[12]; if (se[12] > sMaxX) sMaxX = se[12];
+        if (se[13] < sMinY) sMinY = se[13]; if (se[13] > sMaxY) sMaxY = se[13];
+        if (se[14] < sMinZ) sMinZ = se[14]; if (se[14] > sMaxZ) sMaxZ = se[14];
         if (colors && colors[i] !== undefined) {
           cTmp.setHex(colors[i]);
           inst.setColorAt(i, cTmp);
@@ -825,21 +835,33 @@
       inst.castShadow = !!castSh;
       inst.receiveShadow = !!recvSh;
       inst.frustumCulled = false;
+      inst.updateMatrix();
+      inst.matrixAutoUpdate = false;
+      if (cullRegistry) {
+        var sCx = (sMinX + sMaxX) * 0.5, sCy = (sMinY + sMaxY) * 0.5, sCz = (sMinZ + sMaxZ) * 0.5;
+        var sRad = Math.hypot((sMaxX - sMinX) * 0.5, (sMaxY - sMinY) * 0.5, (sMaxZ - sMinZ) * 0.5) + SPHERE_PAD;
+        var sRec = { mesh: inst, cx: sCx, cz: sCz, rad: sRad, sphere: new THREE.Sphere(new THREE.Vector3(sCx, sCy, sCz), sRad), isGround: !!isGroundLayer, baseCast: !!castSh };
+        if (chunkOpts && chunkOpts.customDistPc) {
+          sRec.customDistPc = chunkOpts.customDistPc;
+          sRec.customDistMob = chunkOpts.customDistMob || 60.0;
+          sRec.customDistSplit = chunkOpts.customDistSplit || 85.0;
+        }
+        cullRegistry.push(sRec);
+      }
       return inst;
     }
 
-    var buckets = {};
-    var keys = [];
+    var buckets = new Map();
     for (var m = 0; m < matrices.length; m++) {
       var e = matrices[m].elements;
       var bx = Math.floor(e[12] / CHUNK_SIZE);
       var bz = Math.floor(e[14] / CHUNK_SIZE);
-      var key = bx + "_" + bz;
-      if (!buckets[key]) {
-        buckets[key] = { mats: [], cols: colors ? [] : null, origIdx: slotMapOut ? [] : null, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
-        keys.push(key);
+      var key = treeCellKey(bx, bz);
+      var bk = buckets.get(key);
+      if (!bk) {
+        bk = { mats: [], cols: colors ? [] : null, origIdx: slotMapOut ? [] : null, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
+        buckets.set(key, bk);
       }
-      var bk = buckets[key];
       bk.mats.push(matrices[m]);
       if (colors) bk.cols.push(colors[m]);
       if (slotMapOut) bk.origIdx.push(m);
@@ -850,8 +872,7 @@
 
     var chunkGroup = new THREE.Group();
     var cTmp2 = colors ? new THREE.Color() : null;
-    for (var k = 0; k < keys.length; k++) {
-      var bk2 = buckets[keys[k]];
+    buckets.forEach(function (bk2) {
       var cInst = new THREE.InstancedMesh(geo, mat, bk2.mats.length);
       for (var j = 0; j < bk2.mats.length; j++) {
         cInst.setMatrixAt(j, bk2.mats[j]);
@@ -867,6 +888,8 @@
       cInst.receiveShadow = !!recvSh;
       // CRÍTICO en Three.js r128: `frustumCulled = false` evita el bug de desaparición al salir (0,0,0) de pantalla!
       cInst.frustumCulled = false;
+      cInst.updateMatrix();
+      cInst.matrixAutoUpdate = false;
 
       var cx = (bk2.minX + bk2.maxX) * 0.5;
       var cy = (bk2.minY + bk2.maxY) * 0.5;
@@ -882,7 +905,9 @@
         ckRec.customDistSplit = chunkOpts.customDistSplit || 85.0;
       }
       cullRegistry.push(ckRec);
-    }
+    });
+    chunkGroup.updateMatrix();
+    chunkGroup.matrixAutoUpdate = false;
     return chunkGroup;
   }
 
@@ -1054,7 +1079,7 @@
   //    + BORDE DE CARRETERA CONTINUO (Hitos, Postes y Pircas!)
   // ==========================================================
   function populateStageHD(group, pts, country, roadHW, getElevationAt, isClearOfRoad, colWorld, rand, opts) {
-    activeTreeGrid = {};
+    activeTreeGrid.clear();
     var arch = buildArchetypes();
     var dummy = new THREE.Object3D();
     opts = opts || {};
@@ -1283,14 +1308,21 @@
         }
         // Bosques cerrados y países forestales: cubrir también las lomas del fondo sin parches vacíos!
         if (country && (country.id === "finland" || country.id === "uk" || country.id === "japan" || country.id === "usa" || (opts.stageDef && opts.stageDef.deepForest)) && layer.band === "far" && meta.isTree) densityMult *= 1.45;
-        // v5.23 — En celular: presupuesto compensado por escala (-62% triángulos con la misma sensación de bosque cerrado!)
+        // v5.23 / v6.2.41 — En celular: presupuesto compensado por tier (low-end reduce fondo/ground manteniendo borde denso)
         var mobScen = isMobGpu();
+        var lowEndScen = !!(window.CMR.Perf && window.CMR.Perf.isLowEndMobile && window.CMR.Perf.isLowEndMobile());
         if (mobScen) {
-          if (layer.band === "far") densityMult *= 0.34;
-          else if (!meta.isTree && !meta.isRock) densityMult *= 0.42;
-          else densityMult *= 0.54;
+          if (lowEndScen) {
+            if (layer.band === "far") densityMult *= 0.16;
+            else if (!meta.isTree && !meta.isRock) densityMult *= 0.30;
+            else densityMult *= 0.44;
+          } else {
+            if (layer.band === "far") densityMult *= 0.34;
+            else if (!meta.isTree && !meta.isRock) densityMult *= 0.42;
+            else densityMult *= 0.54;
+          }
         }
-        var stageLenScale = Math.max(1.0, Math.min(mobScen ? 1.85 : 2.55, (totalLen || 4500) / 4800.0));
+        var stageLenScale = Math.max(1.0, Math.min(lowEndScen ? 1.45 : (mobScen ? 1.85 : 2.55), (totalLen || 4500) / 4800.0));
         var target = Math.round((layer.targetCount || 200) * densityMult * vegRatio * stageLenScale);
         if (target < 1) continue;
         var avgCluster = (layer.minN + layer.maxN) * 0.5;
@@ -1335,9 +1367,10 @@
               minEdge = Math.max(minEdge, 15.0);
             }
 
-            // Un tercio de los grupos lejanos de árboles sube hasta las lomas del fondo (hasta 330m del camino)
+            // Un tercio de los grupos lejanos de árboles sube hasta las lomas del fondo (acotado a 200m en low-end)
             var bandMax = band.max;
-            if (meta.isTree && layer.band === "far" && rand() < 0.36) bandMax = 330.0;
+            var rFarBand = rand();
+            if (meta.isTree && layer.band === "far" && rFarBand < 0.36) bandMax = lowEndScen ? 200.0 : 330.0;
             var bandSpan = Math.max(4.0, bandMax - minEdge);
             var fracLat = (layer.band === "near") ? Math.pow(rand(), 1.08) : Math.pow(rand(), 0.86);
             latDist = roadHW + minEdge + fracLat * bandSpan;
@@ -1860,16 +1893,16 @@
 
       // 4,5 matas/m/lado en HIGH (PC), escalado por perfil, slider, móvil y tramos urbanos
       var edgeQualMult  = (edgeQualId === "ULTRA") ? 1.15 : (edgeQualId === "HIGH" ? 1.0 : (edgeQualId === "MEDIUM" ? 0.85 : 0.70));
-      var edgeMobMult   = isEdgeMob ? (isEdgeLowEndMob ? 0.34 : 0.52) : 1.0;
+      var edgeMobMult   = isEdgeMob ? (isEdgeLowEndMob ? 0.28 : 0.50) : 1.0;
       var edgeUrbanMult = (stageDef && stageDef.urban) ? 0.25 : 1.0;
       var tuftsPerMSide = 4.5 * vegRatio * edgeQualMult * edgeMobMult * edgeUrbanMult;
 
-      // Tope suave en tramos maratón (> 10 km): reduce densidad uniformemente para cubrir el 100% del tramo sin cortar antes de meta
+      // Tope suave en TODOS los tramos en móvil (y en maratón > 10 km en PC): reduce densidad uniformemente sin cortar antes de meta
       var edgeStartDist = totalLen * 0.010;
       var edgeEndDist   = totalLen * 0.990;
       var edgeUsableLen = Math.max(0, edgeEndDist - edgeStartDist);
-      var edgeMaxCap    = isEdgeMob ? (isEdgeLowEndMob ? 14000 : 24000) : 55000;
-      if (totalLen > 10000.0 && tuftsPerMSide > 0) {
+      var edgeMaxCap    = isEdgeMob ? (isEdgeLowEndMob ? 8500 : 18000) : 55000;
+      if ((isEdgeMob || totalLen > 10000.0) && tuftsPerMSide > 0) {
         var estPlaced = edgeUsableLen * 2.0 * tuftsPerMSide * 0.80;
         if (estPlaced > edgeMaxCap) {
           tuftsPerMSide *= (edgeMaxCap / estPlaced);
@@ -1889,7 +1922,7 @@
         var maxEdgeSlope = (preset && preset.maxSlopeGround) ? preset.maxSlopeGround : 1.65;
         var pCursor = 0;
         var lastPtIdx = pts.length - 1;
-        var hardEdgeCap = (totalLen > 10000.0) ? edgeMaxCap : 120000;
+        var hardEdgeCap = (isEdgeMob || totalLen > 10000.0) ? edgeMaxCap : 120000;
 
         for (var ed = edgeStartDist; ed < edgeEndDist && edgeMats.length < hardEdgeCap; ed += stepM) {
           while (pCursor < lastPtIdx - 1 && (pts[pCursor + 1].dist || 0) < ed) {
@@ -1923,8 +1956,10 @@
             if (edgeMats.length >= hardEdgeCap) break;
 
             var alongJit = (eRand() - 0.5) * stepM * 0.90;
-            // Concentrado entre halfWidth + 0,35 m y ~4,5 m, degradando suavemente hasta 9,0 m
-            var latOff = 0.35 + Math.pow(eRand(), 1.95) * 8.65;
+            // Concentrado más cerca del borde en low-end móvil (0.35..6.35m) para mantener aspecto denso pegado a la pista
+            var latOff = isEdgeLowEndMob
+              ? (0.35 + Math.pow(eRand(), 2.2) * 6.0)
+              : (0.35 + Math.pow(eRand(), 1.95) * 8.65);
             var ox = cxR + txR * alongJit + rxR * es * (locHW + latOff);
             var oz = czR + tzR * alongJit + rzR * es * (locHW + latOff);
 
@@ -1980,8 +2015,8 @@
 
         // v6.2.30 — Paso 2B: matas 3D low-poly alrededor de la base de las rocas (<= 46 m del camino, sin colisión)
         if (rockAnchors.length > 0 && tuftsPerMSide >= 0.08) {
-          var rockTuftCap = isEdgeMob ? (isEdgeLowEndMob ? 2500 : 4500) : 12000;
-          var rtPerRockBase = isEdgeMob ? (isEdgeLowEndMob ? 1.4 : 2.2) : (edgeQualId === "ULTRA" ? 5.2 : (edgeQualId === "HIGH" ? 4.4 : 3.2));
+          var rockTuftCap = isEdgeMob ? (isEdgeLowEndMob ? 1500 : 3800) : 12000;
+          var rtPerRockBase = isEdgeMob ? (isEdgeLowEndMob ? 1.0 : 2.0) : (edgeQualId === "ULTRA" ? 5.2 : (edgeQualId === "HIGH" ? 4.4 : 3.2));
           rtPerRockBase *= vegRatio;
           var rtRand = makeEdgeSeededRng(edgeSeed + 14057);
           for (var rai = 0; rai < rockAnchors.length && rockTuftCount < rockTuftCap; rai++) {
@@ -2046,7 +2081,7 @@
             chunkThreshold: 1,
             spherePad: 4.0,
             customDistPc: 180.0,
-            customDistMob: 75.0,
+            customDistMob: isEdgeLowEndMob ? 58.0 : 75.0,
             customDistSplit: 105.0
           });
           edgeChunkCount = cullChunks.length - chunksBeforeEdge;
@@ -2072,10 +2107,11 @@
       var rPalettes = (preset && preset.palettes) ? preset.palettes : {};
 
       var rQualMult = (edgeQualId === "ULTRA") ? 1.20 : (edgeQualId === "HIGH" ? 1.0 : (edgeQualId === "MEDIUM" ? 0.72 : 0.42));
-      var rMobMult  = isEdgeMob ? (isEdgeLowEndMob ? 0.24 : 0.42) : 1.0;
+      var rMobMult  = isEdgeMob ? (isEdgeLowEndMob ? 0.14 : 0.38) : 1.0;
       var rLenScale = Math.max(1.0, Math.min(isEdgeMob ? 1.50 : 2.10, (totalLen || 4500) / 4800.0));
       var rBaseTarget = isPineWall ? 1850 : (isAridRidge ? 380 : 920);
       var rTarget = Math.round(rBaseTarget * vegRatio * rQualMult * rMobMult * rLenScale);
+      if (isEdgeLowEndMob && rTarget > 280) rTarget = 280;
 
       if (rTarget >= 12) {
         var rRand = makeEdgeSeededRng(((stageDef && stageDef.seed) || 77) + 27449);
@@ -2359,6 +2395,7 @@
           var effMaxD;
           if (ck.customDistPc) {
             effMaxD = Math.min(isSplitS ? ck.customDistSplit : (mobNow ? ck.customDistMob : ck.customDistPc), bProp);
+            if (ck.isGround && bGrass < effMaxD) effMaxD = bGrass;
           } else if (ck.isGround) {
             effMaxD = isSplitS ? Math.min(bGrass, 120.0) : (mobNow ? Math.min(bGrass, 150.0) : bGrass);
           } else {
